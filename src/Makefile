@@ -119,11 +119,11 @@ am_vibedillo_OBJECTS = dillo.$(OBJEXT) version.$(OBJEXT) \
 	dialog.$(OBJEXT) web.$(OBJEXT) nav.$(OBJEXT) cache.$(OBJEXT) \
 	decode.$(OBJEXT) dicache.$(OBJEXT) capi.$(OBJEXT) \
 	domain.$(OBJEXT) css.$(OBJEXT) cssparser.$(OBJEXT) \
-	styleengine.$(OBJEXT) plain.$(OBJEXT) html.$(OBJEXT) \
-	form.$(OBJEXT) table.$(OBJEXT) bookmark.$(OBJEXT) \
-	bookmarks_store.$(OBJEXT) dns.$(OBJEXT) gif.$(OBJEXT) \
-	jpeg.$(OBJEXT) png.$(OBJEXT) webp.$(OBJEXT) svg.$(OBJEXT) \
-	imgbuf.$(OBJEXT) image.$(OBJEXT) menu.$(OBJEXT) \
+	styleengine.$(OBJEXT) plain.$(OBJEXT) proto_about.$(OBJEXT) \
+	html.$(OBJEXT) form.$(OBJEXT) table.$(OBJEXT) \
+	bookmark.$(OBJEXT) bookmarks_store.$(OBJEXT) dns.$(OBJEXT) \
+	gif.$(OBJEXT) jpeg.$(OBJEXT) png.$(OBJEXT) webp.$(OBJEXT) \
+	svg.$(OBJEXT) imgbuf.$(OBJEXT) image.$(OBJEXT) menu.$(OBJEXT) \
 	dpiapi.$(OBJEXT) findbar.$(OBJEXT) xembed.$(OBJEXT)
 nodist_vibedillo_OBJECTS =
 vibedillo_OBJECTS = $(am_vibedillo_OBJECTS) \
@@ -172,8 +172,9 @@ am__depfiles_remade = ./$(DEPDIR)/actions.Po ./$(DEPDIR)/auth.Po \
 	./$(DEPDIR)/klist.Po ./$(DEPDIR)/md5.Po ./$(DEPDIR)/menu.Po \
 	./$(DEPDIR)/misc.Po ./$(DEPDIR)/nav.Po ./$(DEPDIR)/paths.Po \
 	./$(DEPDIR)/plain.Po ./$(DEPDIR)/png.Po ./$(DEPDIR)/prefs.Po \
-	./$(DEPDIR)/prefsparser.Po ./$(DEPDIR)/styleengine.Po \
-	./$(DEPDIR)/svg.Po ./$(DEPDIR)/table.Po ./$(DEPDIR)/timeout.Po \
+	./$(DEPDIR)/prefsparser.Po ./$(DEPDIR)/proto_about.Po \
+	./$(DEPDIR)/styleengine.Po ./$(DEPDIR)/svg.Po \
+	./$(DEPDIR)/table.Po ./$(DEPDIR)/timeout.Po \
 	./$(DEPDIR)/tipwin.Po ./$(DEPDIR)/ui.Po ./$(DEPDIR)/uicmd.Po \
 	./$(DEPDIR)/url.Po ./$(DEPDIR)/utf8.Po ./$(DEPDIR)/version.Po \
 	./$(DEPDIR)/web.Po ./$(DEPDIR)/webp.Po ./$(DEPDIR)/xembed.Po
@@ -548,6 +549,7 @@ vibedillo_SOURCES = \
 	styleengine.cc \
 	styleengine.hh \
 	plain.cc \
+	proto_about.cc \
 	html.cc \
 	html.hh \
 	html_charrefs.h \
@@ -727,6 +729,7 @@ include ./$(DEPDIR)/plain.Po # am--include-marker
 include ./$(DEPDIR)/png.Po # am--include-marker
 include ./$(DEPDIR)/prefs.Po # am--include-marker
 include ./$(DEPDIR)/prefsparser.Po # am--include-marker
+include ./$(DEPDIR)/proto_about.Po # am--include-marker
 include ./$(DEPDIR)/styleengine.Po # am--include-marker
 include ./$(DEPDIR)/svg.Po # am--include-marker
 include ./$(DEPDIR)/table.Po # am--include-marker
@@ -1039,6 +1042,7 @@ distclean: distclean-recursive
 	-rm -f ./$(DEPDIR)/png.Po
 	-rm -f ./$(DEPDIR)/prefs.Po
 	-rm -f ./$(DEPDIR)/prefsparser.Po
+	-rm -f ./$(DEPDIR)/proto_about.Po
 	-rm -f ./$(DEPDIR)/styleengine.Po
 	-rm -f ./$(DEPDIR)/svg.Po
 	-rm -f ./$(DEPDIR)/table.Po
@@ -1140,6 +1144,7 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f ./$(DEPDIR)/png.Po
 	-rm -f ./$(DEPDIR)/prefs.Po
 	-rm -f ./$(DEPDIR)/prefsparser.Po
+	-rm -f ./$(DEPDIR)/proto_about.Po
 	-rm -f ./$(DEPDIR)/styleengine.Po
 	-rm -f ./$(DEPDIR)/svg.Po
 	-rm -f ./$(DEPDIR)/table.Po

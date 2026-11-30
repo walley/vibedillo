@@ -41,38 +41,12 @@
 #include "prefs.h"
 #include "config.h"
 #include <stdbool.h>
+#include "proto_about.h"
 
 /** Maximum initial size for the automatically-growing data buffer */
 #define MAX_INIT_BUF  1024*1024
 /** Maximum filesize for a URL, before offering a download */
 #define HUGE_FILESIZE 15*1024*1024
-
-/*
- *  Local data types
- */
-
-typedef struct {
-   const DilloUrl *Url;      /**< Cached Url. Url is used as a primary Key */
-   char *TypeDet;            /**< MIME type string (detected from data) */
-   char *TypeHdr;            /**< MIME type string as from the HTTP Header */
-   char *TypeMeta;           /**< MIME type string from META HTTP-EQUIV */
-   char *TypeNorm;           /**< MIME type string normalized */
-   char *ContentDisposition; /**< Content-Disposition header */
-   Dstr *Header;             /**< HTTP header */
-   const DilloUrl *Location; /**< New URI for redirects */
-   Dlist *Auth;              /**< Authentication fields */
-   Dstr *Data;               /**< Pointer to raw data */
-   Dstr *UTF8Data;           /**< Data after charset translation */
-   int DataRefcount;         /**< Reference count */
-   DecodeTransfer *TransferDecoder;  /**< Transfer decoder (e.g., chunked) */
-   Decode *ContentDecoder;   /**< Data decoder (e.g., gzip) */
-   Decode *CharsetDecoder;   /**< Translates text to UTF-8 encoding */
-   int ExpectedSize;         /**< Goal size of the HTTP transfer (0 if unknown)*/
-   int TransferSize;         /**< Actual length of the HTTP transfer */
-   uint_t Flags;             /**< See Flag Defines in cache.h */
-   int Hits;                 /**< Counter of hits for the entry */
-} CacheEntry_t;
-
 
 /*
  *  Local data
@@ -390,7 +364,7 @@ void a_Cache_entry_remove_by_url(DilloUrl *url)
 
 /* Misc. operations ------------------------------------------------------- */
 
-static Dstr *Cache_stats(void)
+Dstr *Cache_stats(void)
 {
    float totalKB = 0.0f;
 
@@ -434,103 +408,11 @@ static Dstr *Cache_stats(void)
    return s;
 }
 
-static Dstr *About_splash(void)
-{
-   Dstr *s = dStr_new(
-      "<!DOCTYPE HTML>\n"
-      "<html>\n"
-      "<head>\n"
-      "  <title>Welcome to " PACKAGE_NAME "</title>\n"
-      "  <meta name=\"color-scheme\" content=\"dark light\">\n"
-      "  <style>\n"
-      "    body {\n"
-      "      background: light-dark(white, #111111);\n"
-      "      color: light-dark(black, #eeeeee);\n"
-      "      margin: 3em;\n"
-      "      font-size: 16px;\n"
-      "      font-family: sans-serif;\n"
-      "      line-height: 1.4em;\n"
-      "    }\n"
-      "    .main { max-width: 40em; }\n"
-      "    p { margin-top: 1em; }\n"
-      "    ul { margin-left: 1em; }\n"
-      "    li { margin-top: 0.5em; }\n"
-      "    kbd {\n"
-      "      display: inline-block;\n"
-      "      border: solid 1px light-dark(#999999, #666666);\n"
-      "      padding: 1px 3px;\n"
-      "    }\n"
-      "  </style>\n"
-      "</head>\n"
-      "<body>\n"
-      "<div class=\"main\">\n"
-      "\n"
-      "<h1>Welcome to " PACKAGE_NAME "</h1>\n"
-      "\n"
-      "<p>Welcome to " PACKAGE_NAME " " VERSION ", a small and fast graphical web browser. To\n"
-      "access the help click the question mark button <code><kbd>?</kbd></code> in the top\n"
-      "right corner at any time. Here are some tips to get you started:</p>\n"
-      "\n"
-      "<ul>\n"
-      "  <li>The main configuration file is at <code>~/.config/" PACKAGE_NAME "/" PACKAGE_NAME "rc</code>.</li>\n"
-      "  <li>Most actions can also be done by using the <a href='about:keys'>keyboard</a>.</li>\n"
-      "  <li>Cookies are <em>disabled by default</em>.</li>\n"
-      "  <li>Several " PACKAGE_NAME " plugins are available.</li>\n"
-      "</ul>\n"
-      "\n"
-      "<p>See more details in the\n"
-      " <a href=\"https://walley.org/\">" PACKAGE_NAME " website</a>.</p>\n"
-      "\n"
-      "</div>\n"
-      "</body>\n"
-      "</html>\n");
-   return s;
-}
 
-static Dstr *About_about(void)
-{
-   Dstr *s = dStr_new(
-      "<!DOCTYPE HTML>\n"
-      "<html>\n"
-      "<head>\n"
-      "  <title>About URLs</title>\n"
-      "  <meta name=\"color-scheme\" content=\"dark light\">\n"
-      "</head>\n"
-      "<body>\n"
-      "<h1>Supported about: URLs</h1>\n"
-      "<ul>\n"
-      "  <li><a href=\"about:about\">about:about</a> - This list</li>\n"
-      "  <li><a href=\"about:" PACKAGE_NAME "\">about:" PACKAGE_NAME "</a> - " PACKAGE_NAME " version info</li>\n"
-      "  <li><a href=\"about:settings\">about:settings</a> - Settings UI (change proxy etc.)</li>\n"
-      "  <li><a href=\"about:config\">about:config</a> - Raw configuration values</li>\n"
-      "  <li><a href=\"about:cache\">about:cache</a> - Cache statistics</li>\n"
-      "  <li><a href=\"about:dicache\">about:dicache</a> - Dicache statistics</li>\n"
-      "  <li><a href=\"about:splash\">about:splash</a> - Welcome page</li>\n"
-      "  <li><a href=\"about:cookies\">about:cookies</a> - Stored cookies</li>\n"
-      "</ul>\n"
-      "</body>\n"
-      "</html>\n");
-   return s;
-}
 
-static Dstr *About_dillo(void)
-{
-   Dstr *s = dStr_new(
-      "<!DOCTYPE HTML>\n"
-      "<html>\n"
-      "<head>\n"
-      "  <title>About " PACKAGE_NAME "</title>\n"
-      "  <meta name=\"color-scheme\" content=\"dark light\">\n"
-      "</head>\n"
-      "<body>\n"
-      "<h1>" PACKAGE_NAME " Web Browser</h1>\n"
-      "<p>Version " VERSION "</p>\n"
-      "<p>A fast, lightweight web browser with support for HTML, CSS, and images.</p>\n"
-      "<p><a href=\"https://walley.org/\">https://walley.org/</a></p>\n"
-      "</body>\n"
-      "</html>\n");
-   return s;
-}
+
+
+
 
 /* Helper to format a setting value for display */
 static const char *setting_str_bool(bool_t v) { return v ? "true" : "false"; }
@@ -700,7 +582,7 @@ static bool_t setting_changed_url(const char *name, const DilloUrl *val) {
 }
 
 
-static Dstr *About_config(void)
+Dstr *About_config(void)
 {
    Dstr *s = dStr_new(
       "<!DOCTYPE HTML>\n"
@@ -988,7 +870,7 @@ static const char *settings_css =
    "</style>\n";
 
 /* The settings page: left menu + content area. Currently only Networking. */
-static Dstr *About_settings_page(void)
+Dstr *About_settings_page(void)
 {
    char *hp = prefs.http_proxy ? URL_STR(prefs.http_proxy) : "";
    char *hpu = prefs.http_proxyuser ? prefs.http_proxyuser : "";
@@ -1048,7 +930,7 @@ static Dstr *About_settings_page(void)
 
 /* Apply settings submitted from the about:settings form (GET query) and
  * persist them into the vibedillorc config file. */
-static Dstr *About_settings_apply(const DilloUrl *url)
+Dstr *About_settings_apply(const DilloUrl *url)
 {
    Dstr *s;
    const char *query = URL_QUERY(url);
@@ -1117,22 +999,7 @@ static Dstr *About_settings_apply(const DilloUrl *url)
 }
 
 /* Shown when about:settings/apply is called from anywhere else */
-static Dstr *About_forbidden(void)
-{
-   return dStr_new(
-      "<!DOCTYPE HTML>\n"
-      "<html>\n"
-      "<head>\n"
-      "  <title>Forbidden</title>\n"
-      "  <meta name=\"color-scheme\" content=\"dark light\">\n"
-      "</head>\n"
-      "<body>\n"
-      "<h1>Forbidden</h1>\n"
-      "<p>This internal URL may only be called from the "
-      "<a href=\"about:settings\">about:settings</a> page.</p>\n"
-      "</body>\n"
-      "</html>\n");
-}
+
 
 /* --- about:cookies — list all cookies currently stored ----------------- */
 
@@ -1171,43 +1038,9 @@ static void cookies_row_cb(const char *domain, const char *path,
    dStr_append(s, "</td>\n</tr>\n");
 }
 
-static Dstr *About_cookies(void)
-{
-   Dstr *s = dStr_new(
-      "<!DOCTYPE HTML>\n"
-      "<html>\n"
-      "<head>\n"
-      "  <title>Cookies</title>\n"
-      "  <meta name=\"color-scheme\" content=\"dark light\">\n"
-      "  <style>\n"
-      "    body { font-family: sans-serif; margin: 2em; "
-      "background: light-dark(#ffffff, #111111); "
-      "color: light-dark(#111111, #eeeeee); }\n"
-      "    table { border-collapse: collapse; }\n"
-      "    th, td { border: 1px solid light-dark(#cccccc, #444444); "
-      "padding: 4px 10px; text-align: left; vertical-align: top; }\n"
-      "    th { background: light-dark(#f0f0f0, #1a1a1a); }\n"
-      "  </style>\n"
-      "</head>\n"
-      "<body>\n"
-      "<h1>Stored cookies</h1>\n");
 
-   dStr_append(s, "<table>\n<tr>\n");
-   dStr_append(s, "<th>Name</th><th>Value</th><th>Domain</th>"
-                  "<th>Path</th><th>Expires</th><th>Secure</th>\n");
-   dStr_append(s, "</tr>\n");
 
-   cookies_store_iterate(cookies_row_cb, s);
-
-   dStr_append(s, "</table>\n");
-
-   dStr_append(s,
-      "</body>\n"
-      "</html>\n");
-   return s;
-}
-
-static int Cache_internal_url(CacheEntry_t *entry, DilloWeb *web)
+int Cache_internal_url(CacheEntry_t *entry, DilloWeb *web)
 {
    Dstr *s = NULL;
    const char *path = URL_PATH(entry->Url);
@@ -1229,6 +1062,8 @@ static int Cache_internal_url(CacheEntry_t *entry, DilloWeb *web)
       s = About_settings_apply(entry->Url);
    } else if (strcmp(path, "splash") == 0) {
       s = About_splash();
+   } else if (strcmp(path, "forbidden") == 0) {
+      s = About_forbidden();
    } else if (strcmp(path, "cookies") == 0) {
       s = About_cookies();
    }
@@ -1264,6 +1099,7 @@ int a_Cache_open_url(void *web, CA_Callback_t Call, void *CbData)
    DilloUrl *Url = Web->url;
    int isInternal = 0;
 
+   _MSG("a_Cache_open_url: scheme='%s', url='%s'\n", URL_SCHEME(Url), URL_STR(Url));
    if (dStrAsciiCasecmp(URL_SCHEME(Url), "about") == 0) {
       _MSG("got internal URL: %s\n", URL_STR(Url));
       isInternal = 1;
@@ -1365,7 +1201,7 @@ static void Cache_unref_data(CacheEntry_t *entry)
 static const char *Cache_current_content_type(CacheEntry_t *entry)
 {
    return entry->TypeNorm ? entry->TypeNorm : entry->TypeMeta ? entry->TypeMeta
-          : entry->TypeHdr ? entry->TypeHdr : entry->TypeDet;
+          : entry->TypeHdr ? entry->TypeHdr : entry->TypeDet ? entry->TypeDet : NULL;
 }
 
 /**

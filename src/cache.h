@@ -20,6 +20,7 @@ extern "C" {
 
 #include "chain.h"
 #include "url.h"
+#include "decode.h"
 
 /*
  * Cache Op codes
@@ -47,12 +48,51 @@ extern "C" {
 #define CA_IsEmpty      0x2000  /* True until a byte of content arrives */
 #define CA_KeepAlive    0x4000
 
+/*
+ * Cache entry structure
+ */
+typedef struct {
+   const DilloUrl *Url;      /**< Cached Url. Url is used as a primary Key */
+   char *TypeDet;            /**< MIME type string (detected from data) */
+   char *TypeHdr;            /**< MIME type string as from the HTTP Header */
+   char *TypeMeta;           /**< MIME type string from META HTTP-EQUIV */
+   char *TypeNorm;           /**< MIME type string normalized */
+   char *ContentDisposition; /**< Content-Disposition header */
+   Dstr *Header;             /**< HTTP header */
+   const DilloUrl *Location; /**< New URI for redirects */
+   Dlist *Auth;              /**< Authentication fields */
+   Dstr *Data;               /**< Pointer to raw data */
+   Dstr *UTF8Data;           /**< Data after charset translation */
+   int DataRefcount;         /**< Reference count */
+   DecodeTransfer *TransferDecoder;  /**< Transfer decoder (e.g., chunked) */
+   Decode *ContentDecoder;   /**< Data decoder (e.g., gzip) */
+   Decode *CharsetDecoder;   /**< Translates text to UTF-8 encoding */
+   int ExpectedSize;         /**< Goal size of the HTTP transfer (0 if unknown)*/
+   int TransferSize;         /**< Actual length of the HTTP transfer */
+   uint_t Flags;             /**< See Flag Defines in cache.h */
+   int Hits;                 /**< Counter of hits for the entry */
+} CacheEntry_t;
+
 typedef struct CacheClient CacheClient_t;
 
 /**
  * Callback type for cache clients
  */
 typedef void (*CA_Callback_t)(int Op, CacheClient_t *Client);
+
+/* about: protocol internal content generators (defined in cache.c) */
+Dstr *Cache_stats(void);
+Dstr *About_config(void);
+Dstr *About_settings_page(void);
+Dstr *About_settings_apply(const DilloUrl *url);
+Dstr *About_splash(void);
+Dstr *a_Dicache_stats(void);
+
+/* Forward declaration */
+typedef struct _DilloWeb DilloWeb;
+
+/* about: protocol dispatcher */
+int Cache_internal_url(CacheEntry_t *entry, DilloWeb *web);
 
 /**
  * Data structure for cache clients.
