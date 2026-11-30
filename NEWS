@@ -42,6 +42,23 @@ Nov 2026:
   - CSS :first-line and :first-letter pseudo-elements
   - HTML5 form improvements
 
+  **Recent Features (Nov 30, 2026):**
+
+  - proto_about module: New module for about: protocol implementation
+    - Moved simple about: handlers to src/proto_about.cc:
+      about:splash, about:about, about:vibedillo, about:forbidden, about:cookies
+    - Kept complex handlers in src/cache.c:
+      about:config, about:settings, about:splash, about:cache, about:dicache
+    - Clean separation of simple vs complex about: handlers
+
+  - file: protocol handler: Native implementation in src/IO/file.c
+    - No longer requires dpid daemon for file: URLs
+    - Supports directory listings, file downloads, MIME types, tilde expansion
+    - Proper Content-Type detection based on file extension
+
+  - Debug output: VIBEDILLO_DEBUG=1 environment variable enables debug output
+    via _MSG(), MSG(), DBG() macros
+
   **ACID2 Compliance Progress:**
   - Percentage offsets for images in DIVs (Meyerweb test cl1-cl4, cl5-cl8)
   - Inline SPAN relative positioning (cl9/cl10)

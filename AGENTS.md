@@ -93,3 +93,4 @@ Options: `auto` (default), `light`, `dark`
 - **Rendering**: Cairo-based via FLTK widgets
 - **about: protocol**: Internal URL scheme handled entirely in cache module - no DPI plugin needed. URL detected in `capi.c` by scheme, marked as internal, routed to `Cache_internal_url()` in `cache.c` which generates HTML content and injects into cache entry with `text/html` type for HTML parser processing.
 - **file: protocol**: Internal URL scheme handled in `src/IO/file.c` - no DPI plugin needed. URL detected in `capi.c` by scheme, routed directly to file handler in `src/IO/file.c` which serves files and directory listings with proper MIME types.
+- **Debug output**: Set `VIBEDILLO_DEBUG=1` environment variable to enable debug output (`_MSG()`, `MSG()`, `DBG()` macros). Controlled by `vibedillo_debug_enabled` in `src/prefs.c` and checked in `src/msg.h`.

@@ -6,6 +6,24 @@ Here we list changes that are relatively significant and/or visible to the
 user. For a history of changes in full detail, see our Git repository
 at https://github.com/walley/vibedillo
 
+vibedillo-3.3.3 [Nov 30, 2026]
+
++- proto_about module: New module for about: protocol implementation
+  - Moved simple about: handlers to src/proto_about.cc:
+    about:splash, about:about, about:vibedillo, about:forbidden, about:cookies
+  - Kept complex handlers in src/cache.c:
+    about:config, about:settings, about:splash, about:cache, about:dicache
+  - New files: src/proto_about.cc, src/proto_about.h, src/proto_cache_types.h
+  - Clean separation of simple vs complex about: handlers
+  Patches: AI (walley)
++- file: protocol handler: Native implementation in src/IO/file.c
+  - No longer requires dpid daemon for file: URLs
+  - Supports directory listings, file downloads, MIME types, tilde expansion
+  Patches: AI (walley)
++- Debug output: VIBEDILLO_DEBUG=1 environment variable enables debug output
+  via _MSG(), MSG(), DBG() macros
+  Patches: AI (walley)
+
 vibedillo-3.3.2 [Nov 16, 2026]
 
 +- Config directory changed to XDG standard: ~/.config/vibedillo
