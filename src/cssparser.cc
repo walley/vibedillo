@@ -1792,7 +1792,92 @@ void CssParser::parseDeclaration(CssPropertyList *props,
                } else switch (Css_shorthand_info[sh_index].type) {
 
                case CssShorthandInfo::CSS_SHORTHAND_FONT:
-                  /* \todo Implement details. */
+                  {
+                     /* Parse font shorthand: [style] [variant] [weight] size [/ line-height] family */
+                     bool parsedStyle = false, parsedVariant = false, parsedWeight = false;
+                     bool parsedSize = false;
+                     CssValueType type;
+                     CssPropertyValue val;
+
+                     /* Try to parse font-style, font-variant, font-weight in any order */
+                     while (!parsedSize) {
+                        if (!parsedStyle &&
+                            tokenMatchesProperty(CSS_PROPERTY_FONT_STYLE, &type) &&
+                            parseValue(CSS_PROPERTY_FONT_STYLE, type, &val)) {
+                           weight = parseWeight();
+                           if (weight && importantProps)
+                              importantProps->set(CSS_PROPERTY_FONT_STYLE, type, val);
+                           else
+                              props->set(CSS_PROPERTY_FONT_STYLE, type, val);
+                           parsedStyle = true;
+                        } else if (!parsedVariant &&
+                                   tokenMatchesProperty(CSS_PROPERTY_FONT_VARIANT, &type) &&
+                                   parseValue(CSS_PROPERTY_FONT_VARIANT, type, &val)) {
+                           weight = parseWeight();
+                           if (weight && importantProps)
+                              importantProps->set(CSS_PROPERTY_FONT_VARIANT, type, val);
+                           else
+                              props->set(CSS_PROPERTY_FONT_VARIANT, type, val);
+                           parsedVariant = true;
+                        } else if (!parsedWeight &&
+                                   tokenMatchesProperty(CSS_PROPERTY_FONT_WEIGHT, &type) &&
+                                   parseValue(CSS_PROPERTY_FONT_WEIGHT, type, &val)) {
+                           weight = parseWeight();
+                           if (weight && importantProps)
+                              importantProps->set(CSS_PROPERTY_FONT_WEIGHT, type, val);
+                           else
+                              props->set(CSS_PROPERTY_FONT_WEIGHT, type, val);
+                           parsedWeight = true;
+                        } else {
+                           /* Must be font-size now */
+                           break;
+                        }
+                     }
+
+                     /* Parse font-size (required) */
+                     if (tokenMatchesProperty(CSS_PROPERTY_FONT_SIZE, &type) &&
+                         parseValue(CSS_PROPERTY_FONT_SIZE, type, &val)) {
+                        weight = parseWeight();
+                        if (weight && importantProps)
+                           importantProps->set(CSS_PROPERTY_FONT_SIZE, type, val);
+                        else
+                           props->set(CSS_PROPERTY_FONT_SIZE, type, val);
+                        parsedSize = true;
+                     }
+
+                     /* Check for / line-height */
+                     if (parsedSize && ttype == CSS_TK_CHAR && tval[0] == '/') {
+                        nextToken();
+                        if (tokenMatchesProperty(CSS_PROPERTY_LINE_HEIGHT, &type) &&
+                            parseValue(CSS_PROPERTY_LINE_HEIGHT, type, &val)) {
+                           weight = parseWeight();
+                           if (weight && importantProps)
+                              importantProps->set(CSS_PROPERTY_LINE_HEIGHT, type, val);
+                           else
+                              props->set(CSS_PROPERTY_LINE_HEIGHT, type, val);
+                        }
+                     }
+
+                     /* Parse font-family (required) */
+                     if (parsedSize) {
+                        /* font-family can have multiple values, parse until ; or } */
+                        while (ttype != CSS_TK_END &&
+                               !(ttype == CSS_TK_CHAR && (tval[0] == ';' || tval[0] == '}'))) {
+                           if (tokenMatchesProperty(CSS_PROPERTY_FONT_FAMILY, &type) &&
+                               parseValue(CSS_PROPERTY_FONT_FAMILY, type, &val)) {
+                              weight = parseWeight();
+                              if (weight && importantProps)
+                                 importantProps->set(CSS_PROPERTY_FONT_FAMILY, type, val);
+                              else
+                                 props->set(CSS_PROPERTY_FONT_FAMILY, type, val);
+                           } else {
+                              break;
+                           }
+                        }
+                     }
+
+                     break;
+                  }
                case CssShorthandInfo::CSS_SHORTHAND_MULTIPLE:
                   /* Per CSS, a shorthand resets all its sub-properties to
                    * their initial values before the given values are
