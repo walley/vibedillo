@@ -690,7 +690,6 @@ void Paths::create_default_config(const char *rcFile, const char *path)
          "# vibedillo DPI configuration\n"
          "dpi_dir=/usr/lib/vibedillo/dpi\n"
          "\n"
-         "proto.file=file/file.dpi\n"
          "proto.ftp=ftp/ftp.filter.dpi\n"
          "proto.data=datauri/datauri.filter.dpi\n";
    } else if (strcmp(rcFile, "style.css") == 0) {

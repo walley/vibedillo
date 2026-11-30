@@ -660,10 +660,12 @@ plugin is relative to the <code>dpi</code> directory. Here are protocols
 used by the built-in plugins:</p>
 
 <pre>
-proto.file=file/file.dpi
 proto.ftp=ftp/ftp.filter.dpi
 proto.data=datauri/datauri.filter.dpi
 </pre>
+
+<p>Note: the <code>file:</code> protocol is handled natively in the main
+browser binary (see <code>src/capi.c</code>), no DPI plugin is needed.</p>
 
 <p>Here ( 
 <img alt="red dot"

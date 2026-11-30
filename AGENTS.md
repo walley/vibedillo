@@ -25,34 +25,37 @@ Do NOT change user config, ask user if you need change
 3. **about: protocol** - Complete implementation:
    - Supported URLs: `about:about`, `about:vibedillo`, `about:settings`, `about:config`, `about:cache`, `about:dicache`, `about:splash`, `about:cookies`
    - `about:settings/apply` - form handler for settings
-   - Implemented in `src/cache.c`:
-     - `a_Cache_open_url()` detects `about:` scheme and marks as internal
-     - `Cache_internal_url()` dispatches to handlers based on URL path
-     - Various `About_*()` functions generate HTML content:
-       - `About_splash()` - welcome page
+   - Implemented in `src/proto_about.cc` / `src/proto_about.h`:
+     - `a_Cache_open_url()` in `src/cache.c` detects `about:` scheme and calls `proto_about_dispatcher()`
+     - `proto_about_dispatcher()` in `src/proto_about.cc` routes by URL path to handlers
+     - Content generators in `src/proto_about.cc`:
+       - `About_splash()` - welcome page (normal about: page, not special-cased)
        - `About_about()` - lists all about: URLs
        - `About_dillo()` - version info
+       - `About_forbidden()` - 403 page
+       - `About_cookies()` - stored cookies list
+     - Content generators in `src/cache.c` (need prefs access):
        - `About_config()` - raw config values
        - `About_settings_page()` - settings UI with form
        - `About_settings_apply()` - form handler
-       - `About_cookies()` - stored cookies list
        - `Cache_stats()` / `a_Dicache_stats()` - statistics
    - Generated HTML injected via `a_Cache_entry_inject()` with `text/html` type
    - No DPI plugin needed - handled internally
 
-4. **file: protocol** - Complete implementation (no DPI daemon needed):
-   - Implemented in `src/IO/file.c`:
+4. **file: protocol** - Complete implementation (no DPI plugin needed):
+   - Implemented in `src/IO/file.c` as `a_File_inject_url()`:
      - Handles `file:` URLs directly without dpid daemon
      - Supports directory listings with HTML output
-     - Supports file downloads with proper MIME types
+     - Supports file reads with proper MIME types
      - Handles tilde expansion (`~/path`)
      - Supports percent-encoded paths
      - Proper Content-Type detection based on file extension
-   - `src/capi.c`: Handles `file:` scheme without dpid
-     - Treats `file:` as internal protocol (like `about:`)
-     - Creates CCC chains directly to file handler
+   - `src/capi.c`: `a_Capi_open_url()` handles `file:` scheme in-process
+     - `Capi_url_uses_dpi()` excludes `file:` from DPI routing
+     - Calls `a_File_inject_url()` which reads the file and injects into cache
      - Bypasses dpid entirely for `file:` URLs
-   - `src/IO/Makefile.am`: Added `file.c` to build
+   - `src/IO/Makefile.am`: `file.c` in `libDiof_a_SOURCES`
+   - `file.dpi` plugin removed from `dpi/Makefile.am` and `dpid/dpidrc.in`
 
 5. **All dillo references renamed** to vibedillo in strings/UI
 
@@ -68,7 +71,9 @@ Do NOT change user config, ask user if you need change
 | **Config option (color_scheme)** | `src/prefs.h`, `src/prefs.c`, `src/prefsparser.cc` |
 | **Config directory (XDG)** | `src/paths.cc`, `src/paths.hh` |
 | **Version / Package name** | `configure.ac` |
-| **about: protocol handlers** | `src/cache.c` - `Cache_internal_url()`, `About_*()` functions |
+| **about: protocol dispatcher** | `src/proto_about.cc` - `proto_about_dispatcher()` |
+| **about: simple handlers** | `src/proto_about.cc` - `About_splash()`, `About_about()`, `About_dillo()`, `About_forbidden()`, `About_cookies()` |
+| **about: complex handlers** | `src/cache.c` - `About_config()`, `About_settings_page()`, `About_settings_apply()`, `Cache_stats()`, `a_Dicache_stats()` |
 | **about: URL detection** | `src/capi.c` - `a_Capi_open_url()` |
 | **file: protocol handler** | `src/IO/file.c` - file: protocol implementation |
 | **file: URL detection** | `src/capi.c` - `a_Capi_open_url()` |
@@ -91,6 +96,6 @@ Options: `auto` (default), `light`, `dark`
 - **HTML Parser**: Tokenizes HTML, builds DOM, handles meta tags
 - **Layout Engine**: `dw::core::Layout` (in `../dw/libDw-core.a`) - handles box model, grid, flexbox
 - **Rendering**: Cairo-based via FLTK widgets
-- **about: protocol**: Internal URL scheme handled entirely in cache module - no DPI plugin needed. URL detected in `capi.c` by scheme, marked as internal, routed to `Cache_internal_url()` in `cache.c` which generates HTML content and injects into cache entry with `text/html` type for HTML parser processing.
-- **file: protocol**: Internal URL scheme handled in `src/IO/file.c` - no DPI plugin needed. URL detected in `capi.c` by scheme, routed directly to file handler in `src/IO/file.c` which serves files and directory listings with proper MIME types.
+- **about: protocol**: Internal URL scheme - no DPI plugin needed. URL detected in `capi.c` by scheme, marked as internal in `a_Cache_open_url()` (`cache.c`), routed to `proto_about_dispatcher()` in `src/proto_about.cc` which dispatches by path to content generators (simple ones in `proto_about.cc`, complex ones in `cache.c`) and injects HTML into cache entry with `text/html` type for HTML parser processing.
+- **file: protocol**: Internal URL scheme handled in-process - no DPI plugin needed. `Capi_url_uses_dpi()` in `capi.c` excludes `file:`, then `a_Capi_open_url()` calls `a_File_inject_url()` in `src/IO/file.c` which reads the local file/directory and injects content into cache with proper MIME type. The old `file.dpi` plugin is no longer needed.
 - **Debug output**: Set `VIBEDILLO_DEBUG=1` environment variable to enable debug output (`_MSG()`, `MSG()`, `DBG()` macros). Controlled by `vibedillo_debug_enabled` in `src/prefs.c` and checked in `src/msg.h`.

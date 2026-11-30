@@ -37,6 +37,7 @@ libDiof_a_SOURCES = \
 	$(TLS_OPENSSL) \
 	$(TLS_MBEDTLS) \
 	dpi.c \
+	file.c \
 	IO.c \
 	iowatch.cc \
 	iowatch.hh \

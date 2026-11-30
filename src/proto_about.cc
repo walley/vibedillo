@@ -21,7 +21,7 @@
 #include "cookies.h"
 #include "dicache.h"
 #include "decode.h"
-#include "proto_cache_types.h"
+#include "proto_about.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -241,6 +241,51 @@ static void cookies_row_cb(const char *domain, const char *path,
    dStr_append(s, "</td><td>");
    dStr_append(s, secure ? "Yes" : "No");
    dStr_append(s, "</td>\n</tr>\n");
+}
+
+/**
+ * \brief Dispatch about: URLs to their handlers
+ *
+ * Routes about:* URLs to the appropriate content generator and injects
+ * the result into the cache entry as text/html.
+ */
+int proto_about_dispatcher(CacheEntry_t *entry, DilloWeb *web)
+{
+   Dstr *s = NULL;
+   const char *path = URL_PATH(entry->Url);
+
+   if (strcmp(path, "cache") == 0) {
+      s = Cache_stats();
+   } else if (strcmp(path, "dicache") == 0) {
+      s = a_Dicache_stats();
+   } else if (strcmp(path, "about") == 0) {
+      s = About_about();
+   } else if (strcmp(path, PACKAGE_NAME) == 0) {
+      s = About_dillo();
+   } else if (strcmp(path, "config") == 0) {
+      s = About_config();
+   } else if (strcmp(path, "settings") == 0) {
+      s = About_settings_page();
+   } else if (strcmp(path, "settings/apply") == 0) {
+      /* Allow apply from anywhere for now (form submit is broken for about: pages) */
+      s = About_settings_apply(entry->Url);
+   } else if (strcmp(path, "splash") == 0) {
+      s = About_splash();
+   } else if (strcmp(path, "forbidden") == 0) {
+      s = About_forbidden();
+   } else if (strcmp(path, "cookies") == 0) {
+      s = About_cookies();
+   }
+
+   if (s != NULL) {
+      a_Cache_entry_inject(entry->Url, s->str, s->len,
+            CA_GotHeader | CA_GotLength);
+      /* Ensure text/html content type so the HTML parser is invoked */
+      a_Cache_set_content_type(entry->Url, "text/html", "h");
+      dStr_free(s, 1);
+   }
+
+   return 0;
 }
 
 #ifdef __cplusplus

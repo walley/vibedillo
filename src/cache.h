@@ -80,19 +80,8 @@ typedef struct CacheClient CacheClient_t;
  */
 typedef void (*CA_Callback_t)(int Op, CacheClient_t *Client);
 
-/* about: protocol internal content generators (defined in cache.c) */
-Dstr *Cache_stats(void);
-Dstr *About_config(void);
-Dstr *About_settings_page(void);
-Dstr *About_settings_apply(const DilloUrl *url);
-Dstr *About_splash(void);
-Dstr *a_Dicache_stats(void);
-
 /* Forward declaration */
 typedef struct _DilloWeb DilloWeb;
-
-/* about: protocol dispatcher */
-int Cache_internal_url(CacheEntry_t *entry, DilloWeb *web);
 
 /**
  * Data structure for cache clients.

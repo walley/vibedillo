@@ -276,7 +276,8 @@ static int Capi_url_uses_dpi(DilloUrl *url, char **server_ptr)
 
    if ((dStrnAsciiCasecmp(url_str, "http:", 5) == 0) ||
        (dStrnAsciiCasecmp(url_str, "https:", 6) == 0) ||
-       (dStrnAsciiCasecmp(url_str, "about:", 6) == 0)) {
+       (dStrnAsciiCasecmp(url_str, "about:", 6) == 0) ||
+       (dStrnAsciiCasecmp(url_str, "file:", 5) == 0)) {
       /* URL doesn't use dpi (server = NULL) */
    } else if (dStrnAsciiCasecmp(url_str, "dpi:/", 5) == 0) {
       /* dpi prefix, get this server's name */
@@ -587,6 +588,13 @@ int a_Capi_open_url(DilloWeb *web, CA_Callback_t Call, void *CbData)
          /* internal request */
          use_cache = 1;
 
+      } else if (!dStrAsciiCasecmp(scheme, "file")) {
+         /* file: URL handled in-process via src/IO/file.c */
+         if (!(a_Capi_get_flags(web->url) & CAPI_IsCached))
+            a_File_inject_url(web->url);
+         if (a_Capi_get_flags(web->url) & CAPI_IsCached)
+            use_cache = 1;
+
       } else if (!dStrAsciiCasecmp(scheme, "data")) {
          /* data: URL (RFC 2397): decode inline into the cache */
          if (!(a_Capi_get_flags(web->url) & CAPI_IsCached))
@@ -766,14 +774,14 @@ void a_Capi_ccc(int Op, int Branch, int Dir, ChainLink *Info,
             Capi_conn_ref(conn);
             Info->LocalKey = conn;
             conn->InfoSend = Info;
-            if (strcmp(conn->server, "http") == 0 ||
-                strcmp(conn->server, "https") == 0) {
-               a_Chain_link_new(Info, a_Capi_ccc, BCK, a_Http_ccc, 1, 1);
-               a_Chain_bcb(OpStart, Info, Data2, NULL);
-            } else {
-               a_Chain_link_new(Info, a_Capi_ccc, BCK, a_Dpi_ccc, 1, 1);
-               a_Chain_bcb(OpStart, Info, Data2, NULL);
-            }
+             if (strcmp(conn->server, "http") == 0 ||
+                 strcmp(conn->server, "https") == 0) {
+                a_Chain_link_new(Info, a_Capi_ccc, BCK, a_Http_ccc, 1, 1);
+                a_Chain_bcb(OpStart, Info, Data2, NULL);
+             } else {
+                a_Chain_link_new(Info, a_Capi_ccc, BCK, a_Dpi_ccc, 1, 1);
+                a_Chain_bcb(OpStart, Info, Data2, NULL);
+             }
             break;
          case OpSend:
             /* Data1 = dbuf */

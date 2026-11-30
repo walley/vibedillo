@@ -12,27 +12,38 @@
 #ifndef __PROTO_ABOUT_H__
 #define __PROTO_ABOUT_H__
 
-#include "proto_cache_types.h"
+#include "cache.h"
 #include "web.hh"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* Simple about: content generators */
+/* about: content generators defined in proto_about.cc */
 Dstr *About_splash(void);
 Dstr *About_about(void);
 Dstr *About_dillo(void);
 Dstr *About_forbidden(void);
 Dstr *About_cookies(void);
 
+/* about: content generators defined in cache.c (need prefs access) */
+Dstr *Cache_stats(void);
+Dstr *About_config(void);
+Dstr *About_settings_page(void);
+Dstr *About_settings_apply(const DilloUrl *url);
+Dstr *a_Dicache_stats(void);
+
 /**
  * \brief Dispatch about: URLs to their handlers
+ *
+ * Routes about:* URLs to the appropriate content generator and injects
+ * the result into the cache entry as text/html.
+ *
  * \param entry Cache entry to populate
  * \param web DilloWeb context
  * \return 0 on success
  */
-int proto_about_dispatcher(CacheEntry_t *entry, struct _DilloWeb *web);
+int proto_about_dispatcher(CacheEntry_t *entry, DilloWeb *web);
 
 #ifdef __cplusplus
 }
