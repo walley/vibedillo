@@ -22,7 +22,23 @@ Vibedillo is a fork of Dillo 3.x - a lightweight, fast web browser written in C+
    - `<meta name="color-scheme" content="dark light">` parsing in `html.cc`
 Do NOT change user config, ask user if you need change
 
-3. **about: protocol** - `about:about`, `about:dillo`, `about:settings`, `about:cache`, `about:dicache`
+3. **about: protocol** - Complete implementation:
+   - Supported URLs: `about:about`, `about:vibedillo`, `about:settings`, `about:config`, `about:cache`, `about:dicache`, `about:splash`, `about:cookies`
+   - `about:settings/apply` - form handler for settings
+   - Implemented in `src/cache.c`:
+     - `a_Cache_open_url()` detects `about:` scheme and marks as internal
+     - `Cache_internal_url()` dispatches to handlers based on URL path
+     - Various `About_*()` functions generate HTML content:
+       - `About_splash()` - welcome page
+       - `About_about()` - lists all about: URLs
+       - `About_dillo()` - version info
+       - `About_config()` - raw config values
+       - `About_settings_page()` - settings UI with form
+       - `About_settings_apply()` - form handler
+       - `About_cookies()` - stored cookies list
+       - `Cache_stats()` / `a_Dicache_stats()` - statistics
+   - Generated HTML injected via `a_Cache_entry_inject()` with `text/html` type
+   - No DPI plugin needed - handled internally
 
 4. **All dillo references renamed** to vibedillo in strings/UI
 
@@ -38,22 +54,19 @@ Do NOT change user config, ask user if you need change
 | **Config option (color_scheme)** | `src/prefs.h`, `src/prefs.c`, `src/prefsparser.cc` |
 | **Config directory (XDG)** | `src/paths.cc`, `src/paths.hh` |
 | **Version / Package name** | `configure.ac` |
+| **about: protocol handlers** | `src/cache.c` - `Cache_internal_url()`, `About_*()` functions |
+| **about: URL detection** | `src/capi.c` - `a_Capi_open_url()` |
 | **Documentation** | `doc/user_help.html`, `doc/install.md`, `doc/vibedillo.1.in` |
 
-## Build & Test
+## Build
 
 ```bash
 cd /home/walley/git/vibedillo
-./configure && make -C src -j4
-src/vibedillo file:///tmp/fl/color-scheme-ttt.htm  # Test dark mode
+./configure && make
 ```
 
 
 Options: `auto` (default), `light`, `dark`
-
-## Regression Tests
-
-All pass: CSS Grid, Flexbox, Floats, ACID1, etc.
 
 ## Architecture Notes
 
@@ -62,3 +75,4 @@ All pass: CSS Grid, Flexbox, Floats, ACID1, etc.
 - **HTML Parser**: Tokenizes HTML, builds DOM, handles meta tags
 - **Layout Engine**: `dw::core::Layout` (in `../dw/libDw-core.a`) - handles box model, grid, flexbox
 - **Rendering**: Cairo-based via FLTK widgets
+- **about: protocol**: Internal URL scheme handled entirely in cache module - no DPI plugin needed. URL detected in `capi.c` by scheme, marked as internal, routed to `Cache_internal_url()` in `cache.c` which generates HTML content and injects into cache entry with `text/html` type for HTML parser processing.
