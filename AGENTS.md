@@ -40,7 +40,21 @@ Do NOT change user config, ask user if you need change
    - Generated HTML injected via `a_Cache_entry_inject()` with `text/html` type
    - No DPI plugin needed - handled internally
 
-4. **All dillo references renamed** to vibedillo in strings/UI
+4. **file: protocol** - Complete implementation (no DPI daemon needed):
+   - Implemented in `src/IO/file.c`:
+     - Handles `file:` URLs directly without dpid daemon
+     - Supports directory listings with HTML output
+     - Supports file downloads with proper MIME types
+     - Handles tilde expansion (`~/path`)
+     - Supports percent-encoded paths
+     - Proper Content-Type detection based on file extension
+   - `src/capi.c`: Handles `file:` scheme without dpid
+     - Treats `file:` as internal protocol (like `about:`)
+     - Creates CCC chains directly to file handler
+     - Bypasses dpid entirely for `file:` URLs
+   - `src/IO/Makefile.am`: Added `file.c` to build
+
+5. **All dillo references renamed** to vibedillo in strings/UI
 
 ## Key Source Locations
 
@@ -56,6 +70,8 @@ Do NOT change user config, ask user if you need change
 | **Version / Package name** | `configure.ac` |
 | **about: protocol handlers** | `src/cache.c` - `Cache_internal_url()`, `About_*()` functions |
 | **about: URL detection** | `src/capi.c` - `a_Capi_open_url()` |
+| **file: protocol handler** | `src/IO/file.c` - file: protocol implementation |
+| **file: URL detection** | `src/capi.c` - `a_Capi_open_url()` |
 | **Documentation** | `doc/user_help.html`, `doc/install.md`, `doc/vibedillo.1.in` |
 
 ## Build
@@ -76,3 +92,4 @@ Options: `auto` (default), `light`, `dark`
 - **Layout Engine**: `dw::core::Layout` (in `../dw/libDw-core.a`) - handles box model, grid, flexbox
 - **Rendering**: Cairo-based via FLTK widgets
 - **about: protocol**: Internal URL scheme handled entirely in cache module - no DPI plugin needed. URL detected in `capi.c` by scheme, marked as internal, routed to `Cache_internal_url()` in `cache.c` which generates HTML content and injects into cache entry with `text/html` type for HTML parser processing.
+- **file: protocol**: Internal URL scheme handled in `src/IO/file.c` - no DPI plugin needed. URL detected in `capi.c` by scheme, routed directly to file handler in `src/IO/file.c` which serves files and directory listings with proper MIME types.
