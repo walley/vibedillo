@@ -313,18 +313,35 @@ static void Html_set_collapsing_border_model(DilloHtml *html, Widget *col_tb)
    borderWidth = html->style ()->borderWidth.top;
    marginWidth = tableStyle->margin.top;
 
+   /* The table-level top/left border substitution below only works
+    * when every cell shares the table's border (the uniform-collapse
+    * case). If this cell has its own distinct border (e.g. a single
+    * red-bordered cell in a borderless table), keep the full border
+    * on the cell itself; otherwise the table would paint that cell's
+    * border along the whole table top/left edge, including above
+    * neighbouring cells that have no border at all. */
+   bool sameAsTable =
+      borderWidth == tableStyle->borderWidth.top &&
+      html->style ()->borderStyle.top == tableStyle->borderStyle.top;
+
    collapseCellAttrs = *(html->style ());
    collapseCellAttrs.margin.setVal (0);
-   collapseCellAttrs.borderWidth.left = 0;
-   collapseCellAttrs.borderWidth.top = 0;
-   collapseCellAttrs.borderWidth.right = borderWidth;
-   collapseCellAttrs.borderWidth.bottom = borderWidth;
+   if (sameAsTable) {
+      collapseCellAttrs.borderWidth.left = 0;
+      collapseCellAttrs.borderWidth.top = 0;
+      collapseCellAttrs.borderWidth.right = borderWidth;
+      collapseCellAttrs.borderWidth.bottom = borderWidth;
+   }
    collapseCellAttrs.hBorderSpacing = 0;
    collapseCellAttrs.vBorderSpacing = 0;
    collapseStyle = Style::create(&collapseCellAttrs);
    col_tb->setStyle (collapseStyle);
 
-   if (Html_table_get_border_model(html) != DILLO_HTML_TABLE_BORDER_COLLAPSE) {
+   _MSG("Html_set_collapsing_border_model: cell bw=%d table bw=%d same=%d\n",
+        borderWidth, tableStyle->borderWidth.top, (int)sameAsTable);
+
+   if (sameAsTable &&
+       Html_table_get_border_model(html) != DILLO_HTML_TABLE_BORDER_COLLAPSE) {
       Html_table_set_border_model(html, DILLO_HTML_TABLE_BORDER_COLLAPSE);
       collapseTableAttrs = *tableStyle;
       collapseTableAttrs.margin.setVal (marginWidth);
