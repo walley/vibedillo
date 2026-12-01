@@ -1519,9 +1519,26 @@ Style * StyleEngine::computeWordStyle (Style *s) {
     * border as part of the widget box, so it must not be repeated for
     * every word (which would draw a border above each line of text). */
    if (s->display == DISPLAY_INLINE) {
+      /* HTML table-internal tags (table, tr, td, th) default to
+       * display:inline because tables are driven by tag handlers, but
+       * their border is drawn by the table/cell widget - not per word
+       * (otherwise every word inside a bordered cell gets its own box). */
+      static int i_TD = -1, i_TH = -1, i_TR = -1, i_TABLE = -1;
+      if (i_TD == -1) {
+         i_TD = a_Html_tag_index("td");
+         i_TH = a_Html_tag_index("th");
+         i_TR = a_Html_tag_index("tr");
+         i_TABLE = a_Html_tag_index("table");
+      }
+      DoctreeNode *dn = stack->getRef(stack->size() - 1)->doctreeNode;
+      bool tableInternal = dn &&
+         (dn->element == i_TD || dn->element == i_TH ||
+          dn->element == i_TR || dn->element == i_TABLE);
+      if (!tableInternal) {
       attrs.borderWidth = s->borderWidth;
       attrs.borderStyle = s->borderStyle;
       attrs.borderColor = s->borderColor;
+      }
       /* Also keep position-related properties for inline elements
        * so that relatively positioned inline content can be offset. */
       attrs.position = s->position;
