@@ -48,6 +48,8 @@
 #include "dw/ruler.hh"
 #include "dw/table.hh"
 #include "dw/simpletablecell.hh"
+#include "dsvg.h"
+#include "imgbuf.hh"
 
 /*-----------------------------------------------------------------------------
  * Defines
@@ -3699,6 +3701,46 @@ static void Html_tag_open_div(DilloHtml *html, const char *tag, int tagsize)
    Html_tag_open_sectioning(html, tag, tagsize);
 }
 
+/*
+ * <SVG> — inline SVG element.
+ * Collect the raw SVG markup (opening tag + children + closing tag) into
+ * the stash, then rasterize with nanosvg on close and display as image.
+ */
+static void Html_tag_open_svg(DilloHtml *html, const char *tag, int tagsize)
+{
+   a_Html_stash_init(html);
+   /* Save the opening tag itself so nanosvg sees <svg ...> ... </svg> */
+   dStr_append_l(html->Stash, tag, tagsize);
+   dStr_append_c(html->Stash, '\n');
+   S_TOP(html)->parse_mode = DILLO_HTML_PARSE_MODE_VERBATIM;
+}
+
+static void Html_tag_close_svg(DilloHtml *html)
+{
+#ifdef ENABLE_SVG
+   dStr_append(html->Stash, "</svg>");
+
+   int w = 0, h = 0;
+   void *imgbuf = a_Svg_rasterize_inline(html->dw->getLayout(),
+                                         html->Stash->str, html->Stash->len,
+                                         &w, &h);
+   if (imgbuf && w > 0 && h > 0) {
+      dw::Image *dwi = new dw::Image("[SVG]", false);
+      dwi->setBuffer((dw::core::Imgbuf*)imgbuf, true);
+      HT2TB(html)->addWidget(dwi, html->style());
+      HT2TB(html)->addBreakOption(html->style(), false);
+   } else {
+      /* Fallback: show the text content inside <svg> */
+      HT2TB(html)->addParbreak(0, html->style());
+   }
+   if (imgbuf)
+      a_Imgbuf_unref(imgbuf);
+#else
+   /* SVG not enabled: show fallback text content */
+   HT2TB(html)->addParbreak(0, html->style());
+#endif
+}
+
 /**
  * Default close for paragraph tags - pop the stack and break.
  */
@@ -3843,6 +3885,7 @@ static const TagInfo Tags[] = {
  {"style", B8(10011),'R', Html_tag_open_style, NULL, Html_tag_close_style},
  {"sub", B8(01011),'R', Html_tag_open_default, NULL, NULL},
  {"sup", B8(01011),'R', Html_tag_open_default, NULL, NULL},
+  {"svg", B8(01110),'R', Html_tag_open_svg, NULL, Html_tag_close_svg},
  {"table", B8(01100),'R', Html_tag_open_table, Html_tag_content_table, NULL},
  {"tbody", B8(01010),'O', Html_tag_open_default, NULL, NULL},
  {"td", B8(01110),'O', Html_tag_open_td, Html_tag_content_td, NULL},

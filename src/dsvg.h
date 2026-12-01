@@ -12,6 +12,13 @@ extern "C" {
 void *a_Svg_new(DilloImage *Image, DilloUrl *url, int version);
 void a_Svg_callback(int Op, CacheClient_t *Client);
 
+/*
+ * Rasterize an inline SVG string to an Imgbuf.
+ * Returns NULL on failure. Caller must unref the returned buffer.
+ * width/height are set to the rasterized dimensions.
+ */
+void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
+                             int *out_width, int *out_height);
 
 #ifdef __cplusplus
 }
