@@ -656,6 +656,15 @@ protected:
    Word *hoverWord;
    core::style::Style *hoverWordStyle, *hoverWordSpaceStyle;
 
+   /* When hovering a link, all affected words and saved styles,
+    * so the whole link gets the :hover decoration. */
+   lout::misc::SimpleVector<Word *> *hoverLinkWords;
+   lout::misc::SimpleVector<core::style::Style *> *hoverLinkStyles;
+   lout::misc::SimpleVector<core::style::Style *> *hoverLinkSpaceStyles;
+
+   void applyHoverToLink (int link);
+   void clearHoverLink (void);
+
    void setHoverWord (Word *word);
 
    int numSizeReferences;

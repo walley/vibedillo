@@ -232,11 +232,11 @@ Textblock::Textblock (bool limitTextWidth, bool treatAsInline)
     * is that high values decrease speed due to memory handling overhead!)
     * TODO: Some tests would be useful.
     */
-   paragraphs = new misc::SimpleVector <Paragraph> (1);
-   lines = new misc::SimpleVector <Line> (1);
+   paragraphs = new lout::misc::SimpleVector <Paragraph> (1);
+   lines = new lout::misc::SimpleVector <Line> (1);
    nonTemporaryLines = 0;
    words = new misc::NotSoSimpleVector <Word> (1);
-   anchors = new misc::SimpleVector <Anchor> (1);
+   anchors = new lout::misc::SimpleVector <Anchor> (1);
 
    wrapRefLines = wrapRefParagraphs = -1;
    wrapRefLinesFCX = wrapRefLinesFCY = -1;
@@ -251,6 +251,9 @@ Textblock::Textblock (bool limitTextWidth, bool treatAsInline)
    hoverLink = -1;
    hoverWord = NULL;
    hoverWordStyle = hoverWordSpaceStyle = NULL;
+   hoverLinkWords = new lout::misc::SimpleVector<Word *> (16);
+   hoverLinkStyles = new lout::misc::SimpleVector<core::style::Style *> (16);
+   hoverLinkSpaceStyles = new lout::misc::SimpleVector<core::style::Style *> (16);
 
    // -1 means undefined.
    lineBreakWidth = -1;
@@ -299,6 +302,9 @@ Textblock::~Textblock ()
    delete lines;
    delete words;
    delete anchors;
+   delete hoverLinkWords;
+   delete hoverLinkStyles;
+   delete hoverLinkSpaceStyles;
 
    if (firstLineStyle)
       firstLineStyle->unref ();
@@ -1042,6 +1048,10 @@ void Textblock::setHoverWord (Word *word)
    if (word == hoverWord)
       return;
 
+   /* Restore any link-wide hover first */
+   clearHoverLink ();
+
+   /* Restore the single hovered word */
    if (hoverWord) {
       core::style::Style *s;
 
@@ -1061,7 +1071,18 @@ void Textblock::setHoverWord (Word *word)
       queueDraw ();
    }
 
-   if (word && word->style && word->style->hoverStyle) {
+   if (!word || !word->style)
+      return;
+
+   int link = word->style->x_link;
+
+   if (link >= 0 && word->style->hoverStyle) {
+      /* Apply :hover to ALL words in this link, so the whole link
+       * gets decorated (e.g. underline), not just the hovered word. */
+      applyHoverToLink (link);
+      hoverWord = word; /* keep for the early-return check */
+   } else if (word->style->hoverStyle) {
+      /* Non-link word: apply hover to just this word */
       hoverWord = word;
       hoverWordStyle = word->style;
       hoverWordStyle->ref ();
@@ -1080,6 +1101,66 @@ void Textblock::setHoverWord (Word *word)
 
       queueDraw ();
    }
+}
+
+/*
+ * Apply the :hover style variant to every word belonging to the given
+ * link, so text-decoration (and other properties) span the whole link.
+ */
+void Textblock::applyHoverToLink (int link)
+{
+   for (int i = 0; i < words->size (); i++) {
+      Word *w = words->getRef (i);
+      if (w->style && w->style->x_link == link && w->style->hoverStyle) {
+         int n = hoverLinkWords->size ();
+         hoverLinkWords->increase ();
+         hoverLinkWords->set (n, w);
+         hoverLinkStyles->increase ();
+         hoverLinkStyles->set (n, w->style);
+         w->style->ref ();
+         core::style::Style *hs = w->style->hoverStyle;
+         hs->ref ();
+         w->style = hs;
+
+         hoverLinkSpaceStyles->increase ();
+         hoverLinkSpaceStyles->set (n, w->spaceStyle);
+         w->spaceStyle->ref ();
+         if (w->spaceStyle->hoverStyle) {
+            hs = w->spaceStyle->hoverStyle;
+            hs->ref ();
+            w->spaceStyle = hs;
+         }
+      }
+   }
+   if (hoverLinkWords->size () > 0)
+      queueDraw ();
+}
+
+/*
+ * Restore the original styles of all words affected by applyHoverToLink().
+ */
+void Textblock::clearHoverLink (void)
+{
+   int n = hoverLinkWords->size ();
+   for (int i = 0; i < n; i++) {
+      Word *w = hoverLinkWords->get (i);
+      core::style::Style *saved = hoverLinkStyles->get (i);
+      core::style::Style *cur = w->style;
+      w->style = saved;
+      cur->unref ();
+      saved->unref ();
+
+      core::style::Style *savedSpace = hoverLinkSpaceStyles->get (i);
+      core::style::Style *curSpace = w->spaceStyle;
+      w->spaceStyle = savedSpace;
+      curSpace->unref ();
+      savedSpace->unref ();
+   }
+   hoverLinkWords->setSize (0);
+   hoverLinkStyles->setSize (0);
+   hoverLinkSpaceStyles->setSize (0);
+   if (n > 0)
+      queueDraw ();
 }
 
 /*
