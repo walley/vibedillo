@@ -276,10 +276,10 @@ public:
 //
 // Toolbar buttons -----------------------------------------------------------
 //
-//static const char *button_names[] = {
-//   "Back", "Forward", "Home", "Reload", "Save", "Stop", "Bookmarks", "Tools",
-//   "Clear", "Search"
-//};
+static const char *button_names[] = {
+   "Back", "Forward", "Home", "Reload", "Save", "Stop", "Bookmarks", "Tools",
+   "Clear", "Search"
+};
 
 
 //

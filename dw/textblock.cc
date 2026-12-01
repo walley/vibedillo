@@ -1051,9 +1051,14 @@ void Textblock::setHoverWord (Word *word)
    /* Restore any link-wide hover first */
    clearHoverLink ();
 
-   /* Restore the single hovered word */
-   if (hoverWord) {
+   /* Restore the single hovered word (non-link hover only). Link-wide
+    * hovers are restored by clearHoverLink() above; for those,
+    * hoverWordStyle/hoverWordSpaceStyle are NULL and must not be
+    * touched here (would be a NULL dereference). */
+   if (hoverWord && hoverWordStyle) {
       core::style::Style *s;
+
+      _MSG("setHoverWord: restore single word %p\n", hoverWord);
 
       s = hoverWord->style;
       hoverWord->style = hoverWordStyle;
@@ -1067,9 +1072,9 @@ void Textblock::setHoverWord (Word *word)
       hoverWordSpaceStyle->unref ();
       hoverWordSpaceStyle = NULL;
 
-      hoverWord = NULL;
       queueDraw ();
    }
+   hoverWord = NULL;
 
    if (!word || !word->style)
       return;
@@ -1078,11 +1083,16 @@ void Textblock::setHoverWord (Word *word)
 
    if (link >= 0 && word->style->hoverStyle) {
       /* Apply :hover to ALL words in this link, so the whole link
-       * gets decorated (e.g. underline), not just the hovered word. */
+       * gets decorated (e.g. underline), not just the hovered word.
+       * hoverWord is kept only for the early-return check above;
+       * hoverWordStyle/SpaceStyle stay NULL (restoration is done by
+       * clearHoverLink()). */
+      _MSG("setHoverWord: apply link hover link=%d word=%p\n", link, word);
       applyHoverToLink (link);
-      hoverWord = word; /* keep for the early-return check */
+      hoverWord = word;
    } else if (word->style->hoverStyle) {
       /* Non-link word: apply hover to just this word */
+      _MSG("setHoverWord: apply single word hover %p\n", word);
       hoverWord = word;
       hoverWordStyle = word->style;
       hoverWordStyle->ref ();
@@ -1132,8 +1142,11 @@ void Textblock::applyHoverToLink (int link)
          }
       }
    }
-   if (hoverLinkWords->size () > 0)
+   if (hoverLinkWords->size () > 0) {
+      _MSG("applyHoverToLink: link=%d affected %d words\n",
+           link, hoverLinkWords->size ());
       queueDraw ();
+   }
 }
 
 /*
@@ -1142,6 +1155,8 @@ void Textblock::applyHoverToLink (int link)
 void Textblock::clearHoverLink (void)
 {
    int n = hoverLinkWords->size ();
+   if (n > 0)
+      _MSG("clearHoverLink: restoring %d words\n", n);
    for (int i = 0; i < n; i++) {
       Word *w = hoverLinkWords->get (i);
       core::style::Style *saved = hoverLinkStyles->get (i);

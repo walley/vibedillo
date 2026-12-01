@@ -420,7 +420,7 @@ int a_Dialog_choice(const char *title, const char *msg, ...)
    window->show();
    while (window->shown())
       Fl::wait();
-   _MSG("Dialog_choice answer = %d\n", answer);
+   _MSG("Dialog_choice answer = %d\n", choice_answer);
    td->buffer(NULL);
    delete buf;
    delete window;

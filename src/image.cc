@@ -89,9 +89,11 @@ static void Image_free(DilloImage *Image)
  */
 void a_Image_unref(DilloImage *Image)
 {
-   _MSG(" %d ", Image->RefCount);
-   if (Image && --Image->RefCount == 0)
-      Image_free(Image);
+   if (Image) {
+      _MSG(" %d ", Image->RefCount);
+      if (--Image->RefCount == 0)
+         Image_free(Image);
+   }
 }
 
 /**

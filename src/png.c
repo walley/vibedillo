@@ -34,12 +34,10 @@ enum prog_state {
    IS_finished, IS_init, IS_nextdata
 };
 
-#if 0
 static char *prog_state_name[] =
 {
    "IS_finished", "IS_init", "IS_nextdata"
 };
-#endif
 
 /**
  * Holds the data that must be saved between calls to this module.

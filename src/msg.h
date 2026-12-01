@@ -6,11 +6,45 @@
 #include "prefs.h"
 
 /*
- * You can disable any MSG* macro by adding the '_' prefix.
+ * Debug prints (_MSG/_MSG_WARN/_MSG_HTTP) are kept in the code and
+ * enabled at runtime by setting the VIBEDILLO_DEBUG environment
+ * variable. (Self-contained via getenv() so no extra symbols need to
+ * be linked, e.g. by unit tests.)
  */
-#define _MSG(...)
-#define _MSG_WARN(...)
-#define _MSG_HTTP(...)
+#define _MSG(...)                                      \
+   D_STMT_START {                                      \
+      static int _msg_dbg = -1;                        \
+      if (_msg_dbg < 0)                                \
+         _msg_dbg = getenv("VIBEDILLO_DEBUG") ? 1 : 0; \
+      if (_msg_dbg) {                                  \
+         printf(__VA_ARGS__);                          \
+         fflush (stdout);                              \
+      }                                                \
+   } D_STMT_END
+
+#define _MSG_WARN(...)                                 \
+   D_STMT_START {                                      \
+      static int _msg_dbg = -1;                        \
+      if (_msg_dbg < 0)                                \
+         _msg_dbg = getenv("VIBEDILLO_DEBUG") ? 1 : 0; \
+      if (_msg_dbg) {                                  \
+         printf("** WARNING **: ");                    \
+         printf(__VA_ARGS__);                          \
+         fflush (stdout);                              \
+      }                                                \
+   } D_STMT_END
+
+#define _MSG_HTTP(...)                                 \
+   D_STMT_START {                                      \
+      static int _msg_dbg = -1;                        \
+      if (_msg_dbg < 0)                                \
+         _msg_dbg = getenv("VIBEDILLO_DEBUG") ? 1 : 0; \
+      if (_msg_dbg) {                                  \
+         printf("HTTP warning: ");                     \
+         printf(__VA_ARGS__);                          \
+         fflush (stdout);                              \
+      }                                                \
+   } D_STMT_END
 
 #define MSG_INNARDS(prefix, ...)                   \
    D_STMT_START {                                  \
