@@ -64,6 +64,7 @@ Do NOT change user config, ask user if you need change
 | Feature | Files |
 |---------|-------|
 | **User Agent Stylesheet / Dark Mode CSS** | `src/styleengine.cc` - `StyleEngine::init()` |
+| **Word style derivation (inline borders, table-cell exclusion)** | `src/styleengine.cc` - `StyleEngine::computeWordStyle()` |
 | **Meta tag parsing (color-scheme)** | `src/html.cc` - `Html_tag_open_meta()` |
 | **Body/Layout dark background** | `src/html.cc` - `Html_tag_open_body()` |
 | **Color scheme state** | `src/html_common.hh` - `DilloHtmlState.color_scheme` |
@@ -91,7 +92,7 @@ Options: `auto` (default), `light`, `dark`
 
 ## Architecture Notes
 
-- **Style Engine**: Parses user agent, user, and author stylesheets with cascade
+- **Style Engine**: Parses user agent, user, and author stylesheets with cascade. `computeWordStyle()` derives word (inline text) styles from element styles: borders propagate to words only for genuinely inline elements — HTML table-internal tags (table/tr/td/th, which default to `display:inline` since tables are tag-driven) are excluded so a bordered cell draws one box via the cell widget, not a box per word. CSS `:hover` on links is applied link-wide (all words sharing `x_link`) in `dw/textblock.cc` (`applyHoverToLink()`).
 - **CSS Parser**: Handles @media rules, media queries, selectors, properties
 - **HTML Parser**: Tokenizes HTML, builds DOM, handles meta tags
 - **Layout Engine**: `dw::core::Layout` (in `../dw/libDw-core.a`) - handles box model, grid, flexbox
