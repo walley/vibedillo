@@ -1230,7 +1230,7 @@ bool Textblock::motionNotifyImpl (core::EventMotion *event)
 
 void Textblock::enterNotifyImpl (core::EventCrossing *event)
 {
-   _MSG(" tb=%p, ENTER NotifyImpl hoverTooltip=%p\n", this, hoverTooltip);
+   _MSG_VERBOSE(" tb=%p, ENTER NotifyImpl hoverTooltip=%p\n", this, hoverTooltip);
    /* reset hoverLink so linkEnter is detected */
    hoverLink = -2;
    setHoverWord (NULL);
@@ -1239,7 +1239,7 @@ void Textblock::enterNotifyImpl (core::EventCrossing *event)
 
 void Textblock::leaveNotifyImpl (core::EventCrossing *event)
 {
-   _MSG(" tb=%p, LEAVE NotifyImpl: hoverTooltip=%p\n", this, hoverTooltip);
+   _MSG_VERBOSE(" tb=%p, LEAVE NotifyImpl: hoverTooltip=%p\n", this, hoverTooltip);
 
    /* leaving the viewport can't be handled by motionNotifyImpl() */
    if (hoverLink >= 0)

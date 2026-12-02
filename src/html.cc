@@ -819,12 +819,12 @@ bool DilloHtml::HtmlLinkReceiver::enter (Widget *widget, int link, int img,
 {
    BrowserWindow *bw = html->bw;
 
-   _MSG(" ** ");
+   _MSG_VERBOSE(" ** ");
    if (link == -1) {
-      _MSG(" Link  LEAVE  notify...\n");
+      _MSG_VERBOSE(" Link  LEAVE  notify...\n");
       a_UIcmd_set_msg(bw, "");
    } else {
-      _MSG(" Link  ENTER  notify...\n");
+      _MSG_VERBOSE(" Link  ENTER  notify...\n");
       Html_set_link_coordinates(html, link, x, y);
       a_UIcmd_set_msg(bw, "%s", URL_STR(html->links->get(link)));
    }
