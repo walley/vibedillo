@@ -14,6 +14,8 @@
 #ifdef ENABLE_SVG
 
 #include <stdlib.h> /* For abort() */
+#include <string.h>
+#include <strings.h>
 
 #include "msg.h"
 #include "image.hh"
@@ -177,6 +179,7 @@ void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
    unsigned char *dest, *line;
    void *imgbuf;
    int i, j;
+   float rasterScale = 1.0f;
 
    if (!layout || !svg_data || len <= 0)
       return NULL;
@@ -202,6 +205,45 @@ void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
    if (width == 0) width = 100;
    if (height == 0) height = 100;
 
+   /* If the <svg> tag has no explicit width/height attributes, nanosvg
+    * falls back to the raw viewBox size, which can be huge (e.g. a sprite
+    * with viewBox="0 260 1792 1260" rasterizes to 1792x1260). Per CSS, a
+    * replaced element without intrinsic size defaults to 300x150, so
+    * scale the viewBox down to fit that, preserving the aspect ratio. */
+   {
+      const char *tagEnd = strchr(svg_data, '>');
+      int hasW = 0, hasH = 0;
+      if (tagEnd) {
+         const char *q = svg_data;
+         while (q < tagEnd) {
+            if ((tagEnd - q >= 5 && strncasecmp(q, "width", 5) == 0) ||
+                (tagEnd - q >= 6 && strncasecmp(q, "height", 6) == 0)) {
+               const char *e = q + (strncasecmp(q, "width", 5) == 0 ? 5 : 6);
+               while (e < tagEnd && (*e == ' ' || *e == '\t')) e++;
+               if (e < tagEnd && *e == '=') {
+                  if (strncasecmp(q, "width", 5) == 0) hasW = 1;
+                  else hasH = 1;
+               }
+               q = e;
+            } else {
+               q++;
+            }
+         }
+      }
+      if (!hasW && width > 300)
+         rasterScale = 300.0f / (float)width;
+      if (!hasH && (float)height * rasterScale > 150.0f) {
+         float s2 = 150.0f / (float)height;
+         if (s2 < rasterScale) rasterScale = s2;
+      }
+      if (rasterScale < 1.0f) {
+         width = (unsigned)(nimg->width * rasterScale + 0.5f);
+         height = (unsigned)(nimg->height * rasterScale + 0.5f);
+         if (width == 0) width = 1;
+         if (height == 0) height = 1;
+      }
+   }
+
    if (width > IMAGE_MAX_AREA / height) {
       MSG_WARN("a_Svg_rasterize_inline: suspicious size %u x %u\n",
                width, height);
@@ -211,7 +253,8 @@ void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
 
    stride = width * 4;
    dest = dNew(unsigned char, height * stride);
-   nsvgRasterizeXY(rasterizer, nimg, 0, 0, 1, 1, dest, width, height, stride);
+   nsvgRasterizeXY(rasterizer, nimg, 0, 0, rasterScale, rasterScale,
+                   dest, width, height, stride);
    nsvgDelete(nimg);
 
    /* Create Imgbuf via C API and fill with RGB data (alpha on white) */
