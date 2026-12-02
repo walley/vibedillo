@@ -112,7 +112,10 @@ void a_Prefs_init(void)
    prefs.show_forw = TRUE;
    prefs.show_help = TRUE;
    prefs.show_home = TRUE;
-   prefs.show_msg = (getenv("VIBEDILLO_DEBUG") != NULL);
+   {
+       const char *dbg = getenv("VIBEDILLO_DEBUG");
+       prefs.show_msg = dbg ? atoi(dbg) >= 1 : 0;
+    }
    prefs.show_progress_box = TRUE;
    prefs.show_quit_dialog = FALSE;
    prefs.show_reload = TRUE;

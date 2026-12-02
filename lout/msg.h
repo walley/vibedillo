@@ -10,16 +10,24 @@
 #define D_STMT_END        while (0)
 
 /*
- * Debug prints (_MSG/_MSG_WARN) are kept in the code and enabled at
- * runtime by setting the VIBEDILLO_DEBUG environment variable.
+ * Debug prints (_MSG/_MSG_WARN/_MSG_VERBOSE) are kept in the code and
+ * enabled at runtime by setting the VIBEDILLO_DEBUG environment variable.
+ * Levels:
+ *   VIBEDILLO_DEBUG=1  -> _MSG, _MSG_WARN (important debug)
+ *   VIBEDILLO_DEBUG=2  -> _MSG_VERBOSE (excessive: mouse moves, etc.)
  * (Self-contained via getenv() so no extra symbols need to be linked.)
  */
+#define _MSG_DEBUG_LEVEL() \
+   ({ static int _lvl = -1; \
+      if (_lvl < 0) { \
+         const char *e = getenv("VIBEDILLO_DEBUG"); \
+         _lvl = e ? atoi(e) : 0; \
+      } \
+      _lvl; })
+
 #define _MSG(...)                                      \
    D_STMT_START {                                      \
-      static int _msg_dbg = -1;                        \
-      if (_msg_dbg < 0)                                \
-         _msg_dbg = getenv("VIBEDILLO_DEBUG") ? 1 : 0; \
-      if (_msg_dbg) {                                  \
+      if (_MSG_DEBUG_LEVEL() >= 1) {                  \
          printf(__VA_ARGS__);                          \
          fflush (stdout);                              \
       }                                                \
@@ -27,11 +35,16 @@
 
 #define _MSG_WARN(...)                                 \
    D_STMT_START {                                      \
-      static int _msg_dbg = -1;                        \
-      if (_msg_dbg < 0)                                \
-         _msg_dbg = getenv("VIBEDILLO_DEBUG") ? 1 : 0; \
-      if (_msg_dbg) {                                  \
+      if (_MSG_DEBUG_LEVEL() >= 1) {                  \
          printf("** WARNING **: ");                    \
+         printf(__VA_ARGS__);                          \
+         fflush (stdout);                              \
+      }                                                \
+   } D_STMT_END
+
+#define _MSG_VERBOSE(...)                              \
+   D_STMT_START {                                      \
+      if (_MSG_DEBUG_LEVEL() >= 2) {                  \
          printf(__VA_ARGS__);                          \
          fflush (stdout);                              \
       }                                                \
