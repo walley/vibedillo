@@ -1217,7 +1217,7 @@ bool Textblock::motionNotifyImpl (core::EventMotion *event)
       } else if (hoverTooltip)
          hoverTooltip->onMotion ();
 
-      _MSG("MN tb=%p tooltipOld=%p hoverTooltip=%p\n",
+      _MSG_VERBOSE("MN tb=%p tooltipOld=%p hoverTooltip=%p\n",
           this, tooltipOld, hoverTooltip);
       if (hoverLink != linkOld) {
          /* LinkEnter with hoverLink == -1 is the same as LinkLeave */

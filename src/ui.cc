@@ -837,7 +837,7 @@ UI::~UI()
  */
 int UI::handle(int event)
 {
-   _MSG("UI::handle event=%s\n", fl_eventnames[event]);
+   _MSG_VERBOSE("UI::handle event=%s\n", fl_eventnames[event]);
 
    int ret = 0;
    if (event == FL_KEYBOARD) {

@@ -329,7 +329,7 @@ int FltkViewBase::handle (int event)
                                   translateViewXToCanvasX (mouse_x),
                                   translateViewYToCanvasY (mouse_y),
                                   getDwButtonState ());
-      _MSG("MOVE => %s\n", processed ? "true" : "false");
+      _MSG_VERBOSE("MOVE => %s\n", processed ? "true" : "false");
       if (processed)
          return true;
       break;
@@ -339,7 +339,7 @@ int FltkViewBase::handle (int event)
                                   translateViewXToCanvasX (Fl::event_x ()),
                                   translateViewYToCanvasY (Fl::event_y ()),
                                   getDwButtonState ());
-      _MSG("DRAG => %s\n", processed ? "true" : "false");
+      _MSG_VERBOSE("DRAG => %s\n", processed ? "true" : "false");
       if (processed)
          return true;
       break;

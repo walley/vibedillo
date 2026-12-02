@@ -271,7 +271,7 @@ void FltkViewport::draw ()
 int FltkViewport::handle (int event)
 {
    int ret = 0;
-   _MSG("FltkViewport::handle %s\n", fl_eventnames[event]);
+   _MSG_VERBOSE("FltkViewport::handle %s\n", fl_eventnames[event]);
 
    switch(event) {
    case FL_KEYBOARD:

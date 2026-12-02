@@ -263,7 +263,7 @@ int CustTabs::handle(int e)
 {
    int ret = 0;
 
-   _MSG("CustTabs::handle e=%s\n", fl_eventnames[e]);
+   _MSG_VERBOSE("CustTabs::handle e=%s\n", fl_eventnames[e]);
    if (e == FL_KEYBOARD) {
       return 0; // Receive as shortcut
    } else if (e == FL_SHORTCUT) {
