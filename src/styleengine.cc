@@ -1025,10 +1025,15 @@ bool StyleEngine::computeValue (int *dest, CssLength value, Font *font) {
       case CSS_LENGTH_TYPE_NONE:
          // length values other than 0 without unit are only allowed
          // in special cases (line-height) and have to be handled
-         // separately.
-         assert ((int) CSS_LENGTH_VALUE (value) == 0);
-         *dest = 0;
-         return true;
+         // separately. Treat any other unitless value as invalid
+         // instead of asserting (a browser must not abort on bad CSS).
+         if ((int) CSS_LENGTH_VALUE (value) == 0) {
+            *dest = 0;
+            return true;
+         }
+         _MSG_WARN("StyleEngine::computeValue: ignoring unitless length %g "
+                   "(only 0 is allowed here)\n", CSS_LENGTH_VALUE (value));
+         return false;
       default:
          break;
    }
