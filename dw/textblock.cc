@@ -880,8 +880,14 @@ int Textblock::getAvailWidthOfChild (Widget *child, bool forceValue)
       } else
          width = Widget::getAvailWidthOfChild (child, forceValue);
       
+      /* Clamp the available width to the content-based maximum width only
+       * for shrink-to-fit widgets (width: auto, e.g. floats or inline
+       * blocks without a specified width).  When this widget has a definite
+       * width (e.g. a float with "width: 30%"), children resolve against
+       * that width, not against the content-based maximum. */
       if (forceValue && this == child->getContainer () &&
-          !usesMaxGeneratorWidth ()) {
+          !usesMaxGeneratorWidth () &&
+          getStyle()->width == core::style::LENGTH_AUTO) {
          core::Extremes extremes;
          getExtremes (&extremes);
          if (width > extremes.maxWidth - boxDiffWidth () - leftInnerPadding)

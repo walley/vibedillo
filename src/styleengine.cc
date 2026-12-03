@@ -19,6 +19,8 @@
 #include "styleengine.hh"
 #include "web.hh"
 #include "capi.h"
+#include "cssparser.hh"
+
 
 using namespace lout::misc;
 using namespace dw::core::style;
@@ -198,6 +200,16 @@ void StyleEngine::setClass (const char *klass) {
    DoctreeNode *dn = doctree->top ();
    assert (dn->klass == NULL);
    dn->klass = splitStr (klass, ' ');
+}
+
+void StyleEngine::setAttr (const char *name, const char *value) {
+   DoctreeNode *dn = doctree->top ();
+   if (dn->attrs == NULL)
+      dn->attrs = new lout::misc::SimpleVector<char *> (4);
+   dn->attrs->increase ();
+   dn->attrs->set (dn->attrs->size () - 1, dStrdup (name));
+   dn->attrs->increase ();
+   dn->attrs->set (dn->attrs->size () - 1, dStrdup (value ? value : ""));
 }
 
 void StyleEngine::setStyle (const char *styleAttr) {
@@ -452,6 +464,179 @@ static void parseBorderRadiusString(StyleAttrs *attrs, const char *str)
    memcpy(attrs->borderRadius, corners, sizeof(corners));
 }
 
+/* Defined in cssparser.cc; gives the accepted value types per property. */
+extern const CssPropertyInfo Css_property_info[];
+
+namespace {
+
+/* Term kinds for the calc() evaluator: 0 = plain number, 1 = absolute
+ * (px), 2 = percentage (stored as fraction, like createPerLength). */
+struct Term { double val; int kind; };
+
+/* Recursive-descent evaluator for the inner expression of calc(). */
+struct CalcParser {
+   const char *cur;
+   Font *font;
+   double rootFontSize;
+
+   void skipWs () { while (*cur && dIsspace (*cur)) cur++; }
+
+   bool parseExpr (Term &out, int depth) {
+      Term lhs;
+      if (!parseTerm (lhs, depth))
+         return false;
+      for (;;) {
+         skipWs ();
+         char op = *cur;
+         if (op != '+' && op != '-')
+            break;
+         cur++;
+         Term rhs;
+         if (!parseTerm (rhs, depth))
+            return false;
+         if (lhs.kind == 2 && rhs.kind == 2) {
+            lhs.val = op == '+' ? lhs.val + rhs.val : lhs.val - rhs.val;
+         } else if (lhs.kind == 1 && rhs.kind == 1) {
+            lhs.val = op == '+' ? lhs.val + rhs.val : lhs.val - rhs.val;
+         } else if (lhs.kind == 0 && rhs.kind == 0) {
+            lhs.val = op == '+' ? lhs.val + rhs.val : lhs.val - rhs.val;
+         } else
+            return false; /* cannot mix percentage and absolute */
+      }
+      out = lhs;
+      return true;
+   }
+
+   bool parseTerm (Term &out, int depth) {
+      Term lhs;
+      if (!parseFactor (lhs, depth))
+         return false;
+      for (;;) {
+         skipWs ();
+         char op = *cur;
+         if (op != '*' && op != '/')
+            break;
+         cur++;
+         Term rhs;
+         if (!parseFactor (rhs, depth))
+            return false;
+         if (op == '*') {
+            if (lhs.kind == 0 && rhs.kind == 2) { lhs.kind = 2; lhs.val *= rhs.val; }
+            else if (lhs.kind == 2 && rhs.kind == 0) { lhs.val *= rhs.val; }
+            else if (lhs.kind == 0 && rhs.kind == 1) { lhs.kind = 1; lhs.val *= rhs.val; }
+            else if (lhs.kind == 1 && rhs.kind == 0) { lhs.val *= rhs.val; }
+            else if (lhs.kind == 0 && rhs.kind == 0) { lhs.val *= rhs.val; }
+            else return false;
+         } else {
+            if (rhs.kind != 0 || rhs.val == 0.0)
+               return false;
+            lhs.val /= rhs.val;
+         }
+      }
+      out = lhs;
+      return true;
+   }
+
+   bool parseFactor (Term &out, int depth) {
+      skipWs ();
+      if (depth > 16)
+         return false;
+      if (*cur == '(') {
+         cur++;
+         if (!parseExpr (out, depth + 1))
+            return false;
+         skipWs ();
+         if (*cur != ')')
+            return false;
+         cur++;
+         return true;
+      }
+      if (*cur == '-') {
+         cur++;
+         if (!parseFactor (out, depth + 1))
+            return false;
+         out.val = -out.val;
+         return true;
+      }
+      if (*cur == '+') {
+         cur++;
+         return parseFactor (out, depth + 1);
+      }
+      char *endp = NULL;
+      double v = strtod (cur, &endp);
+      if (endp == cur)
+         return false;
+      cur = endp;
+      const char *u = cur;
+      while (*cur && !dIsspace (*cur) && *cur != '+' && *cur != '-' &&
+             *cur != '*' && *cur != '/' && *cur != ')')
+         cur++;
+      int ulen = (int)(cur - u);
+      out.val = v;
+      out.kind = 0;
+      if (ulen == 1 && u[0] == '%') {
+         out.kind = 2;
+         out.val = v / 100.0;
+      } else if (ulen == 0) {
+         out.kind = 0;
+      } else if (ulen == 2 && dStrnAsciiCasecmp (u, "px", 2) == 0) {
+         out.kind = 1;
+      } else if (ulen == 2 && dStrnAsciiCasecmp (u, "em", 2) == 0) {
+         out.kind = 1; out.val = v * font->size;
+      } else if (ulen == 2 && dStrnAsciiCasecmp (u, "ex", 2) == 0) {
+         out.kind = 1; out.val = v * font->xHeight;
+      } else if (ulen == 2 && dStrnAsciiCasecmp (u, "ch", 2) == 0) {
+         out.kind = 1; out.val = v * font->zeroWidth;
+      } else if (ulen == 3 && dStrnAsciiCasecmp (u, "rem", 3) == 0) {
+         out.kind = 1; out.val = v * rootFontSize;
+      } else if (ulen == 2 && dStrnAsciiCasecmp (u, "pt", 2) == 0) {
+         out.kind = 1; out.val = v * 96.0 / 72.0;
+      } else if (ulen == 2 && dStrnAsciiCasecmp (u, "vw", 2) == 0) {
+         out.kind = 1; out.val = v * 10.24;  /* approx: 1024px viewport */
+      } else if (ulen == 2 && dStrnAsciiCasecmp (u, "vh", 2) == 0) {
+         out.kind = 1; out.val = v * 7.68;   /* approx: 768px viewport */
+      } else {
+         return false;
+      }
+      return true;
+   }
+};
+
+} // namespace
+
+/**
+ * \brief Evaluate the inner expression of a calc() function (without the
+ * surrounding "calc(" and ")").
+ *
+ * The result is a percentage if all terms are percentages or numbers,
+ * or an absolute pixel length if all terms are absolute.  Mixing
+ * percentages with absolute lengths cannot be represented by CssLength
+ * and is rejected; the caller then ignores the declaration (a browser
+ * must not abort on bad CSS).
+ */
+static bool evalCalcLength (const char *expr, Font *font, double rootFontSize,
+                            CssLength *result)
+{
+   CalcParser p;
+   p.cur = expr;
+   p.font = font;
+   p.rootFontSize = rootFontSize;
+   Term t;
+   t.val = 0; t.kind = 0;
+   if (!p.parseExpr (t, 0))
+      return false;
+   p.skipWs ();
+   if (*p.cur != '\0' && *p.cur != ')')
+      return false;
+   if (t.kind == 2)
+      *result = CSS_CREATE_LENGTH ((float) t.val, CSS_LENGTH_TYPE_PERCENTAGE);
+   else if (t.kind == 1)
+      *result = CSS_CREATE_LENGTH ((float) t.val, CSS_LENGTH_TYPE_PX);
+   else
+      return false; /* plain number: not a length */
+   return true;
+}
+
 /**
  * \brief Make changes to StyleAttrs attrs according to CssPropertyList props.
  */
@@ -484,6 +669,7 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             case CSS_PROPERTY_MAX_WIDTH:  attrs->maxWidth = parentStyle->maxWidth; break;
             case CSS_PROPERTY_MIN_HEIGHT: attrs->minHeight = parentStyle->minHeight; break;
             case CSS_PROPERTY_MAX_HEIGHT: attrs->maxHeight = parentStyle->maxHeight; break;
+            case CSS_PROPERTY_BOX_SIZING: attrs->boxSizing = parentStyle->boxSizing; break;
             default: break; /* inherited props: already in attrs */
             }
          }
@@ -662,7 +848,34 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
        if (p->type == CSS_TYPE_VAR || p->name == CSS_PROPERTY_CUSTOM) {
           if (p->name == CSS_PROPERTY_BORDER_RADIUS && p->value.strVal)
              parseBorderRadiusString(attrs, p->value.strVal);
-          continue;
+          /* calc() expressions are stored as CSS_TYPE_VAR with the raw
+           * string (e.g. "calc(100% - 70%)"); try to resolve them to a
+           * plain length and let the switch below handle them. */
+          else if (p->type == CSS_TYPE_VAR && p->value.strVal &&
+                   dStrnAsciiCasecmp (p->value.strVal, "calc", 4) == 0) {
+             /* Only for properties that take a length */
+             CssValueType vt = Css_property_info[p->name].type[0];
+             if (vt == CSS_TYPE_LENGTH || vt == CSS_TYPE_LENGTH_PERCENTAGE ||
+                 vt == CSS_TYPE_SIGNED_LENGTH) {
+                double rootSize = attrs->font->size;
+                if (stack->size() >= 2 && stack->getRef (1)->style &&
+                    stack->getRef (1)->style->font)
+                   rootSize = stack->getRef (1)->style->font->size;
+                CssLength cl;
+                if (evalCalcLength (p->value.strVal + 4, attrs->font, rootSize,
+                                    &cl)) {
+                   p->value.lenVal = cl;
+                   p->type = cl.type == CSS_LENGTH_TYPE_PERCENTAGE ?
+                      CSS_TYPE_LENGTH_PERCENTAGE : CSS_TYPE_LENGTH;
+                } else {
+                   _MSG_WARN ("StyleEngine: ignoring unsupported calc() '%s'\n",
+                              p->value.strVal);
+                   continue;
+                }
+             } else
+                continue;
+          } else
+             continue;
        }
 
        switch (p->name) {
@@ -848,6 +1061,9 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             break;
          case CSS_PROPERTY_OVERFLOW:
             attrs->overflow = (Overflow) p->value.intVal;
+            break;
+         case CSS_PROPERTY_BOX_SIZING:
+            attrs->boxSizing = (BoxSizing) p->value.intVal;
             break;
          case CSS_PROPERTY_PADDING_TOP:
             computeValue (&attrs->padding.top, p->value.lenVal, attrs->font);

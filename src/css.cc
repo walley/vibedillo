@@ -367,8 +367,13 @@ bool CssSimpleSelector::match (const DoctreeNode *n) {
          attrVal = classStr;
       } else if (dStrAsciiCasecmp (attrName, "id") == 0) {
          attrVal = n->id;
-      } else {
-         return false;
+      } else if (n->attrs != NULL) {
+         for (int i = 0; i + 1 < n->attrs->size (); i += 2) {
+            if (dStrAsciiCasecmp (attrName, n->attrs->get (i)) == 0) {
+               attrVal = n->attrs->get (i + 1);
+               break;
+            }
+         }
       }
       if (attrVal == NULL)
          return false;

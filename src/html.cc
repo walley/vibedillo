@@ -4236,6 +4236,54 @@ static void Html_parse_common_attrs(DilloHtml *html, char *tag, int tagsize)
    const char *attrbuf;
    char lang[3];
 
+   /* Store all attributes in the doctree node, for CSS attribute
+    * selectors ([attr], [attr=v], ...). */
+   if (tagsize >= 2 && (prefs.parse_embedded_css || prefs.load_stylesheets)) {
+      const char *p = tag + 1, *end = tag + tagsize;
+      char namebuf[64], valbuf[256];
+      while (p < end && *p != '>' && *p != '/') {
+         while (p < end && dIsspace (*p)) p++;
+         if (p >= end || *p == '>' || *p == '/')
+            break;
+         const char *nstart = p;
+         while (p < end && *p != '=' && *p != '>' && *p != '/' &&
+                !dIsspace (*p))
+            p++;
+         int nlen = p - nstart;
+         if (nlen <= 0)
+            break;
+         if (nlen > (int) sizeof (namebuf) - 1)
+            nlen = sizeof (namebuf) - 1;
+         memcpy (namebuf, nstart, nlen);
+         namebuf[nlen] = '\0';
+         for (int i = 0; namebuf[i]; i++)
+            namebuf[i] = D_ASCII_TOLOWER (namebuf[i]);
+         while (p < end && dIsspace (*p)) p++;
+         const char *vstart = p;
+         int vlen = 0;
+         if (p < end && *p == '=') {
+            p++;
+            while (p < end && dIsspace (*p)) p++;
+            if (p < end && (*p == '"' || *p == '\'')) {
+               char q = *p++;
+               vstart = p;
+               while (p < end && *p != q && *p != '>') p++;
+               vlen = p - vstart;
+               if (p < end && *p == q) p++;
+            } else {
+               vstart = p;
+               while (p < end && *p != '>' && !dIsspace (*p)) p++;
+               vlen = p - vstart;
+            }
+         }
+         if (vlen > (int) sizeof (valbuf) - 1)
+            vlen = sizeof (valbuf) - 1;
+         memcpy (valbuf, vstart, vlen);
+         valbuf[vlen] = '\0';
+         html->styleEngine->setAttr (namebuf, valbuf);
+      }
+   }
+
    if (tagsize >= 8 &&        /* length of "<t id=i>" */
        (attrbuf = a_Html_get_attr(html, tag, tagsize, "id"))) {
       /* According to the SGML declaration of HTML 4, all NAME values

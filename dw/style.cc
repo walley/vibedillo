@@ -81,6 +81,7 @@ void StyleAttrs::initValues ()
    vloat = FLOAT_NONE;
    clear = CLEAR_NONE;
    overflow = OVERFLOW_VISIBLE;
+   boxSizing = BOX_SIZING_CONTENT_BOX;
    position = POSITION_STATIC;
    top = bottom = left = right = LENGTH_AUTO;
    textIndent = 0;
@@ -118,6 +119,7 @@ void StyleAttrs::resetValues ()
    vloat = FLOAT_NONE; /** \todo Correct? Check specification. */
    clear = CLEAR_NONE; /** \todo Correct? Check specification. */
    overflow = OVERFLOW_VISIBLE;
+   boxSizing = BOX_SIZING_CONTENT_BOX;
    position = POSITION_STATIC; /** \todo Correct? Check specification. */
    top = bottom = left = right = LENGTH_AUTO; /** \todo Correct? Check
                                                   specification. */
@@ -192,6 +194,7 @@ bool StyleAttrs::equals (object::Object *other) {
        vloat == otherAttrs->vloat &&
        clear == otherAttrs->clear &&
        overflow == otherAttrs->overflow &&
+       boxSizing == otherAttrs->boxSizing &&
        position == otherAttrs->position &&
        top == otherAttrs->top &&
        bottom == otherAttrs->bottom &&
@@ -270,6 +273,7 @@ int StyleAttrs::hashValue () {
       vloat +
       clear +
       overflow +
+      boxSizing +
       position +
       top +
       bottom +
@@ -415,6 +419,7 @@ void Style::copyAttrs (StyleAttrs *attrs)
    vloat = attrs->vloat;
    clear = attrs->clear;
    overflow = attrs->overflow;
+   boxSizing = attrs->boxSizing;
    position = attrs->position;
    top = attrs->top;
    bottom = attrs->bottom;

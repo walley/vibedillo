@@ -13,6 +13,11 @@ class DoctreeNode {
       lout::misc::SimpleVector<char*> *klass;
       const char *pseudo;
       const char *id;
+      /* All attributes of the tag, stored as alternating name/value
+       * strings (both owned), so that CSS attribute selectors
+       * ([attr], [attr=v], ...) can match arbitrary attributes.
+       * Names are lowercased. */
+      lout::misc::SimpleVector<char*> *attrs;
       /* Dynamic pseudo-class state (:hover, :active), independent of
        * the static "pseudo" string (:link/:visited/:first-child), so
        * that e.g. a hovered link still matches :link rules. */
@@ -26,6 +31,7 @@ class DoctreeNode {
          klass = NULL;
          pseudo = NULL;
          id = NULL;
+         attrs = NULL;
          element = 0;
          hovered = false;
          active = false;
@@ -42,6 +48,11 @@ class DoctreeNode {
             for (int i = 0; i < klass->size (); i++)
                dFree (klass->get(i));
             delete klass;
+         }
+         if (attrs) {
+            for (int i = 0; i < attrs->size (); i++)
+               dFree (attrs->get(i));
+            delete attrs;
          }
       }
 };

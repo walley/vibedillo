@@ -351,6 +351,11 @@ enum Overflow {
    OVERFLOW_AUTO
 };
 
+enum BoxSizing {
+   BOX_SIZING_CONTENT_BOX,
+   BOX_SIZING_BORDER_BOX
+};
+
 enum Position {
    POSITION_STATIC,
    POSITION_RELATIVE,
@@ -585,6 +590,7 @@ public:
    ClearType clear;
 
    Overflow overflow;
+   BoxSizing boxSizing;
 
    Position position;
    Length top, bottom, left, right;

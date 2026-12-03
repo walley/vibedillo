@@ -193,6 +193,7 @@ typedef enum {
    CSS_PROPERTY_BORDER_TOP_STYLE,
    CSS_PROPERTY_BORDER_TOP_WIDTH,
    CSS_PROPERTY_BOTTOM,
+   CSS_PROPERTY_BOX_SIZING,
    CSS_PROPERTY_CAPTION_SIDE,
    CSS_PROPERTY_CLEAR,
    CSS_PROPERTY_CLIP,
@@ -296,6 +297,15 @@ typedef union {
    CssBackgroundPosition *posVal;
    CssBackgroundSize *sizeVal;
 } CssPropertyValue;
+
+/* Property info: symbol name, accepted value types, enum symbols.
+ * (Defined in css.hh so that both the parser and the style engine can
+ * use it.) */
+typedef struct {
+   const char *symbol;
+   const CssValueType type[3];
+   const char *const *enum_symbols;
+} CssPropertyInfo;
 
 typedef enum {
    CSS_BORDER_WIDTH_THIN,

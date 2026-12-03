@@ -43,12 +43,6 @@ using namespace dw::core::style;
    (CSS_PROPERTY_LAST - CSS_NUM_INTERNAL_PROPERTIES)
 
 
-typedef struct {
-   const char *symbol;
-   const CssValueType type[3];
-   const char *const *enum_symbols;
-} CssPropertyInfo;
-
 static const char *const Css_background_attachment_enum_vals[] = {
    "scroll", "fixed", NULL
 };
@@ -133,6 +127,10 @@ static const char *const Css_list_style_type_enum_vals[] = {
    "katakana-iroha", "none", NULL
 };
 
+static const char *const Css_box_sizing_enum_vals[] = {
+   "content-box", "border-box", NULL
+};
+
 static const char *const Css_overflow_enum_vals[] = {
    "visible", "hidden", "scroll", "auto", NULL
 };
@@ -166,7 +164,7 @@ static const char *const Css_word_spacing_enum_vals[] = {
    "normal", NULL
 };
 
-const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
+extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"background-attachment", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_background_attachment_enum_vals},
    {"background-color", {CSS_TYPE_ENUM, CSS_TYPE_COLOR, CSS_TYPE_UNUSED},
@@ -206,6 +204,7 @@ const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"border-top-width", {CSS_TYPE_ENUM, CSS_TYPE_LENGTH, CSS_TYPE_UNUSED},
     Css_border_width_enum_vals},
    {"bottom", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"box-sizing", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_box_sizing_enum_vals},
    {"caption-side", {CSS_TYPE_UNUSED}, NULL},
    {"clear", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_clear_enum_vals},
    {"clip", {CSS_TYPE_UNUSED}, NULL},
@@ -1584,9 +1583,37 @@ void CssParser::parseDeclaration(CssPropertyList *props,
          nextToken();
          if (ttype == CSS_TK_CHAR && tval[0] == ':') {
             nextToken();
-            /* Check for var() function - store as unresolved */
-            if (ttype == CSS_TK_SYMBOL && dStrAsciiCasecmp(tval, "var") == 0) {
-               Dstr *rawVal = dStr_new("var");
+            /* Check for var() or calc() function - store as unresolved
+             * raw string (resolved later by the style engine). */
+            if (ttype == CSS_TK_SYMBOL &&
+                (dStrAsciiCasecmp(tval, "var") == 0 ||
+                 dStrAsciiCasecmp(tval, "calc") == 0)) {
+               Dstr *rawVal = dStr_new(tval);
+               if (dStrAsciiCasecmp(tval, "calc") == 0) {
+                  /* Capture the raw source text "(...)" of the calc()
+                   * function: the tokenizer drops standalone '-' tokens,
+                   * so re-assembling from tokens would corrupt expressions
+                   * like calc(100% - 70%). */
+                  int start = bufptr, depth = 0, i = start;
+                  while (i < buflen) {
+                     char ch = buf[i];
+                     if (ch == '(')
+                        depth++;
+                     else if (ch == ')') {
+                        depth--;
+                        if (depth == 0)
+                           break;
+                     } else if (ch == ';' || ch == '}')
+                        break; /* malformed; take what we have */
+                     i++;
+                  }
+                  if (i < buflen && buf[i] == ')')
+                     dStr_append_l (rawVal, buf + start, i - start + 1);
+                  else
+                     dStr_append_l (rawVal, buf + start, buflen - start);
+                  bufptr = (i < buflen) ? i + 1 : buflen;
+                  nextToken ();
+               } else {
                int parenDepth = 0;
                nextToken();
                while (ttype != CSS_TK_END) {
@@ -1613,6 +1640,7 @@ void CssParser::parseDeclaration(CssPropertyList *props,
                   nextToken();
                }
                dStrstrip(rawVal->str);
+               }
                val.strVal = dStrdup(rawVal->str);
                dStr_free(rawVal, true);
                weight = parseWeight();

@@ -1000,14 +1000,18 @@ bool OOFFloatsMgr::collidesH (Float *vloat, Float *other)
 
    // Generally: right border of the left float > left border of the right float
    // (all in canvas coordinates).
+   /* A one-pixel tolerance is allowed: percentage widths are rounded to
+    * integers, so two floats may overlap by 1px while still fitting in
+    * the fractional arithmetic of a real browser (e.g. two floats of
+    * "width: 50%" in a 299px containing block). */
    if (vloat->getWidget()->getStyle()->vloat == FLOAT_LEFT) {
       // "vloat" is left, "other" is right
       ensureFloatSize (vloat);
-      collidesH = vloatX + vloat->size.width > otherX;
+      collidesH = vloatX + vloat->size.width > otherX + 1;
    } else {
       // "other" is left, "vloat" is right
       ensureFloatSize (other);
-      collidesH = otherX + other->size.width > vloatX;
+      collidesH = otherX + other->size.width > vloatX + 1;
    }
 
    return collidesH;

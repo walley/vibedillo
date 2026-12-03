@@ -341,11 +341,15 @@ void OOFPosAbsLikeMgr::calcHPosAndSizeChildOfChild (Child *child, int refWidth,
 
    int width;
    bool widthDefined;
+   /* box-sizing: border-box -> specified width includes padding/border */
+   int boxAdd =
+      child->widget->getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
+      0 : child->widget->boxDiffWidth ();
    if (style::isAbsLength (child->widget->getStyle()->width)) {
       DBG_OBJ_MSGF ("resize.oofm", 1, "absolute width: %dpx",
                     style::absLengthVal (child->widget->getStyle()->width));
       width = style::absLengthVal (child->widget->getStyle()->width)
-         + child->widget->boxDiffWidth ();
+         + boxAdd;
       widthDefined = true;
    } else if (style::isPerLength (child->widget->getStyle()->width)) {
       DBG_OBJ_MSGF ("resize.oofm", 1, "percentage width: %g%%",
@@ -353,7 +357,7 @@ void OOFPosAbsLikeMgr::calcHPosAndSizeChildOfChild (Child *child, int refWidth,
                              (child->widget->getStyle()->width));
       width = style::multiplyWithPerLength (refWidth,
                                              child->widget->getStyle()->width)
-         + child->widget->boxDiffWidth ();
+         + boxAdd;
       widthDefined = true;
    } else {
       DBG_OBJ_MSG ("resize.oofm", 1, "width not specified");
@@ -421,11 +425,14 @@ void OOFPosAbsLikeMgr::calcVPosAndSizeChildOfChild (Child *child, int refHeight,
    int ascent = origChildAscent, descent = origChildDescent;
    bool heightDefined;
 
+   int boxAddH =
+      child->widget->getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
+      0 : child->widget->boxDiffHeight ();
    if (style::isAbsLength (child->widget->getStyle()->height)) {
       DBG_OBJ_MSGF ("resize.oofm", 1, "absolute height: %dpx",
                     style::absLengthVal (child->widget->getStyle()->height));
       int height = style::absLengthVal (child->widget->getStyle()->height)
-         + child->widget->boxDiffHeight ();
+         + boxAddH;
       splitHeightPreserveAscent (height, &ascent, &descent);
       heightDefined = true;
    } else if (style::isPerLength (child->widget->getStyle()->height)) {
@@ -435,7 +442,7 @@ void OOFPosAbsLikeMgr::calcVPosAndSizeChildOfChild (Child *child, int refHeight,
       int height =
          style::multiplyWithPerLength (refHeight,
                                        child->widget->getStyle()->height)
-         + child->widget->boxDiffHeight ();
+         + boxAddH;
       splitHeightPreserveAscent (height, &ascent, &descent);
       heightDefined = true;
    } else {

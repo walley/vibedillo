@@ -667,7 +667,8 @@ int Widget::getMinWidth (Extremes *extremes, bool forceValue)
     * calcFinalWidth(). */
    if (style::isAbsLength (getStyle()->width)) {
       int definiteWidth = style::absLengthVal (getStyle()->width) +
-         boxDiffWidth ();
+         (getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
+          0 : boxDiffWidth ());
       if (minWidth > definiteWidth)
          minWidth = definiteWidth;
    }
@@ -963,7 +964,9 @@ int Widget::calcWidth (style::Length cssValue, int refWidth, Widget *refWidget,
    if (style::isAbsLength (cssValue)) {
       DBG_OBJ_MSGF ("resize", 1, "absolute width: %dpx",
                     style::absLengthVal (cssValue));
-      width = misc::max (style::absLengthVal (cssValue) + boxDiffWidth (),
+      width = misc::max (style::absLengthVal (cssValue) +
+                         (getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
+                          0 : boxDiffWidth ()),
                          limitMinWidth);
    } else if (style::isPerLength (cssValue)) {
       DBG_OBJ_MSGF ("resize", 1, "percentage width: %g%%",
@@ -1077,7 +1080,9 @@ int Widget::calcHeight (style::Length cssValue, bool usePercentage,
       DBG_OBJ_MSGF ("resize", 1, "absolute height: %dpx",
                     style::absLengthVal (cssValue));
       height =
-         misc::max (style::absLengthVal (cssValue) + boxDiffHeight (), 0);
+         misc::max (style::absLengthVal (cssValue) +
+                    (getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
+                     0 : boxDiffHeight ()), 0);
    } else if (style::isPerLength (cssValue)) {
       DBG_OBJ_MSGF ("resize", 1, "percentage height: %g%%",
                     100 *
@@ -1781,14 +1786,18 @@ void Widget::markExtremesChange (int ref)
 
 int Widget::applyPerWidth (int containerWidth, style::Length perWidth)
 {
-   return style::multiplyWithPerLength (containerWidth, perWidth)
-      + boxDiffWidth ();
+   /* box-sizing: border-box -> the percentage refers to the border box,
+    * so padding/border must not be added; content-box (default) -> add. */
+   int adjust = getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
+      0 : boxDiffWidth ();
+   return style::multiplyWithPerLength (containerWidth, perWidth) + adjust;
 }
 
 int Widget::applyPerHeight (int containerHeight, style::Length perHeight)
 {
-   return style::multiplyWithPerLength (containerHeight, perHeight)
-      + boxDiffHeight ();
+   int adjust = getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
+      0 : boxDiffHeight ();
+   return style::multiplyWithPerLength (containerHeight, perHeight) + adjust;
 }
 
 /**
@@ -1801,6 +1810,24 @@ int Widget::applyPerHeight (int containerHeight, style::Length perHeight)
  *
  * @return The available width in pixels or -1.
  */
+/**
+ * The widget that percentage lengths of \param child refer to when
+ * \param parent computes the child's width.  For floats, the containing
+ * block is the nearest block-level ancestor -- internally, the widget
+ * that generated the float (Widget::generator) -- and not the
+ * out-of-flow container floats are attached to (usually the toplevel
+ * textblock); per CSS 2.1 sec. 10.3.5, percentage widths of floats refer
+ * to the width of that containing block.
+ */
+static Widget *containingBlockForWidth (Widget *parent, Widget *child)
+{
+   if (child->getGenerator () != child->getParent () &&
+       child->getStyle () &&
+       child->getStyle ()->vloat != style::FLOAT_NONE)
+      return child->getGenerator ();
+   return parent;
+}
+
 int Widget::getAvailWidthOfChild (Widget *child, bool forceValue)
 {
    // This is a halfway suitable implementation for all
@@ -1821,13 +1848,14 @@ int Widget::getAvailWidthOfChild (Widget *child, bool forceValue)
 
          if (width != -1) {
             /* Clamp to min-width and max-width if given */
+            Widget *ref = containingBlockForWidth (this, child);
             int maxWidth = child->calcWidth (child->getStyle()->maxWidth,
-                  -1, this, -1, false);
+                  -1, ref, -1, false);
             if (maxWidth != -1 && width > maxWidth)
                width = maxWidth;
 
             int minWidth = child->calcWidth (child->getStyle()->minWidth,
-                  -1, this, -1, false);
+                  -1, ref, -1, false);
             if (minWidth != -1 && width < minWidth)
                width = minWidth;
          }
@@ -1844,8 +1872,9 @@ int Widget::getAvailWidthOfChild (Widget *child, bool forceValue)
 
       if (effContainer == this) {
          width = -1;
-         child->calcFinalWidth (child->getStyle(), -1, this, 0, forceValue,
-                                &width);
+         child->calcFinalWidth (child->getStyle(), -1,
+                                containingBlockForWidth (this, child), 0,
+                                forceValue, &width);
       } else {
          DBG_OBJ_MSG ("resize", 1, "delegated to (effective) container");
          DBG_OBJ_MSG_START ();
@@ -2089,12 +2118,21 @@ void Widget::correctReqWidthOfChild (Widget *child, Requisition *requisition,
    assert (this == child->quasiParent || this == child->container ||
            this == child->parent);
 
-   int limitMinWidth = child->getMinWidth (NULL, true);
-   if (!allowDecreaseWidth && limitMinWidth < requisition->width)
-      limitMinWidth = requisition->width;
+   int limitMinWidth;
+   if (child->getStyle()->width == style::LENGTH_AUTO) {
+      limitMinWidth = child->getMinWidth (NULL, true);
+      if (!allowDecreaseWidth && limitMinWidth < requisition->width)
+         limitMinWidth = requisition->width;
+   } else {
+      /* A specified width (absolute or percentage) wins over the
+       * content-based minimum width, per CSS; the 'min-width' property is
+       * still honored separately in calcFinalWidth(). */
+      limitMinWidth = 0;
+   }
 
-   child->calcFinalWidth (child->getStyle(), -1, this, limitMinWidth, true,
-                          &requisition->width);
+   Widget *cbw = containingBlockForWidth (this, child);
+   child->calcFinalWidth (child->getStyle(), -1, cbw,
+                          limitMinWidth, true, &requisition->width);
 
    DBG_OBJ_LEAVE_VAL ("%d * (%d + %d)", requisition->width, requisition->ascent,
                       requisition->descent);

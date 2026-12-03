@@ -99,6 +99,7 @@ class StyleEngine {
       void setId (const char *id);
       const char * getId () { return doctree->top ()->id; };
       void setClass (const char *klass);
+   void setAttr (const char *name, const char *value);
       void setStyle (const char *style);
       void endElement (int tag);
       void setPseudoLink ();
