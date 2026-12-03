@@ -332,7 +332,7 @@ EXEEXT =
 FLTK_CFLAGS = -I/usr/include/cairo -I/usr/include -I/usr/include/libpng16 -I/usr/include/freetype2 -I/usr/include/pixman-1
 FLTK_CONFIG = /usr/bin/fltk-config
 FLTK_CXXFLAGS = -I/usr/include/cairo -I/usr/include -I/usr/include/libpng16 -I/usr/include/freetype2 -I/usr/include/pixman-1
-FLTK_LIBS = -lfltk -lX11
+FLTK_LIBS = -lfltk_images -lfltk -lX11
 INSTALL = /usr/bin/install -c
 INSTALL_DATA = ${INSTALL} -m 644
 INSTALL_PROGRAM = ${INSTALL}
@@ -460,7 +460,7 @@ vibedillo_LDADD = \
 	$(top_builddir)/dw/libDw-core.a \
 	$(top_builddir)/lout/liblout.a \
 	 -lcrypto -lssl \
-	-lfltk -lX11 \
+	-lfltk_images -lfltk -lX11 \
 	-ljpeg -lpng16 -lwebp -lz \
 	 -lpthread -lX11 \
 	-lbrotlidec
@@ -585,6 +585,7 @@ vibedillo_SOURCES = \
 	dpiapi.c \
 	dpiapi.h \
 	pixmaps.h \
+	vibedillo_icon.h \
 	findbar.cc \
 	findbar.hh \
 	xembed.cc \

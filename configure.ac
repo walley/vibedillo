@@ -274,7 +274,7 @@ if test -z "${FLTK_CXXFLAGS+set}"; then
   FLTK_CXXFLAGS="`$FLTK_CONFIG --cxxflags`"
 fi
 if test -z "${FLTK_LIBS+set}"; then
-  FLTK_LIBS="`$FLTK_CONFIG --ldflags`"
+  FLTK_LIBS="`$FLTK_CONFIG --use-images --ldflags`"
 fi
 
 dnl -----------------------------------

@@ -26,6 +26,10 @@
 #include <FL/Fl.H>
 #include <FL/Fl_Widget.H>
 #include <FL/Fl_Double_Window.H>
+#include <FL/Fl_PNG_Image.H>
+#include <FL/x.H>
+#include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #include <FL/Fl_Wizard.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Pack.H>
@@ -37,6 +41,7 @@
 
 #include "paths.hh"
 #include "keys.hh"
+#include "vibedillo_icon.h"
 #include "ui.hh"
 #include "uicmd.hh"
 #include "timeout.hh"
@@ -602,6 +607,91 @@ BrowserWindow *a_UIcmd_get_bw_by_widget(void *v_wid)
 }
 
 /*
+ * Set the application icon of a window: the classic WM_HINTS icon (via
+ * FLTK, used for the window corner icon and by older WMs/panels) and the
+ * _NET_WM_ICON property (used by modern desktop panels / taskbars), which
+ * carries the ARGB pixel data of one or more icon sizes.
+ */
+static Fl_PNG_Image *UIcmd_icon_image(int size)
+{
+   static Fl_PNG_Image img48("vibedillo-48",
+                             vibedillo_icon_48_png, vibedillo_icon_48_png_len);
+   static Fl_PNG_Image img128("vibedillo-128",
+                              vibedillo_icon_128_png, vibedillo_icon_128_png_len);
+   return size == 48 ? &img48 : &img128;
+}
+
+/* Called before the window is shown, so that FLTK can install the icon
+ * in the WM_HINTS (window corner icon on classic WMs). */
+static void UIcmd_set_window_icon(Fl_Window *win)
+{
+   Fl_PNG_Image *img = UIcmd_icon_image(48);
+   if (img->w() > 0 && img->h() > 0) {
+      win->icon(img);
+      /* Also set it as the FLTK default, so that dialogs and other
+       * windows created later get the same icon. */
+      static bool defaultSet = false;
+      if (!defaultSet) {
+         Fl_Window::default_icon(img);
+         defaultSet = true;
+      }
+   }
+}
+
+/* Called after the window is shown: set _NET_WM_ICON (used by modern
+ * desktop panels / taskbars and for the titlebar corner icon). */
+static void UIcmd_set_net_wm_icon(Fl_Window *win)
+{
+   Fl_PNG_Image *img48 = UIcmd_icon_image(48);
+   Fl_PNG_Image *img128 = UIcmd_icon_image(128);
+
+   Display *dpy = fl_display;
+   Window xid = fl_xid(win);
+   if (!dpy || !xid)
+      return;
+
+   Atom netWmIcon = XInternAtom(dpy, "_NET_WM_ICON", False);
+   if (netWmIcon == None)
+      return;
+
+   Fl_PNG_Image *imgs[2] = { img128, img48 };
+   unsigned long total = 0;
+   for (int i = 0; i < 2; i++)
+      if (imgs[i]->w() > 0 && imgs[i]->h() > 0)
+         total += 2 + (unsigned long)imgs[i]->w() * imgs[i]->h();
+   if (total == 0)
+      return;
+
+   unsigned long *data = (unsigned long *)malloc(total * sizeof(unsigned long));
+   if (!data)
+      return;
+   unsigned long *p = data;
+   for (int i = 0; i < 2; i++) {
+      Fl_PNG_Image *img = imgs[i];
+      if (img->w() <= 0 || img->h() <= 0)
+         continue;
+      int w = img->w(), h = img->h(), depth = img->d();
+      const uchar *raw = (const uchar *)img->data()[0];
+      *p++ = w;
+      *p++ = h;
+      for (int y = 0; y < h; y++) {
+         const uchar *row = raw + y * w * depth;
+         for (int x = 0; x < w; x++) {
+            uchar r = row[x * depth + 0];
+            uchar g = depth > 1 ? row[x * depth + 1] : r;
+            uchar b = depth > 2 ? row[x * depth + 2] : r;
+            uchar a = depth > 3 ? row[x * depth + 3] : 255;
+            *p++ = ((unsigned long)a << 24) | ((unsigned long)r << 16) |
+                   ((unsigned long)g << 8) | (unsigned long)b;
+         }
+      }
+   }
+   XChangeProperty(dpy, xid, netWmIcon, XA_CARDINAL, 32, PropModeReplace,
+                   (unsigned char *)data, (int)(p - data));
+   XFree(data);
+}
+
+/*
  * Create a new UI and its associated BrowserWindow data structure.
  * Use style from v_ui. If non-NULL it must be of type UI*.
  */
@@ -637,6 +727,7 @@ BrowserWindow *a_UIcmd_browser_window_new(int ww, int wh,
 
    win->end();
    win->resizable(DilloTabs->wizard());
+   UIcmd_set_window_icon(win);
 
    int focus = 1;
    new_bw = UIcmd_tab_new(DilloTabs, old_ui, focus);
@@ -652,6 +743,8 @@ BrowserWindow *a_UIcmd_browser_window_new(int ww, int wh,
    }
 
    win->callback(win_cb, DilloTabs);
+
+   UIcmd_set_net_wm_icon(win);
 
    return new_bw;
 }

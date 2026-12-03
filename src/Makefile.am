@@ -155,6 +155,7 @@ vibedillo_SOURCES = \
 	dpiapi.c \
 	dpiapi.h \
 	pixmaps.h \
+	vibedillo_icon.h \
 	findbar.cc \
 	findbar.hh \
 	xembed.cc \
