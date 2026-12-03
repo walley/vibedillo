@@ -3708,11 +3708,23 @@ static void Html_tag_open_div(DilloHtml *html, const char *tag, int tagsize)
  */
 static void Html_tag_open_svg(DilloHtml *html, const char *tag, int tagsize)
 {
+   const char *attrbuf;
    a_Html_stash_init(html);
    /* Save the opening tag itself so nanosvg sees <svg ...> ... </svg> */
    dStr_append_l(html->Stash, tag, tagsize);
    dStr_append_c(html->Stash, '\n');
    S_TOP(html)->parse_mode = DILLO_HTML_PARSE_MODE_VERBATIM;
+
+   /* Per SVG2, width/height default to "auto" which computes to 100% of
+    * the containing block (height then follows the viewBox aspect ratio).
+    * Browsers rely on this for sizeless inline icons (e.g. inside a
+    * 20px-wide <a>); without it the svg would render at the raw raster
+    * buffer size. CSS (style attr / stylesheets) overrides this hint. */
+   if (!(attrbuf = a_Html_get_attr(html, tag, tagsize, "width"))) {
+      CssLength l = CSS_CREATE_LENGTH(1.0, CSS_LENGTH_TYPE_PERCENTAGE);
+      html->styleEngine->setNonCssHint(CSS_PROPERTY_WIDTH,
+                                       CSS_TYPE_LENGTH_PERCENTAGE, l);
+   }
 }
 
 static void Html_tag_close_svg(DilloHtml *html)
