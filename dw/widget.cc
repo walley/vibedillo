@@ -107,6 +107,7 @@ Widget::Widget ()
 
    deleteCallbackData = NULL;
    deleteCallbackFunc = NULL;
+   debugLabel = NULL;
 
    widgetImgRenderer = NULL;
 
@@ -137,7 +138,20 @@ Widget::~Widget ()
    else if (layout)
       layout->removeWidget ();
 
+   dFree (debugLabel);
+
    DBG_OBJ_DELETE ();
+}
+
+/*
+ * Attach a short page-element label ("tag#id.class") to this widget, so
+ * that debug output (queueDrawArea, draw, event handling) identifies the
+ * page element the widget belongs to. Takes a copy of "label".
+ */
+void Widget::setDebugLabel (const char *label)
+{
+   dFree (debugLabel);
+   debugLabel = label ? dStrdup (label) : NULL;
 }
 
 
@@ -309,10 +323,10 @@ void Widget::queueDrawArea (int x, int y, int width, int height)
    DBG_OBJ_ENTER ("draw", 0, "queueDrawArea", "%d, %d, %d, %d",
                   x, y, width, height);
 
-   _MSG("Widget::queueDrawArea alloc(%d %d %d %d) wid(%d %d %d %d)\n",
+   _MSG("Widget::queueDrawArea alloc(%d %d %d %d) wid(%d %d %d %d) %s[%s]\n",
        allocation.x, allocation.y,
        allocation.width, allocation.ascent + allocation.descent,
-       x, y, width, height);
+       x, y, width, height, getClassName (), getDebugLabel ());
    if (layout)
       layout->queueDraw (x + allocation.x, y + allocation.y, width, height);
 
@@ -2292,6 +2306,10 @@ void Widget::enterNotifyImpl (EventCrossing *)
    if (!hovered && style && style->hoverStyle) {
       hovered = true;
       hoverNormalStyle = style;
+      /* Keep the normal style alive: setStyle() below unrefs the widget's
+       * current style, which is hoverNormalStyle — without this extra ref
+       * it could be freed while hoverNormalStyle still points to it. */
+      style->ref ();
       setStyle (style->hoverStyle);
    }
 }
@@ -2307,6 +2325,9 @@ void Widget::leaveNotifyImpl (EventCrossing *)
    if (hovered) {
       hovered = false;
       setStyle (hoverNormalStyle);
+      /* Drop the extra ref taken in enterNotifyImpl() (setStyle() has its
+       * own ref on the restored style now). */
+      hoverNormalStyle->unref ();
       hoverNormalStyle = NULL;
    }
 }

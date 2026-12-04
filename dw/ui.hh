@@ -353,11 +353,20 @@ protected:
    inline void emitClicked (EventButton *event) {
       clickedEmitter.emitClicked (this, event); }
 
+private:
+   /* Short page-element label ("input#name.class") for debug output. */
+   char *debugLabel;
+
 public:
    inline Resource ()
-   { embed = NULL; DBG_OBJ_CREATE ("dw::core::ui::Resource"); }
+   { embed = NULL; debugLabel = NULL;
+     DBG_OBJ_CREATE ("dw::core::ui::Resource"); }
 
    virtual ~Resource ();
+
+   virtual void setDebugLabel (const char *label);
+   inline const char *getDebugLabel () const
+   { return debugLabel ? debugLabel : ""; }
 
    virtual void sizeRequest (Requisition *requisition) = 0;
    virtual void getExtremes (Extremes *extremes);

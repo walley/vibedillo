@@ -201,6 +201,9 @@ protected:
    void init (FltkPlatform *platform);
    virtual Fl_Widget *createNewWidget (core::Allocation *allocation) = 0;
 
+   /* Propagate a debug label to an already-created FLTK widget. */
+   virtual void setWidgetDebugLabel (const char *label) {}
+
    virtual void setWidgetStyle (Fl_Widget *widget, core::style::Style *style);
    void setDisplayed (bool displayed);
    bool displayed();
@@ -226,6 +229,15 @@ template <class I> class FltkSpecificResource: public I, public FltkResource
 public:
    FltkSpecificResource (FltkPlatform *platform);
    ~FltkSpecificResource ();
+
+   /* Set the page-element label on the resource and, if the FLTK widget
+    * was already created (it is created inside the factory call), on
+    * that widget too. */
+   void setDebugLabel (const char *label)
+   {
+      I::setDebugLabel (label);
+      setWidgetDebugLabel (label);
+   }
 
    void sizeAllocate (core::Allocation *allocation);
    void draw (core::View *view, core::Rectangle *area,
@@ -312,6 +324,7 @@ private:
 protected:
    Fl_Widget *createNewWidget (core::Allocation *allocation);
    void setWidgetStyle (Fl_Widget *widget, core::style::Style *style);
+   void setWidgetDebugLabel (const char *label);
 
 public:
    FltkEntryResource (FltkPlatform *platform, int size, bool password,

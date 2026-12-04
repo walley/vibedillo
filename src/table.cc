@@ -165,6 +165,7 @@ void Html_tag_content_table(DilloHtml *html, const char *tag, int tagsize)
 
    HT2TB(html)->addParbreak (0, html->wordStyle ());
    table = new dw::Table(prefs.limit_text_width);
+   a_Html_set_widget_label (html, table);
    HT2TB(html)->addWidget (table, html->style ());
    HT2TB(html)->addParbreak (0, html->wordStyle ());
 

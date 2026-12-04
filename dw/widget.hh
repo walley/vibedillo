@@ -442,10 +442,18 @@ protected:
 private:
    void *deleteCallbackData;
    DW_Callback_t deleteCallbackFunc;
+   /* Short label of the page element this widget was created for
+    * ("tag#id.class"), set by the HTML layer; used in debug output so
+    * drawing/event messages can be tied to the page element. */
+   char *debugLabel;
 
 public:
    inline void setDeleteCallback(DW_Callback_t func, void *data)
    { deleteCallbackFunc = func; deleteCallbackData = data; }
+
+   void setDebugLabel (const char *label);
+   inline const char *getDebugLabel () const
+   { return debugLabel ? debugLabel : ""; }
 
 private:
    bool resizeIdleEntered () { return layout && layout->resizeIdleCounter; }

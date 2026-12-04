@@ -98,6 +98,9 @@ class StyleEngine {
       void startElement (const char *tagname, BrowserWindow *bw);
       void setId (const char *id);
       const char * getId () { return doctree->top ()->id; };
+      /* Doctree node of the element currently being processed; used to
+       * build page-element labels for debug output. */
+      DoctreeNode *currentDoctreeNode () { return doctree->top (); }
       void setClass (const char *klass);
    void setAttr (const char *name, const char *value);
       void setStyle (const char *style);

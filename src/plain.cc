@@ -94,6 +94,7 @@ DilloPlain::DilloPlain(BrowserWindow *p_bw)
    /* Init internal variables */
    bw = p_bw;
    dw = new Textblock (prefs.limit_text_width);
+   dw->setDebugLabel ("pre");
    Start_Ofs = 0;
    state = ST_SeekingEol;
    currentLine = 0L;

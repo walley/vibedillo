@@ -413,6 +413,7 @@ static void Html_add_textblock(DilloHtml *html, bool addBreaks, int breakSpace,
       return;
 
    textblock = new Textblock (prefs.limit_text_width);
+   a_Html_set_widget_label (html, textblock);
 
    if (addBreaks) {
       StyleAttrs attrs = *(html->style ());
@@ -477,6 +478,7 @@ static void Html_add_generated_content(DilloHtml *html, const char *pseudo)
    }
 
    Textblock *textblock = new Textblock (prefs.limit_text_width);
+   a_Html_set_widget_label (html, textblock);
    StyleAttrs attrs = *pstyle;
    attrs.display = DISPLAY_BLOCK;
    /* Keep "width: auto": a block-level generated box fills the
@@ -599,6 +601,7 @@ void DilloHtml::initDw()
 
    /* Create the main widget */
    dw = stack->getRef(0)->textblock =  new Textblock (prefs.limit_text_width);
+   a_Html_set_widget_label (this, dw);
 
    bw->num_page_bugs = 0;
    dStr_truncate(bw->page_bugs, 0);
@@ -2304,6 +2307,7 @@ DilloImage *a_Html_image_new2(DilloHtml *html, const char *tag, int tagsize,
    }
 
    dw::Image *dw = new dw::Image(alt_ptr, prefs.mark_unloaded_images);
+   a_Html_set_widget_label (html, dw);
    image =
       a_Image_new(html->dw->getLayout(), (void*)(dw::core::ImgRenderer*)dw, 0, 0);
    
@@ -3738,6 +3742,7 @@ static void Html_tag_close_svg(DilloHtml *html)
                                          &w, &h);
    if (imgbuf && w > 0 && h > 0) {
       dw::Image *dwi = new dw::Image("[SVG]", false);
+      a_Html_set_widget_label (html, dwi);
       dwi->setBuffer((dw::core::Imgbuf*)imgbuf, true);
       HT2TB(html)->addWidget(dwi, html->style());
       HT2TB(html)->addBreakOption(html->style(), false);
@@ -3960,6 +3965,63 @@ int a_Html_tag_index(const char *tag)
          return mid;
    }
    return -1;
+}
+
+/*
+ * Build a short page-element label ("tag#id.class1.class2", truncated to
+ * 159 chars) for the element currently being parsed. Returns a dStrdup'd
+ * string, or NULL if there is no current element.
+ */
+char *a_Html_widget_label(DilloHtml *html)
+{
+   DoctreeNode *dn = html->styleEngine->currentDoctreeNode ();
+   if (!dn)
+      return NULL;
+
+   const char *tag = (dn->element >= 0 && dn->element < NTAGS) ?
+                     Tags[dn->element].name : "?";
+   char buf[160];
+   int n = snprintf (buf, sizeof (buf), "%s", tag);
+   if (n >= (int) sizeof (buf))
+      n = sizeof (buf) - 1;
+   if (dn->id && n > 0 && n < (int) sizeof (buf) - 1)
+      n += snprintf (buf + n, sizeof (buf) - n, "#%s", dn->id);
+   if (n >= (int) sizeof (buf))
+      n = sizeof (buf) - 1;
+   if (dn->klass) {
+      for (int i = 0; i < dn->klass->size (); i++) {
+         if (n <= 0 || n >= (int) sizeof (buf) - 2)
+            break;
+         n += snprintf (buf + n, sizeof (buf) - n, ".%s",
+                        (const char *) dn->klass->get (i));
+         if (n >= (int) sizeof (buf))
+            n = sizeof (buf) - 1;
+      }
+   }
+   return dStrdup (buf);
+}
+
+/*
+ * Attach the page-element label of the current element to a dw widget,
+ * for use in debug output (draw, queueDrawArea, event handling).
+ */
+void a_Html_set_widget_label(DilloHtml *html, dw::core::Widget *widget)
+{
+   if (!widget)
+      return;
+   char *label = a_Html_widget_label (html);
+   widget->setDebugLabel (label);
+   dFree (label);
+}
+
+/* Same, for a form-control resource (its FLTK widget is created later). */
+void a_Html_set_resource_label(DilloHtml *html, dw::core::ui::Resource *res)
+{
+   if (!res)
+      return;
+   char *label = a_Html_widget_label (html);
+   res->setDebugLabel (label);
+   dFree (label);
 }
 
 /**
@@ -4785,6 +4847,7 @@ static void Html_display_grid_container(DilloHtml *html)
 {
    HT2TB(html)->addParbreak(0, html->wordStyle());
    dw::Table *table = new dw::Table(prefs.limit_text_width);
+   a_Html_set_widget_label (html, table);
 
    StyleAttrs tattrs = *(html->style());
    tattrs.display = DISPLAY_BLOCK;
@@ -4887,6 +4950,7 @@ static void Html_display_flex_item(DilloHtml *html)
       return;
 
    Textblock *textblock = new Textblock (prefs.limit_text_width);
+   a_Html_set_widget_label (html, textblock);
    StyleAttrs attrs = *(html->style ());
    attrs.display = DISPLAY_INLINE_BLOCK;
    Style *style = Style::create (&attrs);
@@ -4966,6 +5030,7 @@ static void Html_css_flush_deferred_table(DilloHtml *html, int fromIndex)
 static void Html_display_css_table(DilloHtml *html)
 {
    dw::Table *table = new dw::Table(prefs.limit_text_width);
+   a_Html_set_widget_label (html, table);
 
    StyleAttrs tattrs = *(html->style());
    tattrs.display = DISPLAY_BLOCK;
@@ -5014,6 +5079,7 @@ static void Html_display_css_table_row(DilloHtml *html)
     * and mark this element as both container and row. */
    HT2TB(html)->addParbreak(0, html->wordStyle());
    table = new dw::Table(prefs.limit_text_width);
+   a_Html_set_widget_label (html, table);
    StyleAttrs tattrs = *(html->style());
    tattrs.display = DISPLAY_BLOCK;
    Style *tstyle = Style::create(&tattrs);
@@ -5054,6 +5120,7 @@ static void Html_display_css_table_cell(DilloHtml *html)
       /* Phase 2: cell outside any table — generate anonymous table + row. */
       HT2TB(html)->addParbreak(0, html->wordStyle());
       table = new dw::Table(prefs.limit_text_width);
+      a_Html_set_widget_label (html, table);
       StyleAttrs tattrs = *(html->style());
       tattrs.display = DISPLAY_BLOCK;
       Style *tstyle = Style::create(&tattrs);
@@ -5179,6 +5246,7 @@ static void Html_display_listitem(DilloHtml *html)
       HT2TB(html)->addParbreak (0, wordStyle);
 
    list_item = new ListItem ((ListItem*)*ref_list_item,prefs.limit_text_width);
+   a_Html_set_widget_label (html, list_item);
    HT2TB(html)->addWidget (list_item, style);
 
    {
@@ -5364,6 +5432,7 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                 * inline-block so it flows with surrounding inline content */
                {
                   dw::Table *table = new dw::Table(prefs.limit_text_width);
+                  a_Html_set_widget_label (html, table);
                   StyleAttrs tattrs = *(html->style());
                   tattrs.display = DISPLAY_INLINE_BLOCK;
                   Style *tstyle = Style::create(&tattrs);

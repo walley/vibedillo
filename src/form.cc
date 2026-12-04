@@ -474,6 +474,7 @@ void Html_tag_open_input(DilloHtml *html, const char *tag, int tagsize)
    } else if (!dStrAsciiCasecmp(type, "checkbox")) {
       inp_type = DILLO_HTML_INPUT_CHECKBOX;
       resource = factory->createCheckButtonResource(false);
+      a_Html_set_resource_label (html, resource);
       init_val = (a_Html_get_attr(html, tag, tagsize, "checked") != NULL);
       init_str = (value) ? value : dStrdup("on");
    } else if (!dStrAsciiCasecmp(type, "radio")) {
@@ -484,6 +485,7 @@ void Html_tag_open_input(DilloHtml *html, const char *tag, int tagsize)
          rb_r = (RadioButtonResource*) input->getResource();
       /* rb_r may be NULL if it is the first element in the group */
       resource = factory->createRadioButtonResource(rb_r, false);
+      a_Html_set_resource_label (html, resource);
       init_val = (a_Html_get_attr(html, tag, tagsize, "checked") != NULL);
       init_str = value;
    } else if (!dStrAsciiCasecmp(type, "hidden")) {
@@ -491,14 +493,17 @@ void Html_tag_open_input(DilloHtml *html, const char *tag, int tagsize)
       init_str = value;
       int size = Html_input_get_size(html, NULL);
       resource = factory->createEntryResource(size, false, name, NULL);
+      a_Html_set_resource_label (html, resource);
    } else if (!dStrAsciiCasecmp(type, "submit")) {
       inp_type = DILLO_HTML_INPUT_SUBMIT;
       init_str = (value) ? value : dStrdup("Submit");
       resource = factory->createLabelButtonResource(init_str);
+      a_Html_set_resource_label (html, resource);
    } else if (!dStrAsciiCasecmp(type, "reset")) {
       inp_type = DILLO_HTML_INPUT_RESET;
       init_str = (value) ? value : dStrdup("Reset");
       resource = factory->createLabelButtonResource(init_str);
+      a_Html_set_resource_label (html, resource);
    } else if (!dStrAsciiCasecmp(type, "image")) {
       int skip_image = URL_FLAGS(html->base_url) & URL_SpamSafe ||
          !a_Html_should_display(html);
@@ -518,6 +523,7 @@ void Html_tag_open_input(DilloHtml *html, const char *tag, int tagsize)
          label = attrbuf ? attrbuf : value ? value : name ? name : "Submit";
          init_str = dStrdup(label);
          resource = factory->createLabelButtonResource(init_str);
+         a_Html_set_resource_label (html, resource);
       } else {
          inp_type = DILLO_HTML_INPUT_IMAGE;
          /* use a dw_image widget */
@@ -546,6 +552,7 @@ void Html_tag_open_input(DilloHtml *html, const char *tag, int tagsize)
          inp_type = DILLO_HTML_INPUT_FILE;
          init_str = dStrdup("File selector");
          resource = factory->createLabelButtonResource(init_str);
+         a_Html_set_resource_label (html, resource);
       }
    } else if (!dStrAsciiCasecmp(type, "button")) {
       inp_type = DILLO_HTML_INPUT_BUTTON;
@@ -553,6 +560,7 @@ void Html_tag_open_input(DilloHtml *html, const char *tag, int tagsize)
          value = dStrdup("");
       init_str = value;
       resource = factory->createLabelButtonResource(init_str);
+      a_Html_set_resource_label (html, resource);
    } else {
       /* Text input, which also is the default */
       inp_type = DILLO_HTML_INPUT_TEXT;
@@ -560,6 +568,7 @@ void Html_tag_open_input(DilloHtml *html, const char *tag, int tagsize)
       attrbuf = a_Html_get_attr(html, tag, tagsize, "size");
       int size = Html_input_get_size(html, attrbuf);
       resource = factory->createEntryResource(size, false, NULL, placeholder);
+      a_Html_set_resource_label (html, resource);
       init_str = value;
    }
 
@@ -568,6 +577,7 @@ void Html_tag_open_input(DilloHtml *html, const char *tag, int tagsize)
       if (!embed) {
          assert(resource);
          embed = new Embed(resource);
+         a_Html_set_widget_label (html, embed);
       }
 
       assert(embed);
@@ -638,7 +648,9 @@ void Html_tag_open_isindex(DilloHtml *html, const char *tag, int tagsize)
 
    ResourceFactory *factory = HT2LT(html)->getResourceFactory();
    EntryResource *resource = factory->createEntryResource(20, false, NULL, NULL);
+   a_Html_set_resource_label (html, resource);
    Embed *embed = new Embed (resource);
+   a_Html_set_widget_label (html, embed);
 
    if (a_Html_should_display(html)) {
       HT2TB(html)->addParbreak (9, html->wordStyle ());
@@ -713,8 +725,12 @@ void Html_tag_content_textarea(DilloHtml *html, const char *tag, int tagsize)
    ResourceFactory *factory = HT2LT(html)->getResourceFactory();
    MultiLineTextResource *textres =
       factory->createMultiLineTextResource (cols, rows, attrbuf);
+   a_Html_set_resource_label (html, textres);
 
    Embed *embed = new Embed(textres);
+   a_Html_set_widget_label (html, embed);
+
+   a_Html_set_widget_label (html, embed);
 
    /* Readonly or not? */
    if (a_Html_get_attr(html, tag, tagsize, "readonly"))
@@ -810,15 +826,19 @@ void Html_tag_open_select(DilloHtml *html, const char *tag, int tagsize)
 
    if (type == DILLO_HTML_INPUT_SELECT) {
       res = factory->createOptionMenuResource ();
+      a_Html_set_resource_label (html, res);
    } else {
       ListResource::SelectionMode mode;
       type = DILLO_HTML_INPUT_SEL_LIST;
       mode = multi ? ListResource::SELECTION_MULTIPLE
                    : ListResource::SELECTION_AT_MOST_ONE;
       res = factory->createListResource (mode, rows);
+      a_Html_set_resource_label (html, res);
    }
 
    Embed *embed = new Embed(res);
+
+   a_Html_set_widget_label (html, embed);
 
    if (a_Html_should_display(html)) {
       if (prefs.show_tooltip &&
@@ -1010,10 +1030,13 @@ void Html_tag_open_button(DilloHtml *html, const char *tag, int tagsize)
           * but it caused 100% CPU usage.
           */
          Widget *page = new Textblock (false, true);
+         a_Html_set_widget_label (html, page);
          page->setStyle (html->backgroundStyle ());
 
          ComplexButtonResource *resource = factory->createComplexButtonResource(page, true);
+         a_Html_set_resource_label (html, resource);
          embed = new Embed(resource);
+         a_Html_set_widget_label (html, embed);
 
          HT2TB(html)->addWidget (embed, html->backgroundStyle ());
          S_TOP(html)->textblock = html->dw = page;
@@ -1021,7 +1044,9 @@ void Html_tag_open_button(DilloHtml *html, const char *tag, int tagsize)
       } else {
          /* Use simple button if not visible */
          Resource *resource = factory->createLabelButtonResource(value);
+         a_Html_set_resource_label (html, resource);
          embed = new Embed(resource);
+         a_Html_set_widget_label (html, embed);
       }
 
       Html_add_input(html, inp_type, embed, name, value, FALSE, owns_embed);
@@ -2119,6 +2144,7 @@ static Embed *Html_input_image(DilloHtml *html, const char *tag, int tagsize)
       ComplexButtonResource *complex_b_r =
          factory->createComplexButtonResource(dwi, false);
       button = new Embed(complex_b_r);
+      a_Html_set_widget_label (html, button);
       HT2TB(html)->addWidget (button, html->style ());
    }
    if (!button)

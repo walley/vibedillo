@@ -57,7 +57,7 @@ static Fl_Color fltkui_dimmed(Fl_Color c, Fl_Color bg)
 class CustInput2 : public Fl_Input {
 public:
    CustInput2 (int x, int y, int w, int h, const char* l=0);
-   ~CustInput2 () { if (placeholder) free(placeholder); };
+   ~CustInput2 () { if (placeholder) free(placeholder); if (dbgLabel) free(dbgLabel); };
    void set_placeholder(const char *str);
    int show_placeholder();
    int show_normal(const char *str);
@@ -68,8 +68,11 @@ public:
    int handle(int e);
    int d_position();
    void d_position(int p);
+   void set_debug_label(const char *label);
+   const char *debug_label() const { return dbgLabel ? dbgLabel : ""; }
 private:
    char *placeholder;
+   char *dbgLabel;   /* page-element label ("input#name...") for debug */
    bool showing_placeholder;
    Fl_Color usual_color;
    int usual_type;
@@ -79,8 +82,16 @@ CustInput2::CustInput2 (int x, int y, int w, int h, const char* l) :
    Fl_Input(x,y,w,h,l)
 {
    placeholder = NULL;
+   dbgLabel = NULL;
    showing_placeholder = false;
    usual_color = FL_BLACK;      /* just init until widget style is set */
+}
+
+void CustInput2::set_debug_label(const char *label)
+{
+   if (dbgLabel)
+      free(dbgLabel);
+   dbgLabel = label ? strdup(label) : NULL;
 }
 
 /* FLTK 1.4 deprecated "position()" for "insert_position()", so we make
@@ -186,7 +197,7 @@ int CustInput2::handle(int e)
 {
    int rc, k = Fl::event_key();
 
-   _MSG("CustInput2::handle event=%d\n", e);
+   _MSG_VERBOSE("CustInput2::handle event=%d input[%s]\n", e, debug_label());
 
    // We're only interested in some flags
    unsigned modifier = Fl::event_state() & (FL_SHIFT | FL_CTRL | FL_ALT);
@@ -916,6 +927,7 @@ Fl_Widget *FltkEntryResource::createNewWidget (core::Allocation
    CustInput2 *input =
         new CustInput2(allocation->x, allocation->y, allocation->width,
                       allocation->ascent + allocation->descent);
+   input->set_debug_label(getDebugLabel ());
    input->input_type(password ? FL_SECRET_INPUT : FL_NORMAL_INPUT);
    input->callback (widgetCallback, this);
    input->when (FL_WHEN_ENTER_KEY_ALWAYS);
@@ -930,6 +942,12 @@ Fl_Widget *FltkEntryResource::createNewWidget (core::Allocation
       input->set_placeholder(placeholder);
 
    return input;
+}
+
+void FltkEntryResource::setWidgetDebugLabel (const char *label)
+{
+   if (widget)
+      ((CustInput2 *)widget)->set_debug_label (label);
 }
 
 void FltkEntryResource::setWidgetStyle (Fl_Widget *widget,

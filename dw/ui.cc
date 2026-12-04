@@ -206,7 +206,14 @@ void Resource::ActivateEmitter::emitLeave (Resource *resource)
 
 Resource::~Resource ()
 {
+   dFree (debugLabel);
    DBG_OBJ_DELETE ();
+}
+
+void Resource::setDebugLabel (const char *label)
+{
+   dFree (debugLabel);
+   debugLabel = label ? dStrdup (label) : NULL;
 }
 
 void Resource::setEmbed (Embed *embed)

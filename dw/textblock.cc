@@ -1064,7 +1064,11 @@ void Textblock::setHoverWord (Word *word)
    if (hoverWord && hoverWordStyle) {
       core::style::Style *s;
 
-      _MSG("setHoverWord: restore single word %p\n", hoverWord);
+      _MSG("setHoverWord: restore single word %p '%s' tb=%s[%s]\n",
+           hoverWord,
+           (hoverWord->content.type == core::Content::TEXT) ?
+              hoverWord->content.text : "",
+           getClassName (), getDebugLabel ());
 
       s = hoverWord->style;
       hoverWord->style = hoverWordStyle;
@@ -1097,12 +1101,20 @@ void Textblock::setHoverWord (Word *word)
        * hoverWord is kept only for the early-return check above;
        * hoverWordStyle/SpaceStyle stay NULL (restoration is done by
        * clearHoverLink()). */
-      _MSG("setHoverWord: apply link hover link=%d word=%p\n", link, word);
+      _MSG("setHoverWord: apply link hover link=%d word=%p '%s' tb=%s[%s]\n",
+           link, word,
+           (word->content.type == core::Content::TEXT) ?
+              word->content.text : "",
+           getClassName (), getDebugLabel ());
       applyHoverToLink (link);
       hoverWord = word;
    } else if (word->style->hoverStyle) {
       /* Non-link word: apply hover to just this word */
-      _MSG("setHoverWord: apply single word hover %p\n", word);
+      _MSG("setHoverWord: apply single word hover %p '%s' tb=%s[%s]\n",
+           word,
+           (word->content.type == core::Content::TEXT) ?
+              word->content.text : "",
+           getClassName (), getDebugLabel ());
       hoverWord = word;
       hoverWordStyle = word->style;
       hoverWordStyle->ref ();
@@ -1153,8 +1165,8 @@ void Textblock::applyHoverToLink (int link)
       }
    }
    if (hoverLinkWords->size () > 0) {
-      _MSG("applyHoverToLink: link=%d affected %d words\n",
-           link, hoverLinkWords->size ());
+      _MSG("applyHoverToLink: link=%d affected %d words tb=%s[%s]\n",
+           link, hoverLinkWords->size (), getClassName (), getDebugLabel ());
       queueDraw ();
    }
 }
@@ -1166,7 +1178,8 @@ void Textblock::clearHoverLink (void)
 {
    int n = hoverLinkWords->size ();
    if (n > 0)
-      _MSG("clearHoverLink: restoring %d words\n", n);
+      _MSG("clearHoverLink: restoring %d words tb=%s[%s]\n",
+           n, getClassName (), getDebugLabel ());
    for (int i = 0; i < n; i++) {
       Word *w = hoverLinkWords->get (i);
       core::style::Style *saved = hoverLinkStyles->get (i);
@@ -1223,6 +1236,14 @@ bool Textblock::motionNotifyImpl (core::EventMotion *event)
       // CSS :hover for the word under the pointer
       setHoverWord (const_cast<Word *> (word));
 
+      _MSG_VERBOSE("Textblock::motionNotify tb=%s[%s] at (%d,%d) word=%p "
+                   "'%s' link=%d\n",
+                   getClassName (), getDebugLabel (),
+                   event->xWidget, event->yWidget, word,
+                   (word && word->content.type == core::Content::TEXT) ?
+                      word->content.text : "",
+                   hoverLink);
+
       // Show/hide tooltip
       if (tooltipOld != hoverTooltip) {
          if (tooltipOld)
@@ -1245,7 +1266,8 @@ bool Textblock::motionNotifyImpl (core::EventMotion *event)
 
 void Textblock::enterNotifyImpl (core::EventCrossing *event)
 {
-   _MSG_VERBOSE(" tb=%p, ENTER NotifyImpl hoverTooltip=%p\n", this, hoverTooltip);
+   _MSG_VERBOSE(" tb=%s[%s], ENTER NotifyImpl hoverTooltip=%p\n",
+                getClassName (), getDebugLabel (), hoverTooltip);
    /* reset hoverLink so linkEnter is detected */
    hoverLink = -2;
    setHoverWord (NULL);
@@ -1254,7 +1276,8 @@ void Textblock::enterNotifyImpl (core::EventCrossing *event)
 
 void Textblock::leaveNotifyImpl (core::EventCrossing *event)
 {
-   _MSG_VERBOSE(" tb=%p, LEAVE NotifyImpl: hoverTooltip=%p\n", this, hoverTooltip);
+   _MSG_VERBOSE(" tb=%s[%s], LEAVE NotifyImpl: hoverTooltip=%p\n",
+                getClassName (), getDebugLabel (), hoverTooltip);
 
    /* leaving the viewport can't be handled by motionNotifyImpl() */
    if (hoverLink >= 0)

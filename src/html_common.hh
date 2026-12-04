@@ -21,6 +21,7 @@
 #include "dw/core.hh"
 #include "dw/image.hh"
 #include "dw/style.hh"
+#include "dw/ui.hh"
 
 #include "image.hh"
 
@@ -309,6 +310,16 @@ public:
  */
 
 int a_Html_tag_index(const char *tag);
+
+/*
+ * Page-element labels for debug output: build a short label
+ * ("tag#id.class1.class2") for the element currently being parsed and
+ * attach it to a dw widget (or a form-control resource), so that draw /
+ * event debug messages can be tied to the page element.
+ */
+char *a_Html_widget_label(DilloHtml *html);
+void a_Html_set_widget_label(DilloHtml *html, dw::core::Widget *widget);
+void a_Html_set_resource_label(DilloHtml *html, dw::core::ui::Resource *res);
 
 const char *a_Html_get_attr(DilloHtml *html,
                             const char *tag,

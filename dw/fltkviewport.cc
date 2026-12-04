@@ -230,7 +230,11 @@ void FltkViewport::draw ()
              draw_vs = vis_vs && vscrollbar->damage (),
              draw_hs = vis_hs && hscrollbar->damage ();
 
-   _MSG("FltkViewport::draw d=%d  =>  ", d);
+   core::Widget *dbgTop =
+      getLayout () ? getLayout ()->getTopWidget () : NULL;
+   _MSG("FltkViewport::draw d=%d top=%s[%s] => ",
+        d, dbgTop ? dbgTop->getClassName () : "-",
+        dbgTop ? dbgTop->getDebugLabel () : "");
    // scrollbars
    if (draw || draw_vs)
       draw_child (*vscrollbar);
@@ -254,14 +258,18 @@ void FltkViewport::draw ()
          x += vis_vs;
       fl_scroll(x, y(), w() - vis_vs, h() - vis_hs,
                 -scrollDX, -scrollDY, draw_area, this);
-      _MSG("fl_scroll()\n");
+      _MSG("fl_scroll() top=%s[%s]\n",
+           dbgTop ? dbgTop->getClassName () : "-",
+           dbgTop ? dbgTop->getDebugLabel () : "");
    } else {
       int x = this->x();
 
       if (scrollbarOnLeft)
          x += vis_vs;
       draw_area(this, x, y(), w() - vis_vs, h() - vis_hs);
-      _MSG("draw_area()\n");
+      _MSG("draw_area() top=%s[%s]\n",
+           dbgTop ? dbgTop->getClassName () : "-",
+           dbgTop ? dbgTop->getDebugLabel () : "");
    }
 
    scrollDX = 0;

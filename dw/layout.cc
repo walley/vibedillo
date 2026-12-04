@@ -740,7 +740,11 @@ int Layout::currVScrollbarThickness()
  */
 void Layout::setAnchor (const char *anchor)
 {
-   _MSG("setAnchor (%s)\n", anchor);
+   _MSG("setAnchor (%s) at=%s[%s] top=%s[%s]\n", anchor,
+        widgetAtPoint ? widgetAtPoint->getClassName () : "-",
+        widgetAtPoint ? widgetAtPoint->getDebugLabel () : "",
+        topLevel ? topLevel->getClassName () : "-",
+        topLevel ? topLevel->getDebugLabel () : "");
 
    if (requestedAnchor)
       free (requestedAnchor);
@@ -1085,6 +1089,11 @@ bool Layout::motionNotify (View *view, int x, int y, ButtonState state)
    EventButton event;
 
    moveToWidgetAtPoint (x, y, state);
+
+   if (widgetAtPoint)
+      _MSG_VERBOSE("Layout::motionNotify (%d,%d) at=%s[%s]\n", x, y,
+                   widgetAtPoint->getClassName (),
+                   widgetAtPoint->getDebugLabel ());
 
    event.xCanvas = x;
    event.yCanvas = y;

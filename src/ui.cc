@@ -166,7 +166,7 @@ int CustInput::handle(int e)
 {
    int k = Fl::event_key();
 
-   _MSG("CustInput::handle event=%d\n", e);
+   _MSG_VERBOSE("CustInput::handle event=%d [location bar]\n", e);
 
    // We're only interested in some flags
    unsigned modifier = Fl::event_state() & (FL_SHIFT | FL_CTRL | FL_ALT);

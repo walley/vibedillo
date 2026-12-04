@@ -300,6 +300,8 @@ public:
 
    void addWidget (Widget *widget);
    void setWidget (Widget *widget);
+   /* Top-level widget; for debug output identifying the page. */
+   Widget *getTopWidget () { return topLevel; }
 
    void attachView (View *view);
    void detachView (View *view);

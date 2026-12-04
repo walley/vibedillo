@@ -443,6 +443,10 @@ void Image::draw (core::View *view, core::Rectangle *area,
    int dx, dy;
    core::Rectangle content, intersection;
 
+   _MSG("Image::draw %s[%s] area(%d %d %d %d)\n",
+        getClassName (), getDebugLabel (),
+        area->x, area->y, area->width, area->height);
+
    drawWidgetBox (view, area, false);
 
    if (buffer) {
