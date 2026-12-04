@@ -1068,13 +1068,17 @@ void Textblock::setHoverWord (Word *word)
 
       s = hoverWord->style;
       hoverWord->style = hoverWordStyle;
-      s->unref ();
+      if (s != hoverWordStyle)
+         s->unref ();
       hoverWordStyle->unref ();
       hoverWordStyle = NULL;
 
       s = hoverWord->spaceStyle;
       hoverWord->spaceStyle = hoverWordSpaceStyle;
-      s->unref ();
+      /* s == hoverWordSpaceStyle when the space style had no hover
+       * variant (only one ref was added on apply); unref it only once. */
+      if (s != hoverWordSpaceStyle)
+         s->unref ();
       hoverWordSpaceStyle->unref ();
       hoverWordSpaceStyle = NULL;
 
@@ -1168,13 +1172,18 @@ void Textblock::clearHoverLink (void)
       core::style::Style *saved = hoverLinkStyles->get (i);
       core::style::Style *cur = w->style;
       w->style = saved;
-      cur->unref ();
+      /* cur == saved when no hover style was applied to this word (only
+       * one ref was added on apply); unref each object only once, or the
+       * refcount underflows and the style is freed while still in use. */
+      if (cur != saved)
+         cur->unref ();
       saved->unref ();
 
       core::style::Style *savedSpace = hoverLinkSpaceStyles->get (i);
       core::style::Style *curSpace = w->spaceStyle;
       w->spaceStyle = savedSpace;
-      curSpace->unref ();
+      if (curSpace != savedSpace)
+         curSpace->unref ();
       savedSpace->unref ();
    }
    hoverLinkWords->setSize (0);
