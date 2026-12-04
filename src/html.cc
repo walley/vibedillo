@@ -5405,7 +5405,12 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                Html_display_inline_block(html);
                break;
             case DISPLAY_LIST_ITEM:
-               Html_display_listitem(html);
+               /* Inside a flex container, list items become flex items
+                * (blockified, laid out side by side in row direction) */
+               if (flex_parent)
+                  Html_display_flex_item(html);
+               else
+                  Html_display_listitem(html);
                break;
             case DISPLAY_NONE:
                S_TOP(html)->display_none = true;
@@ -5416,9 +5421,14 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                break;
             case DISPLAY_FLEX:
             case DISPLAY_INLINE_FLEX:
-               /* Basic flexbox support: container is a block, its block
-                * children are rendered as inline-block flex items */
-               Html_display_block(html);
+               /* Basic flexbox support: the container's block children are
+                * rendered as inline-block flex items. A flex container that
+                * is itself a child of a flex container is a flex item too
+                * (still keeping flex_container for its own children). */
+               if (flex_parent)
+                  Html_display_flex_item(html);
+               else
+                  Html_display_block(html);
                S_TOP(html)->flex_container = true;
                break;
             case DISPLAY_GRID:
