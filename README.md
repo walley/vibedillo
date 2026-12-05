@@ -2,7 +2,7 @@
 Official dillo site: https://dillo-browser.org/
 
 Cloned from original https://github.com/dillo-browser/dillo, detached, 
-and applied patches from https://walley.org/dillo/ (26/11/10).
+and applied patches from https://git.dillo-browser.org/dillo/ (26/11/10).
 AI continued working on this fork.
 Renamed to **vibedillo**.
 
