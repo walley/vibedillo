@@ -48,6 +48,7 @@
 #include "dw/ruler.hh"
 #include "dw/table.hh"
 #include "dw/simpletablecell.hh"
+#include "dw/flex.hh"
 #include "dsvg.h"
 #include "imgbuf.hh"
 
@@ -104,6 +105,7 @@ void *a_Html_text(const char *type, void *P, CA_Callback_t *Call,void **Data);
 /* Forward declaration: used by Html_process_word() (defined above the
  * grid helpers) for anonymous grid items. */
 static void Html_grid_ensure_anon_cell(DilloHtml *html);
+static void Html_flex_ensure_anon_item(DilloHtml *html, int contIdx);
 
 /*-----------------------------------------------------------------------------
  * Forward declarations
@@ -551,9 +553,11 @@ DilloHtml::DilloHtml(BrowserWindow *p_bw, const DilloUrl *url,
    stack->getRef(0)->tag_idx = -1;               /* MUST not be used */
    stack->getRef(0)->textblock = NULL;
    stack->getRef(0)->table = NULL;
+   stack->getRef(0)->flex = NULL;
    stack->getRef(0)->ref_list_item = NULL;
    stack->getRef(0)->hand_over_break = false;
    stack->getRef(0)->flex_container = false;
+   stack->getRef(0)->flex_anon = false;
    stack->getRef(0)->grid_container = false;
    stack->getRef(0)->color_scheme = 0;
 
@@ -1319,6 +1323,19 @@ static void Html_process_word(DilloHtml *html, const char *word, int size)
     * item (a table cell at the next auto position). */
    if (S_TOP(html)->grid_container)
       Html_grid_ensure_anon_cell(html);
+   /* Text that ends up directly inside a flex container (possibly
+    * through inline elements) goes into an anonymous flex item. */
+   for (int k = html->stack->size() - 1; k > 0; k--) {
+      DilloHtmlState *st = html->stack->getRef(k);
+      if (st->flex) {
+         _MSG_VERBOSE("Html_process_word: direct text in flex %s -> anon item\n",
+              st->flex->getDebugLabel ());
+         Html_flex_ensure_anon_item(html, k);
+         break;
+      }
+      if (st->textblock != html->stack->getRef(k - 1)->textblock)
+         break; /* a box (flex item etc.) was created at this level */
+   }
    if ((i = html->PrevWasHtmlClose ? 1 : html->PrevWasBodyClose ? 2 : 0)) {
       BUG_MSG("Content after </%s> tag.", i == 1 ? "html" : "body");
       html->PrevWasHtmlClose = html->PrevWasBodyClose = false;
@@ -1455,6 +1472,8 @@ static void Html_push_tag(DilloHtml *html, int tag_idx)
    *html->stack->getRef(n_items) = *html->stack->getRef(n_items - 1);
    html->stack->getRef(n_items)->tag_idx = tag_idx;
     html->stack->getRef(n_items)->flex_container = false;
+    html->stack->getRef(n_items)->flex_anon = false;
+    html->stack->getRef(n_items)->flex = NULL;
     html->stack->getRef(n_items)->grid_container = false;
     html->stack->getRef(n_items)->css_table_role = CSS_TABLE_NONE;
     html->stack->getRef(n_items)->css_anon_row_open = false;
@@ -2362,6 +2381,30 @@ static bool Html_load_image(BrowserWindow *bw, DilloUrl *url,
    return ClientKey != 0;
 }
 
+/*
+ * Add an inline-level widget (e.g. an image). When it appears directly
+ * inside a flex container, it becomes a flex item of that container
+ * instead of inline content of the current textblock.
+ */
+static void Html_add_inline_widget(DilloHtml *html, dw::core::Widget *widget)
+{
+   for (int k = html->stack->size() - 1; k > 0; k--) {
+      DilloHtmlState *st = html->stack->getRef(k);
+      if (st->flex) {
+         widget->setStyle (html->style ());
+         _MSG("Html_add_inline_widget: %s[%s] -> flex item of %s\n",
+              widget->getClassName (), widget->getDebugLabel (),
+              st->flex->getDebugLabel ());
+         ((dw::Flex*)st->flex)->add (widget);
+         return;
+      }
+      if (st->textblock != html->stack->getRef(k - 1)->textblock)
+         break; /* a box (flex item etc.) was created at this level */
+   }
+   HT2TB(html)->addWidget (widget, html->style ());
+   HT2TB(html)->addBreakOption (html->style (), false);
+}
+
 static void Html_tag_open_img(DilloHtml *html, const char *tag, int tagsize)
 {
    int border;
@@ -2448,8 +2491,7 @@ static void Html_tag_content_img(DilloHtml *html, const char *tag, int tagsize)
    // widget. Notice that the order of the casts matters, because of
    // multiple inheritance.
    dw::Image *dwi = (dw::Image*)(dw::core::ImgRenderer*)Image->img_rndr;
-   HT2TB(html)->addWidget(dwi, html->style());
-   HT2TB(html)->addBreakOption (html->style (), false);
+   Html_add_inline_widget(html, dwi);
 
    /* Image maps */
    if (a_Html_get_attr(html, tag, tagsize, "ismap")) {
@@ -2689,8 +2731,7 @@ static void Html_tag_content_object(DilloHtml *html, const char *tag,
          return;
 
       dw::Image *dwi = (dw::Image*)(dw::core::ImgRenderer*)Image->img_rndr;
-      HT2TB(html)->addWidget(dwi, html->style());
-      HT2TB(html)->addBreakOption (html->style (), false);
+      Html_add_inline_widget(html, dwi);
 
       /* The image is the object's content; skip the nested fallback
        * content (nested <object>/text), as in real fallback handling. */
@@ -3744,8 +3785,7 @@ static void Html_tag_close_svg(DilloHtml *html)
       dw::Image *dwi = new dw::Image("[SVG]", false);
       a_Html_set_widget_label (html, dwi);
       dwi->setBuffer((dw::core::Imgbuf*)imgbuf, true);
-      HT2TB(html)->addWidget(dwi, html->style());
-      HT2TB(html)->addBreakOption(html->style(), false);
+      Html_add_inline_widget(html, dwi);
    } else {
       /* Fallback: show the text content inside <svg> */
       HT2TB(html)->addParbreak(0, html->style());
@@ -4420,6 +4460,7 @@ static void Html_check_html5_obsolete(DilloHtml *html, int ni)
 
 static void Html_display_block(DilloHtml *html)
 {
+   _MSG_VERBOSE("Html_display_block: style width=0x%x height=0x%x disp=%d\n", (int) html->style()->width, (int) html->style()->height, (int) html->style()->display);
    Html_add_textblock(html, Html_must_add_breaks (html), 0,
                       false /* Perhaps true for widgets oof? */);
 }
@@ -4944,15 +4985,36 @@ static void Html_grid_ensure_anon_cell(DilloHtml *html)
  */
 static void Html_display_flex_item(DilloHtml *html)
 {
+   DilloHtmlState *cont = html->stack->getRef(html->stack->size() - 2);
+
    /* Only one textblock per element (see Html_add_textblock). */
-   if (S_TOP(html)->textblock !=
-       html->stack->getRef(html->stack->size() - 2)->textblock)
+   if (S_TOP(html)->textblock != cont->textblock)
       return;
 
+   /* Without a real dw::Flex parent (old fallback), keep the item inline
+    * in the parent textblock. */
+   if (!cont->flex) {
+      Textblock *textblock = new Textblock (prefs.limit_text_width);
+      a_Html_set_widget_label (html, textblock);
+      StyleAttrs attrs = *(html->style ());
+      attrs.display = DISPLAY_INLINE_BLOCK;
+      Style *style = Style::create (&attrs);
+      HT2TB(html)->addWidget (textblock, style);
+      HT2TB(html)->addBreakOption (html->style (), false);
+      S_TOP(html)->textblock = html->dw = textblock;
+      style->unref ();
+      _MSG("Html_display_flex_item (fallback, no flex parent): %s\n",
+           textblock->getDebugLabel ());
+      return;
+   }
+
+   /* Flex item: a blockified box added as a direct child of the flex
+    * container widget. Its style (margins, flex-grow/shrink/basis, order,
+    * align-self) is read by dw::Flex from the widget's style. */
    Textblock *textblock = new Textblock (prefs.limit_text_width);
    a_Html_set_widget_label (html, textblock);
    StyleAttrs attrs = *(html->style ());
-   attrs.display = DISPLAY_INLINE_BLOCK;
+   attrs.display = DISPLAY_BLOCK;
    Style *style = Style::create (&attrs);
 
    {
@@ -4971,11 +5033,83 @@ static void Html_display_flex_item(DilloHtml *html)
       }
    }
 
-   HT2TB(html)->addWidget (textblock, style);
-   HT2TB(html)->addBreakOption (html->style (), false);
-   S_TOP(html)->textblock = html->dw = textblock;
-
+   textblock->setStyle (style);
    style->unref ();
+   _MSG("Html_display_flex_item: %s -> item of flex %s (grow=%g shrink=%g order=%d alignSelf=%d)\n",
+        textblock->getDebugLabel (), cont->flex->getDebugLabel (),
+        style->flexGrow, style->flexShrink, style->order, style->alignSelf);
+   ((dw::Flex*)cont->flex)->add (textblock);
+   S_TOP(html)->textblock = html->dw = textblock;
+}
+
+/*
+ * Create the dw::Flex widget for a display:flex / inline-flex element and
+ * add it to the current textblock. The element's flex properties
+ * (flex-direction, wrap, justify-content, align-*, gap) are read by
+ * dw::Flex from the widget style, which is a copy of the element style.
+ */
+static void Html_display_flex_container(DilloHtml *html, bool inlineFlex)
+{
+   dw::Flex *flex = new dw::Flex ();
+   a_Html_set_widget_label (html, flex);
+
+   StyleAttrs fattrs = *(html->style ());
+   _MSG("Html_display_flex_container %s: %s width=0x%x dir=%d wrap=%d justify=%d alignItems=%d alignContent=%d gap=%d/%d\n",
+        S_TOP(html)->tag_idx >= 0 ? Tags[S_TOP(html)->tag_idx].name : "?",
+        flex->getDebugLabel (), (int) fattrs.width, fattrs.flexDirection,
+        fattrs.flexWrap, fattrs.justifyContent, fattrs.alignItems,
+        fattrs.alignContent, (int) fattrs.gapRow, (int) fattrs.gapColumn);
+   fattrs.display = inlineFlex ? DISPLAY_INLINE_BLOCK : DISPLAY_BLOCK;
+   Style *fstyle = Style::create (&fattrs);
+
+   if (inlineFlex) {
+      HT2TB(html)->addWidget (flex, fstyle);
+      HT2TB(html)->addBreakOption (html->style (), false);
+   } else {
+      HT2TB(html)->addParbreak (0, html->wordStyle ());
+      HT2TB(html)->addWidget (flex, fstyle);
+      HT2TB(html)->addParbreak (0, html->wordStyle ());
+   }
+   fstyle->unref ();
+
+   S_TOP(html)->flex = (dw::core::Widget*) flex;
+   S_TOP(html)->flex_container = true;
+}
+
+/*
+ * If text appears directly inside a flex container, put it into an
+ * anonymous flex item.
+ */
+static void Html_flex_ensure_anon_item(DilloHtml *html, int contIdx)
+{
+   DilloHtmlState *cont = html->stack->getRef(contIdx);
+   if (!cont->flex || cont->flex_anon)
+      return;
+   cont->flex_anon = true;
+
+   _MSG("Html_flex_ensure_anon_item: anon item for flex %s\n",
+        cont->flex->getDebugLabel ());
+
+   core::Widget *dwBefore = html->dw;
+
+   Textblock *textblock = new Textblock (prefs.limit_text_width);
+   textblock->setDebugLabel ("(anon flex item)");
+   StyleAttrs attrs = *(html->style ());
+   attrs.display = DISPLAY_BLOCK;
+   attrs.margin.setVal (0);
+   Style *style = Style::create (&attrs);
+   textblock->setStyle (style);
+   style->unref ();
+   ((dw::Flex*)cont->flex)->add (textblock);
+
+   /* Redirect the container and all inline descendants still pointing at
+    * the old textblock, so following words land in the anon item. */
+   for (int k = contIdx; k < html->stack->size(); k++) {
+      DilloHtmlState *st = html->stack->getRef(k);
+      if (st->textblock == dwBefore)
+         st->textblock = textblock;
+   }
+   html->dw = textblock;
 }
 
 /*-----------------------------------------------------------------------------
@@ -5402,7 +5536,10 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                   Html_display_block(html);
                break;
             case DISPLAY_INLINE_BLOCK:
-               Html_display_inline_block(html);
+               if (flex_parent)
+                  Html_display_flex_item(html);
+               else
+                  Html_display_inline_block(html);
                break;
             case DISPLAY_LIST_ITEM:
                /* Inside a flex container, list items become flex items
@@ -5421,15 +5558,13 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                break;
             case DISPLAY_FLEX:
             case DISPLAY_INLINE_FLEX:
-               /* Basic flexbox support: the container's block children are
-                * rendered as inline-block flex items. A flex container that
-                * is itself a child of a flex container is a flex item too
-                * (still keeping flex_container for its own children). */
+               /* A flex container nested in a flex container is itself a
+                * flex item (blockified); its own children are flex items
+                * of the nested container. */
                if (flex_parent)
                   Html_display_flex_item(html);
-               else
-                  Html_display_block(html);
-               S_TOP(html)->flex_container = true;
+               Html_display_flex_container(html,
+                                           disp == DISPLAY_INLINE_FLEX);
                break;
             case DISPLAY_GRID:
             case DISPLAY_INLINE_GRID:

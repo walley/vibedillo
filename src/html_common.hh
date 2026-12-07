@@ -141,6 +141,10 @@ typedef struct {
    /** True if current element is a flex container (e.g. <menu> with display:flex) */
    bool flex_container;
 
+   /** True when an anonymous flex item has already been created for this
+       flex container */
+   bool flex_anon;
+
    /** True if current element is a CSS grid container (display: grid) */
    bool grid_container;
 
@@ -172,6 +176,10 @@ typedef struct {
    int tag_idx;
 
    dw::core::Widget *textblock, *table;
+
+   /** The dw::Flex widget when this element is a flex container
+       (display: flex / inline-flex), NULL otherwise */
+   dw::core::Widget *flex;
 
    /** This is used to align list items (especially in enumerated lists) */
    dw::core::Widget *ref_list_item;

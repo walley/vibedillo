@@ -299,6 +299,51 @@ enum DisplayType {
    DISPLAY_TABLE_COLUMN_GROUP
 };
 
+/* Flexbox enums (dw-side values; styleengine.cc maps the parser enum
+ * indices onto these). */
+enum FlexDirection {
+   FLEX_DIRECTION_ROW,
+   FLEX_DIRECTION_ROW_REVERSE,
+   FLEX_DIRECTION_COLUMN,
+   FLEX_DIRECTION_COLUMN_REVERSE
+};
+
+enum FlexWrap {
+   FLEX_WRAP_NOWRAP,
+   FLEX_WRAP_WRAP,
+   FLEX_WRAP_WRAP_REVERSE
+};
+
+enum FlexJustify {
+   FLEX_JUSTIFY_START,
+   FLEX_JUSTIFY_END,
+   FLEX_JUSTIFY_CENTER,
+   FLEX_JUSTIFY_SPACE_BETWEEN,
+   FLEX_JUSTIFY_SPACE_AROUND,
+   FLEX_JUSTIFY_SPACE_EVENLY
+};
+
+enum FlexAlign {
+   FLEX_ALIGN_START,
+   FLEX_ALIGN_END,
+   FLEX_ALIGN_CENTER,
+   FLEX_ALIGN_BASELINE,
+   FLEX_ALIGN_STRETCH
+};
+/* align-content additionally uses the space-* justify values and stretch;
+ * stored as raw int, see StyleAttrs::alignContent. */
+enum FlexAlignContent {
+   FLEX_ALIGN_CONTENT_START = 0,
+   FLEX_ALIGN_CONTENT_END = 1,
+   FLEX_ALIGN_CONTENT_CENTER = 2,
+   FLEX_ALIGN_CONTENT_SPACE_BETWEEN = 3,
+   FLEX_ALIGN_CONTENT_SPACE_AROUND = 4,
+   FLEX_ALIGN_CONTENT_SPACE_EVENLY = 5,
+   FLEX_ALIGN_CONTENT_STRETCH = 6
+};
+/** alignSelf value meaning "auto" (use the container's align-items). */
+#define FLEX_ALIGN_SELF_AUTO (-1)
+
 enum LineType {
    LINE_NORMAL,
    LINE_DOTTED,
@@ -624,6 +669,19 @@ public:
    char *gridTemplateColumns, *gridTemplateRows;
    char *gridColumn, *gridRow;
    Length gridColumnGap, gridRowGap;
+   /* Flexbox (not inherited). flexBasis: LENGTH_AUTO = auto;
+    * flexBasisContent: "content". gapRow/gapColumn: 0 = normal. */
+   int flexDirection;    /* FlexDirection */
+   int flexWrap;         /* FlexWrap */
+   int justifyContent;   /* FlexJustify */
+   int alignItems;       /* FlexAlign */
+   int alignContent;     /* FlexAlignContent */
+   int alignSelf;        /* FlexAlign or FLEX_ALIGN_SELF_AUTO */
+   float flexGrow, flexShrink;
+   Length flexBasis;
+   bool flexBasisContent;
+   int order;
+   Length gapRow, gapColumn;
 
    int x_link;
    int x_img;

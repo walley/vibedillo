@@ -164,7 +164,48 @@ static const char *const Css_word_spacing_enum_vals[] = {
    "normal", NULL
 };
 
+/* Flexbox enum value lists. The order defines the parser enum indices;
+ * StyleEngine::apply() maps them onto the dw flex enums (see there). */
+static const char *const Css_align_content_enum_vals[] = {
+   "flex-start", "flex-end", "center", "space-between", "space-around",
+   "space-evenly", "stretch", "normal", NULL
+};
+
+static const char *const Css_align_items_enum_vals[] = {
+   "normal", "flex-start", "flex-end", "center", "baseline", "stretch", NULL
+};
+
+static const char *const Css_align_self_enum_vals[] = {
+   "auto", "normal", "flex-start", "flex-end", "center", "baseline",
+   "stretch", NULL
+};
+
+static const char *const Css_justify_content_enum_vals[] = {
+   "flex-start", "flex-end", "center", "space-between", "space-around",
+   "space-evenly", "normal", NULL
+};
+
+/* order matches dw FlexDirection */
+static const char *const Css_flex_direction_enum_vals[] = {
+   "row", "row-reverse", "column", "column-reverse", NULL
+};
+
+/* order matches dw FlexWrap */
+static const char *const Css_flex_wrap_enum_vals[] = {
+   "nowrap", "wrap", "wrap-reverse", NULL
+};
+
+static const char *const Css_gap_enum_vals[] = {
+   "normal", NULL
+};
+
 extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
+   {"align-content", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_align_content_enum_vals},
+   {"align-items", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_align_items_enum_vals},
+   {"align-self", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_align_self_enum_vals},
    {"background-attachment", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_background_attachment_enum_vals},
    {"background-color", {CSS_TYPE_ENUM, CSS_TYPE_COLOR, CSS_TYPE_UNUSED},
@@ -209,6 +250,8 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"clear", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_clear_enum_vals},
    {"clip", {CSS_TYPE_UNUSED}, NULL},
    {"color", {CSS_TYPE_COLOR, CSS_TYPE_UNUSED}, NULL},
+   {"column-gap", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_gap_enum_vals},
    {"content", {CSS_TYPE_STRING, CSS_TYPE_UNUSED}, NULL},
    {"counter-increment", {CSS_TYPE_UNUSED}, NULL},
    {"counter-reset", {CSS_TYPE_UNUSED}, NULL},
@@ -216,6 +259,14 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"direction", {CSS_TYPE_UNUSED}, NULL},
    {"display", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_display_enum_vals},
    {"empty-cells", {CSS_TYPE_UNUSED}, NULL},
+   {"flex", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
+   {"flex-basis", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
+   {"flex-direction", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_flex_direction_enum_vals},
+   {"flex-grow", {CSS_TYPE_LENGTH_PERCENTAGE_NUMBER, CSS_TYPE_UNUSED}, NULL},
+   {"flex-shrink", {CSS_TYPE_LENGTH_PERCENTAGE_NUMBER, CSS_TYPE_UNUSED}, NULL},
+   {"flex-wrap", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_flex_wrap_enum_vals},
    {"float", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_float_enum_vals},
    {"font-family", {CSS_TYPE_SYMBOL, CSS_TYPE_UNUSED}, NULL},
    {"font-size", {CSS_TYPE_ENUM, CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_UNUSED},
@@ -227,6 +278,8 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
     Css_font_variant_enum_vals},
    {"font-weight", {CSS_TYPE_ENUM, CSS_TYPE_FONT_WEIGHT, CSS_TYPE_UNUSED},
     Css_font_weight_enum_vals},
+   {"gap", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_gap_enum_vals},
    {"grid-column", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"grid-column-gap",
     {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
@@ -236,6 +289,8 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"grid-template-columns", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"grid-template-rows", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"height", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
+   {"justify-content", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_justify_content_enum_vals},
    {"left", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
    {"letter-spacing", {CSS_TYPE_ENUM, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED},
     Css_letter_spacing_enum_vals},
@@ -265,6 +320,7 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
     NULL},
    {"min-width", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED},
     NULL},
+   {"order", {CSS_TYPE_INTEGER, CSS_TYPE_UNUSED}, NULL},
    {"outline-color", {CSS_TYPE_UNUSED}, NULL},
    {"outline-style", {CSS_TYPE_UNUSED}, NULL},
    {"outline-width", {CSS_TYPE_UNUSED}, NULL},
@@ -276,6 +332,8 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"position", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_position_enum_vals},
    {"quotes", {CSS_TYPE_UNUSED}, NULL},
    {"right", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"row-gap", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_gap_enum_vals},
    {"text-align", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_text_align_enum_vals},
    {"text-decoration", {CSS_TYPE_MULTI_ENUM, CSS_TYPE_UNUSED},
     Css_text_decoration_enum_vals},

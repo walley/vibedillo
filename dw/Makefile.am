@@ -67,6 +67,8 @@ libDw_widgets_a_SOURCES = \
 	alignedtextblock.hh \
 	bullet.cc \
 	bullet.hh \
+	flex.cc \
+	flex.hh \
 	hyphenator.cc \
 	hyphenator.hh \
 	image.cc \

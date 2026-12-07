@@ -104,6 +104,18 @@ void StyleAttrs::initValues ()
    gridTemplateColumns = gridTemplateRows = NULL;
    gridColumn = gridRow = NULL;
    gridColumnGap = gridRowGap = LENGTH_AUTO;
+   flexDirection = FLEX_DIRECTION_ROW;
+   flexWrap = FLEX_WRAP_NOWRAP;
+   justifyContent = FLEX_JUSTIFY_START;
+   alignItems = FLEX_ALIGN_STRETCH;
+   alignContent = FLEX_ALIGN_CONTENT_STRETCH;
+   alignSelf = FLEX_ALIGN_SELF_AUTO;
+   flexGrow = 0.0f;
+   flexShrink = 1.0f;
+   flexBasis = LENGTH_AUTO;
+   flexBasisContent = false;
+   order = 0;
+   gapRow = gapColumn = createAbsLength (0);
 }
 
 /**
@@ -151,6 +163,20 @@ void StyleAttrs::resetValues ()
    gridTemplateColumns = gridTemplateRows = NULL;
    gridColumn = gridRow = NULL;
    gridColumnGap = gridRowGap = LENGTH_AUTO;
+
+   /* flexbox properties are not inherited */
+   flexDirection = FLEX_DIRECTION_ROW;
+   flexWrap = FLEX_WRAP_NOWRAP;
+   justifyContent = FLEX_JUSTIFY_START;
+   alignItems = FLEX_ALIGN_STRETCH;
+   alignContent = FLEX_ALIGN_CONTENT_STRETCH;
+   alignSelf = FLEX_ALIGN_SELF_AUTO;
+   flexGrow = 0.0f;
+   flexShrink = 1.0f;
+   flexBasis = LENGTH_AUTO;
+   flexBasisContent = false;
+   order = 0;
+   gapRow = gapColumn = createAbsLength (0);
 }
 
 /**
@@ -246,6 +272,19 @@ bool StyleAttrs::equals (object::Object *other) {
          strcmp (gridRow, otherAttrs->gridRow) == 0)) &&
        gridColumnGap == otherAttrs->gridColumnGap &&
        gridRowGap == otherAttrs->gridRowGap &&
+       flexDirection == otherAttrs->flexDirection &&
+       flexWrap == otherAttrs->flexWrap &&
+       justifyContent == otherAttrs->justifyContent &&
+       alignItems == otherAttrs->alignItems &&
+       alignContent == otherAttrs->alignContent &&
+       alignSelf == otherAttrs->alignSelf &&
+       flexGrow == otherAttrs->flexGrow &&
+       flexShrink == otherAttrs->flexShrink &&
+       flexBasis == otherAttrs->flexBasis &&
+       flexBasisContent == otherAttrs->flexBasisContent &&
+       order == otherAttrs->order &&
+       gapRow == otherAttrs->gapRow &&
+       gapColumn == otherAttrs->gapColumn &&
        x_link == otherAttrs->x_link &&
        x_lang[0] == otherAttrs->x_lang[0] &&
        x_lang[1] == otherAttrs->x_lang[1] &&
@@ -318,6 +357,9 @@ int StyleAttrs::hashValue () {
       (gridRow ? object::String::hashValue (gridRow) : 0) +
       gridColumnGap +
       gridRowGap +
+      flexDirection + flexWrap + justifyContent + alignItems + alignContent +
+      alignSelf + (int)(flexGrow * 1000) + (int)(flexShrink * 1000) +
+      flexBasis + (flexBasisContent ? 1 : 0) + order + gapRow + gapColumn +
       x_link +
       x_lang[0] + x_lang[1] +
       x_img +
@@ -459,6 +501,19 @@ void Style::copyAttrs (StyleAttrs *attrs)
    gridRow = attrs->gridRow ? dStrdup (attrs->gridRow) : NULL;
    gridColumnGap = attrs->gridColumnGap;
    gridRowGap = attrs->gridRowGap;
+   flexDirection = attrs->flexDirection;
+   flexWrap = attrs->flexWrap;
+   justifyContent = attrs->justifyContent;
+   alignItems = attrs->alignItems;
+   alignContent = attrs->alignContent;
+   alignSelf = attrs->alignSelf;
+   flexGrow = attrs->flexGrow;
+   flexShrink = attrs->flexShrink;
+   flexBasis = attrs->flexBasis;
+   flexBasisContent = attrs->flexBasisContent;
+   order = attrs->order;
+   gapRow = attrs->gapRow;
+   gapColumn = attrs->gapColumn;
    x_link = attrs->x_link;
    x_lang[0] = attrs->x_lang[0];
    x_lang[1] = attrs->x_lang[1];

@@ -659,6 +659,34 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
        * in attrs from the cascade). */
       if (p->type == CSS_TYPE_VAR || p->name == CSS_PROPERTY_CUSTOM)
          continue;
+      if (p->name == CSS_PROPERTY_ALIGN_CONTENT ||
+          p->name == CSS_PROPERTY_ALIGN_ITEMS ||
+          p->name == CSS_PROPERTY_ALIGN_SELF ||
+          p->name == CSS_PROPERTY_COLUMN_GAP ||
+          p->name == CSS_PROPERTY_ROW_GAP || p->name == CSS_PROPERTY_GAP ||
+          p->name == CSS_PROPERTY_FLEX ||
+          p->name == CSS_PROPERTY_FLEX_BASIS ||
+          p->name == CSS_PROPERTY_FLEX_DIRECTION ||
+          p->name == CSS_PROPERTY_FLEX_WRAP ||
+          p->name == CSS_PROPERTY_FLEX_GROW ||
+          p->name == CSS_PROPERTY_FLEX_SHRINK ||
+          p->name == CSS_PROPERTY_JUSTIFY_CONTENT ||
+          p->name == CSS_PROPERTY_ORDER) {
+         /* NB: p->value is a union — only read strVal/lenVal for the
+          * matching type, otherwise strVal is an int reinterpreted as a
+          * pointer and CSS_LENGTH_VALUE() asserts. */
+         bool isStr = p->type == CSS_TYPE_STRING || p->type == CSS_TYPE_SYMBOL ||
+                      p->type == CSS_TYPE_URI || p->type == CSS_TYPE_GRID_VALUE;
+         bool isLen = p->type == CSS_TYPE_LENGTH ||
+                      p->type == CSS_TYPE_LENGTH_PERCENTAGE ||
+                      p->type == CSS_TYPE_SIGNED_LENGTH ||
+                      p->type == CSS_TYPE_LENGTH_PERCENTAGE_NUMBER ||
+                      p->type == CSS_TYPE_AUTO;
+         _MSG_VERBOSE("StyleEngine::apply flex prop %s: type=%d int=%d str=%s len=%f\n",
+              Css_property_info[p->name].symbol, p->type, p->value.intVal,
+              isStr && p->value.strVal ? p->value.strVal : "-",
+              isLen ? CSS_LENGTH_VALUE (p->value.lenVal) : 0.0f);
+      }
       if (p->type == CSS_TYPE_INHERIT) {
          Style *parentStyle = (i > 0) ? stack->get (i - 1).style : NULL;
          if (parentStyle) {
@@ -994,6 +1022,186 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             break;
          case CSS_PROPERTY_FLOAT:
             attrs->vloat = (FloatType) p->value.intVal;
+            break;
+         case CSS_PROPERTY_ALIGN_CONTENT: {
+            /* parser list: 0 flex-start .. 5 space-evenly, 6 stretch,
+             * 7 normal (= stretch) */
+            int v = p->value.intVal;
+            attrs->alignContent = (v == 7) ? FLEX_ALIGN_CONTENT_STRETCH : v;
+            break;
+         }
+         case CSS_PROPERTY_ALIGN_ITEMS: {
+            /* parser list: 0 normal (= stretch), 1 flex-start .. 5 stretch */
+            int v = p->value.intVal;
+            attrs->alignItems =
+               (v == 0) ? FLEX_ALIGN_STRETCH : (FlexAlign) (v - 1);
+            break;
+         }
+         case CSS_PROPERTY_ALIGN_SELF: {
+            /* parser list: 0 auto, 1 normal (= stretch), 2 flex-start ..
+             * 6 stretch */
+            int v = p->value.intVal;
+            if (v == 0)
+               attrs->alignSelf = FLEX_ALIGN_SELF_AUTO;
+            else
+               attrs->alignSelf =
+                  (v == 1) ? FLEX_ALIGN_STRETCH : (FlexAlign) (v - 2);
+            break;
+         }
+         case CSS_PROPERTY_COLUMN_GAP:
+            if (p->type == CSS_TYPE_ENUM) /* "normal" */
+               attrs->gapColumn = createAbsLength (0);
+            else
+               computeLength (&attrs->gapColumn, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_ROW_GAP:
+            if (p->type == CSS_TYPE_ENUM) /* "normal" */
+               attrs->gapRow = createAbsLength (0);
+            else
+               computeLength (&attrs->gapRow, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_GAP:
+            /* single value sets both row and column gap */
+            if (p->type == CSS_TYPE_ENUM) { /* "normal" */
+               attrs->gapRow = attrs->gapColumn = createAbsLength (0);
+            } else {
+               computeLength (&attrs->gapRow, p->value.lenVal, attrs->font);
+               attrs->gapColumn = attrs->gapRow;
+            }
+            break;
+         case CSS_PROPERTY_FLEX: {
+            /* shorthand: none | auto | initial | <grow> <shrink>? <basis>? */
+            const char *v = p->value.strVal;
+            if (!v)
+               break;
+            if (dStrAsciiCasecmp (v, "none") == 0) {
+               attrs->flexGrow = 0; attrs->flexShrink = 0;
+               attrs->flexBasis = LENGTH_AUTO; attrs->flexBasisContent = false;
+            } else if (dStrAsciiCasecmp (v, "auto") == 0) {
+               attrs->flexGrow = 1; attrs->flexShrink = 1;
+               attrs->flexBasis = LENGTH_AUTO; attrs->flexBasisContent = false;
+            } else if (dStrAsciiCasecmp (v, "initial") == 0) {
+               attrs->flexGrow = 0; attrs->flexShrink = 1;
+               attrs->flexBasis = LENGTH_AUTO; attrs->flexBasisContent = false;
+            } else {
+               /* tokenize: number [number] [basis] */
+               lout::misc::SimpleVector<char *> *parts = splitStr (v, ' ');
+               int n = parts->size ();
+               int idx = 0;
+               if (idx < n) { /* flex-grow */
+                  /* NB: no side effects inside MAX(), it may evaluate its
+                   * second argument twice. */
+                  float grow = (float) atof (parts->get (idx++));
+                  attrs->flexGrow = MAX (0.0f, grow);
+               }
+               if (idx < n && dIsdigit (parts->get (idx)[0])) {
+                  /* flex-shrink */
+                  float shrink = (float) atof (parts->get (idx++));
+                  attrs->flexShrink = MAX (0.0f, shrink);
+               }
+               if (idx < n) { /* flex-basis */
+                  const char *basis = parts->get (idx++);
+                  if (dStrAsciiCasecmp (basis, "auto") == 0) {
+                     attrs->flexBasis = LENGTH_AUTO;
+                     attrs->flexBasisContent = false;
+                  } else if (dStrAsciiCasecmp (basis, "content") == 0) {
+                     attrs->flexBasis = LENGTH_AUTO;
+                     attrs->flexBasisContent = true;
+                  } else if (strchr (basis, '%')) {
+                     attrs->flexBasis =
+                        createPerLength (atof (basis) / 100.0);
+                     attrs->flexBasisContent = false;
+                  } else if (dIsdigit (basis[0])) {
+                     /* unitless/px number: treat as px */
+                     attrs->flexBasis =
+                        createAbsLength ((int) (atof (basis) * zoom));
+                     attrs->flexBasisContent = false;
+                  }
+               }
+               _MSG("StyleEngine: flex shorthand '%s' -> grow=%g shrink=%g basis=0x%x content=%d\n",
+                    v, attrs->flexGrow, attrs->flexShrink,
+                    (int) attrs->flexBasis, (int) attrs->flexBasisContent);
+               for (int k = 0; k < parts->size (); k++)
+                  dFree (parts->get (k));
+               delete parts;
+            }
+            break;
+         }
+         case CSS_PROPERTY_FLEX_BASIS: {
+            /* raw value (GRID_VALUE): auto | content | <length> | <%> |
+             * calc(...) */
+            const char *v = p->value.strVal;
+            if (!v)
+               break;
+            if (dStrAsciiCasecmp (v, "auto") == 0) {
+               attrs->flexBasis = LENGTH_AUTO;
+               attrs->flexBasisContent = false;
+            } else if (dStrAsciiCasecmp (v, "content") == 0) {
+               attrs->flexBasis = LENGTH_AUTO;
+               attrs->flexBasisContent = true;
+            } else if (strchr (v, '%')) {
+               attrs->flexBasis = createPerLength (atof (v) / 100.0);
+               attrs->flexBasisContent = false;
+            } else if (dStrnAsciiCasecmp (v, "calc", 4) == 0) {
+               double rootSize = attrs->font->size;
+               if (stack->size() >= 2 && stack->getRef (1)->style &&
+                   stack->getRef (1)->style->font)
+                  rootSize = stack->getRef (1)->style->font->size;
+               CssLength cl;
+               if (evalCalcLength (v + 4, attrs->font, rootSize, &cl) &&
+                   cl.type == CSS_LENGTH_TYPE_PX) {
+                  attrs->flexBasis =
+                     createAbsLength ((int) (CSS_LENGTH_VALUE (cl) * zoom));
+                  attrs->flexBasisContent = false;
+               } else if (evalCalcLength (v + 4, attrs->font, rootSize, &cl) &&
+                          cl.type == CSS_LENGTH_TYPE_PERCENTAGE) {
+                  attrs->flexBasis =
+                     createPerLength (CSS_LENGTH_VALUE (cl));
+                  attrs->flexBasisContent = false;
+               } else
+                  _MSG_WARN ("StyleEngine: ignoring unsupported flex-basis "
+                             "'%s'\n", v);
+            } else if (dIsdigit (v[0]) || v[0] == '.') {
+               attrs->flexBasis =
+                  createAbsLength ((int) (atof (v) * zoom));
+               attrs->flexBasisContent = false;
+            } else
+               _MSG_WARN ("StyleEngine: ignoring unsupported flex-basis "
+                          "'%s'\n", v);
+            break;
+         }
+         case CSS_PROPERTY_FLEX_DIRECTION:
+            /* parser list order matches FlexDirection */
+            attrs->flexDirection = p->value.intVal;
+            break;
+         case CSS_PROPERTY_FLEX_WRAP:
+            /* parser list order matches FlexWrap */
+            attrs->flexWrap = p->value.intVal;
+            break;
+         case CSS_PROPERTY_FLEX_GROW:
+         case CSS_PROPERTY_FLEX_SHRINK: {
+            float num = 0;
+            if (CSS_LENGTH_TYPE (p->value.lenVal) == CSS_LENGTH_TYPE_NONE)
+               num = (float) CSS_LENGTH_VALUE (p->value.lenVal);
+            else {
+               int px = 0;
+               if (computeValue (&px, p->value.lenVal, attrs->font))
+                  num = px;
+            }
+            if (p->name == CSS_PROPERTY_FLEX_GROW)
+               attrs->flexGrow = MAX (0.0f, num);
+            else
+               attrs->flexShrink = MAX (0.0f, num);
+            break;
+         }
+         case CSS_PROPERTY_JUSTIFY_CONTENT: {
+            /* parser list: 0 flex-start .. 5 space-evenly, 6 normal (= start) */
+            int v = p->value.intVal;
+            attrs->justifyContent = (v == 6) ? FLEX_JUSTIFY_START : v;
+            break;
+         }
+         case CSS_PROPERTY_ORDER:
+            attrs->order = p->value.intVal;
             break;
          case CSS_PROPERTY_GRID_COLUMN:
             attrs->gridColumn = dStrdup (p->value.strVal);
