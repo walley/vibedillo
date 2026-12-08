@@ -153,6 +153,10 @@ void FltkViewBase::draw (const core::Rectangle *rect,
 
    exposeArea = &r;
 
+   _MSG_VERBOSE("FltkViewBase::draw rect=%d,%d %dx%d type=%d -> clip %d,%d %dx%d canvas r=%d,%d %dx%d\n",
+        rect->x, rect->y, rect->width, rect->height, (int) type,
+        X, Y, W, H, r.x, r.y, r.width, r.height);
+
    if (type == DRAW_BUFFERED && backBuffer && !backBufferInUse) {
       backBufferInUse = true;
       backBuffer->setSize (X + W, Y + H); // would be nicer to use (W, H)...

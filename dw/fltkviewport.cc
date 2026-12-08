@@ -251,17 +251,17 @@ void FltkViewport::draw ()
    // main area
    if (d == FL_DAMAGE_CHILD && (draw_vs || draw_hs)) {
       _MSG("none\n");
-   } else if (d == (FL_DAMAGE_SCROLL | FL_DAMAGE_CHILD)) {
-      int x = this->x();
-
-      if (scrollbarOnLeft)
-         x += vis_vs;
-      fl_scroll(x, y(), w() - vis_vs, h() - vis_hs,
-                -scrollDX, -scrollDY, draw_area, this);
-      _MSG("fl_scroll() top=%s[%s]\n",
-           dbgTop ? dbgTop->getClassName () : "-",
-           dbgTop ? dbgTop->getDebugLabel () : "");
    } else {
+      /* NB: fl_scroll() is deliberately not used for FL_DAMAGE_SCROLL:
+       * with FLTK 1.4's X11 driver the XCopyArea is done inside the
+       * double-buffering offscreen pixmap using the GC's current clip
+       * (the window damage region), which leaves parts of the viewport
+       * stale after scrolling ("random pieces of window content"), so
+       * redraw the whole viewport area instead. */
+      if (d & FL_DAMAGE_SCROLL)
+         _MSG_VERBOSE("  scroll redraw d=%d scrollDX=%d scrollDY=%d scrollX=%d scrollY=%d area %dx%d at (%d,%d)\n",
+              d, scrollDX, scrollDY, scrollX, scrollY, w() - vis_vs,
+              h() - vis_hs, x(), y());
       int x = this->x();
 
       if (scrollbarOnLeft)
@@ -517,6 +517,8 @@ void FltkViewport::scrollTo (int x, int y)
    updateCanvasWidgets (x - scrollX, y - scrollY);
    scrollDX += x - scrollX;
    scrollDY += y - scrollY;
+   _MSG_VERBOSE("scrollTo (%d,%d): scrollDX=%d scrollDY=%d\n", x, y,
+                scrollDX, scrollDY);
 
    scrollX = x;
    scrollY = y;

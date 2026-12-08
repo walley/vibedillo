@@ -694,6 +694,14 @@ void Layout::draw (View *view, Rectangle *area)
                                              - hScrollbarThickness,
                                              canvasAscent + canvasDescent));
 
+   _MSG_VERBOSE("Layout::draw area=%d,%d %dx%d scrollIdleId=%d drawAfterScrollReq=%d topAlloc=%d,%d %dx%d scrollY=%d\n",
+        area->x, area->y, area->width, area->height, scrollIdleId,
+        (int) drawAfterScrollReq,
+        topLevel ? topLevel->allocation.x : -999,
+        topLevel ? topLevel->allocation.y : -999,
+        topLevel ? topLevel->allocation.width : -999,
+        topLevel ? topLevel->getHeight () : -999, scrollY);
+
    if (scrollIdleId != -1) {
       /* scroll is pending, defer draw until after scrollIdle() */
       drawAfterScrollReq = true;

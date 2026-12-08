@@ -840,12 +840,22 @@ void Flex::drawLevel (core::View *view, core::Rectangle *area, int level,
 {
    switch (level) {
    case SL_IN_FLOW:
+      _MSG_VERBOSE("Flex::drawLevel %s[%s] area=%d,%d %dx%d level=%d alloc=%d,%d %dx%d\n",
+           getClassName (), getDebugLabel (), area->x, area->y,
+           area->width, area->height, level, allocation.x, allocation.y,
+           allocation.width, allocation.ascent + allocation.descent);
       for (int i = 0; i < items->size (); i++) {
          core::Widget *child = items->get (i)->widget;
          if (!core::StackingContextMgr::handledByStackingContextMgr (child)) {
             core::Rectangle childArea;
-            if (child->intersects (this, area, &childArea))
+            if (child->intersects (this, area, &childArea)) {
+               core::Allocation *ca = child->getAllocation ();
+               _MSG_VERBOSE("  Flex draw child %s[%s] childArea=%d,%d %dx%d childAlloc=%d,%d %dx%d\n",
+                    child->getClassName (), child->getDebugLabel (),
+                    childArea.x, childArea.y, childArea.width, childArea.height,
+                    ca->x, ca->y, ca->width, ca->ascent + ca->descent);
                child->draw (view, &childArea, context);
+            }
          }
       }
       break;
