@@ -971,8 +971,6 @@ int Widget::calcWidth (style::Length cssValue, int refWidth, Widget *refWidget,
    DBG_OBJ_ENTER ("resize", 0, "calcWidth", "0x%x, %d, %p, %d",
                   cssValue, refWidth, refWidget, limitMinWidth);
 
-   assert (refWidth != -1 || refWidget != NULL);
-
    int width;
 
    if (style::isAbsLength (cssValue)) {
@@ -988,7 +986,7 @@ int Widget::calcWidth (style::Length cssValue, int refWidth, Widget *refWidget,
                              (cssValue));
       if (refWidth != -1)
          width = misc::max (applyPerWidth (refWidth, cssValue), limitMinWidth);
-      else {
+      else if (refWidget != NULL) {
          int availWidth = refWidget->getAvailWidth (forceValue);
          if (availWidth != -1) {
             int containerWidth = availWidth - refWidget->boxDiffWidth ();
@@ -996,6 +994,15 @@ int Widget::calcWidth (style::Length cssValue, int refWidth, Widget *refWidget,
                                limitMinWidth);
          } else
             width = -1;
+      } else {
+         /* No reference for a relative length (can happen for out-of-flow
+          * widgets while the containing block is still being measured):
+          * warn and treat as auto instead of aborting. */
+         _MSG_WARN("calcWidth: percentage length %g%% without refWidth/"
+                   "refWidget, treating as auto\n",
+                   100 * style::perLengthVal_useThisOnlyForDebugging
+                            (cssValue));
+         width = -1;
       }
    } else {
       DBG_OBJ_MSG ("resize", 1, "not specified");

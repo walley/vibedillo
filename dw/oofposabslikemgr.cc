@@ -212,8 +212,15 @@ int OOFPosAbsLikeMgr::getAvailWidthOfChild (Widget *child, bool forceValue)
    } else {
       if (forceValue) {
          int availWidth = container->getAvailWidth (true);
-         child->calcFinalWidth (child->getStyle(),
-                                availWidth - containerBoxDiffWidth (), NULL,
+         /* During a sizeRequest the container may not be allocated yet, so
+          * the available width may be unknown (-1); fall back to the
+          * container's current allocation (like sizeAllocateChildren does),
+          * so calcFinalWidth() never gets refWidth == -1 with a NULL
+          * refWidget. */
+         int refWidth = availWidth == -1 ?
+            container->getAllocation ()->width :
+            availWidth - containerBoxDiffWidth ();
+         child->calcFinalWidth (child->getStyle(), refWidth, NULL,
                                 0, true, &width);
       } else
          width = -1;
