@@ -18,6 +18,7 @@
  */
 
 #include "oofposabslikemgr.hh"
+#include "../lout/msg.h"
 
 using namespace dw::core;
 using namespace lout::misc;
@@ -54,12 +55,15 @@ void OOFPosAbsLikeMgr::sizeAllocateChildren ()
       // transient and recalculated on the next resize pass.
       refWidth = container->getAllocation ()->width;
    } else
-      refWidth = availWidth - containerBoxDiffWidth ();
+      // Clamp at 0: a small available size minus the box difference can
+      // otherwise become -1 (or negative), which is the "unknown" sentinel
+      // and would trip the check in calcHPosAndSizeChildOfChild.
+      refWidth = max (availWidth - containerBoxDiffWidth (), 0);
    if (availHeight == -1) {
       Allocation *a = container->getAllocation ();
       refHeight = a->ascent + a->descent;
    } else
-      refHeight = availHeight - containerBoxDiffHeight ();
+      refHeight = max (availHeight - containerBoxDiffHeight (), 0);
 
    for (int i = 0; i < children->size(); i++) {
       Child *child = children->get (i);
@@ -112,6 +116,10 @@ void OOFPosAbsLikeMgr::getSize (Requisition *containerReq, int *oofWidth,
       refWidth = containerReq->width;
    if (refHeight == -1)
       refHeight = containerReq->ascent + containerReq->descent;
+   if (refWidth < 0)
+      refWidth = 0;
+   if (refHeight < 0)
+      refHeight = 0;
 
    for (int i = 0; i < children->size(); i++) {
       Child *child = children->get(i);
@@ -165,11 +173,11 @@ void OOFPosAbsLikeMgr::getExtremes (Extremes *containerExtr, int *oofMinWidth,
          //
          // (TODO What about a table cell within a table?)
 
-         calcHPosAndSizeChildOfChild (child, containerExtr->minWidth,
+         calcHPosAndSizeChildOfChild (child, max (containerExtr->minWidth, 0),
                                       childExtr.minWidth, &x, &width);
          *oofMinWidth = max (*oofMinWidth, x + width);
 
-         calcHPosAndSizeChildOfChild (child, containerExtr->maxWidth,
+         calcHPosAndSizeChildOfChild (child, max (containerExtr->maxWidth, 0),
                                       childExtr.maxWidth, &x, &width);
          *oofMaxWidth = max (*oofMaxWidth, x + width);
 
@@ -344,7 +352,13 @@ void OOFPosAbsLikeMgr::calcHPosAndSizeChildOfChild (Child *child, int refWidth,
                                                     int origChildWidth,
                                                     int *xPtr, int *widthPtr)
 {
-   assert (refWidth != -1 || (xPtr == NULL && widthPtr == NULL));
+   if (refWidth == -1 && (xPtr != NULL || widthPtr != NULL)) {
+      /* Can happen with malformed CSS while the containing block is still
+       * being measured; warn loudly and use 0 instead of aborting. */
+      _MSG_CRIT ("calcHPosAndSizeChildOfChild: refWidth unknown (-1) for "
+                 "child %p, using 0", (void*) child->widget);
+      refWidth = 0;
+   }
 
    int width;
    bool widthDefined;
@@ -426,8 +440,15 @@ void OOFPosAbsLikeMgr::calcVPosAndSizeChildOfChild (Child *child, int refHeight,
                                                     int *yPtr, int *ascentPtr,
                                                     int *descentPtr)
 {
-   assert (refHeight != -1 ||
-           (yPtr == NULL && ascentPtr == NULL && descentPtr == NULL));
+   if (refHeight == -1 &&
+       (yPtr != NULL || ascentPtr != NULL || descentPtr != NULL)) {
+      /* Can happen with malformed CSS while the containing block is still
+       * being measured (idnes.cz); warn loudly and use 0 instead of
+       * aborting. */
+      _MSG_CRIT ("calcVPosAndSizeChildOfChild: refHeight unknown (-1) for "
+                 "child %p, using 0", (void*) child->widget);
+      refHeight = 0;
+   }
 
    int ascent = origChildAscent, descent = origChildDescent;
    bool heightDefined;

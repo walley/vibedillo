@@ -3,6 +3,9 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdarg.h>
+#include <ctype.h>
+#include <unistd.h>
 
 #define prefs_show_msg    1
 
@@ -48,6 +51,36 @@
          printf(__VA_ARGS__);                          \
          fflush (stdout);                              \
       }                                                \
+   } D_STMT_END
+
+/*
+ * _MSG_CRIT: critical diagnostics that must never be silenced (no
+ * VIBEDILLO_DEBUG gate). Used where an assert() would otherwise abort
+ * the whole app on malformed page CSS: instead of killing the app, the
+ * condition is reported loudly and execution continues with a safe
+ * fallback. Printed to stderr (so it shows on the terminal even when
+ * stdout is redirected to a log file), uppercased, and in red bold
+ * when stderr is a terminal.
+ */
+static inline void _msg_crit_print (const char *fmt, ...)
+{
+   char buf[1024];
+   va_list ap;
+   va_start (ap, fmt);
+   vsnprintf (buf, sizeof (buf), fmt, ap);
+   va_end (ap);
+   for (char *p = buf; *p; p++)
+      *p = (char) toupper ((unsigned char) *p);
+   if (isatty (2))
+      fprintf (stderr, "\033[1;31m!!! %s !!!\033[0m\n", buf);
+   else
+      fprintf (stderr, "!!! %s !!!\n", buf);
+   fflush (stderr);
+}
+
+#define _MSG_CRIT(...)                              \
+   D_STMT_START {                                   \
+      _msg_crit_print (__VA_ARGS__);                \
    } D_STMT_END
 
 

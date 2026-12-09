@@ -181,7 +181,14 @@ bool Widget::intersects (Widget *refWidget, Rectangle *area,
       // its allocation.
       for (Widget *widget = this; r && widget != refWidget;
            widget = widget->parent) {
-         assert (widget != NULL); // refWidget must be ancestor.
+         if (widget == NULL) {
+            /* refWidget must be an ancestor; if it is not (malformed widget
+             * tree), warn loudly and give up instead of aborting. */
+            _MSG_CRIT ("intersects: refWidget %p is not an ancestor of %p",
+                       (void*) refWidget, (void*) this);
+            r = false;
+            break;
+         }
 
          /* Content of a widget with 'overflow: visible' (the default)
           * may overflow its allocation (e.g. the content of a block
@@ -1937,8 +1944,7 @@ int Widget::getAvailHeightOfChild (Widget *child, bool forceValue)
                           style::absLengthVal (child->getStyle()->height));
             height = misc::max (style::absLengthVal (child->getStyle()->height)
                                + child->boxDiffHeight (), 0);
-         } else {
-            assert (style::isPerLength (child->getStyle()->height));
+         } else if (style::isPerLength (child->getStyle()->height)) {
             DBG_OBJ_MSGF ("resize", 1, "percentage height: %g%%",
                           100 * style::perLengthVal_useThisOnlyForDebugging
                           (child->getStyle()->height));
@@ -1952,6 +1958,14 @@ int Widget::getAvailHeightOfChild (Widget *child, bool forceValue)
                                                     boxDiffHeight (),
                                                     child->getStyle()->height),
                              0);
+         } else {
+            /* Unexpected height style; warn loudly and treat as auto
+             * instead of aborting. */
+            _MSG_CRIT ("getAvailHeightOfChild: unexpected height style 0x%x "
+                       "for child of %p, treating as auto",
+                       child->getStyle()->height, (void*) this);
+            height = forceValue ?
+               misc::max (getAvailHeight (true) - boxDiffHeight (), 0) : -1;
          }
       } else {
          DBG_OBJ_MSG ("resize", 1, "delegated to (effective) container");
