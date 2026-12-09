@@ -620,25 +620,47 @@ void FltkImgbuf::draw (Fl_Widget *target, int xRoot, int yRoot,
       /* FLTK 1.3 does not alpha-blend when D == 4, so blend manually:
        * read the current pixels, composite the RGBA source over them,
        * and draw the result as opaque RGB. */
-      const uchar *src = rawdata + bpp * (y * this->width + x);
-      int srcLd = this->width * bpp;
-      uchar *dst = new uchar[width * height * 3];
-      fl_read_image(dst, xRoot + x, yRoot + y, width, height, 0);
-      for (int row = 0; row < height; row++) {
-         const uchar *sp = src + row * srcLd;
-         uchar *dp = dst + row * width * 3;
-         for (int col = 0; col < width; col++) {
-            int a = sp[3];
-            int ia = 255 - a;
-            dp[0] = (uchar)((sp[0] * a + dp[0] * ia) / 255);
-            dp[1] = (uchar)((sp[1] * a + dp[1] * ia) / 255);
-            dp[2] = (uchar)((sp[2] * a + dp[2] * ia) / 255);
-            sp += 4;
-            dp += 3;
+      /* Clip the read-back rectangle to the current clip region (and the
+       * target widget): fl_read_image() -> read_win_rectangle() in FLTK
+       * 1.4.3 writes out of bounds when the requested rectangle is not
+       * fully inside the drawable, which happens with negative coordinates
+       * while scrolling (idnes.cz heap corruption: "free(): invalid next
+       * size"). */
+      int rx = xRoot + x, ry = yRoot + y;
+      int clX, clY, clW, clH;
+      fl_clip_box(target->x(), target->y(), target->w(), target->h(),
+                  clX, clY, clW, clH);
+      int cx0 = lout::misc::max(rx, lout::misc::max(clX, target->x()));
+      int cy0 = lout::misc::max(ry, lout::misc::max(clY, target->y()));
+      int cx1 = lout::misc::min(rx + width,
+                                 lout::misc::min(clX + clW,
+                                                 target->x() + target->w()));
+      int cy1 = lout::misc::min(ry + height,
+                                 lout::misc::min(clY + clH,
+                                                 target->y() + target->h()));
+      int cw = cx1 - cx0, ch = cy1 - cy0;
+      if (cw > 0 && ch > 0) {
+         const uchar *src = rawdata + bpp * ((y + cy0 - ry) * this->width +
+                                             (x + cx0 - rx));
+         int srcLd = this->width * bpp;
+         uchar *dst = new uchar[cw * ch * 3];
+         fl_read_image(dst, cx0, cy0, cw, ch, 0);
+         for (int row = 0; row < ch; row++) {
+            const uchar *sp = src + row * srcLd;
+            uchar *dp = dst + row * cw * 3;
+            for (int col = 0; col < cw; col++) {
+               int a = sp[3];
+               int ia = 255 - a;
+               dp[0] = (uchar)((sp[0] * a + dp[0] * ia) / 255);
+               dp[1] = (uchar)((sp[1] * a + dp[1] * ia) / 255);
+               dp[2] = (uchar)((sp[2] * a + dp[2] * ia) / 255);
+               sp += 4;
+               dp += 3;
+            }
          }
+         fl_draw_image(dst, cx0, cy0, cw, ch, 3, cw * 3);
+         delete[] dst;
       }
-      fl_draw_image(dst, xRoot + x, yRoot + y, width, height, 3, width * 3);
-      delete[] dst;
    } else {
       fl_draw_image(rawdata+bpp*(y*this->width + x), xRoot + x, yRoot + y,
                     width, height, bpp, this->width * bpp);
