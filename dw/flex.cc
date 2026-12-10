@@ -317,7 +317,10 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
          if (!autoMain)
             c->baseMain = specMain;
          else
-            c->baseMain = row ? req.width : req.ascent + req.descent;
+            /* flex-basis:auto falls back to the content size, which for
+             * the main axis is the *max-content* size (ext.maxWidth),
+             * not the (possibly wrapped) requisition width. */
+            c->baseMain = row ? ext.maxWidth : req.ascent + req.descent;
       }
 
       /* Automatic minimum main size (content-based). NB: use the
@@ -715,7 +718,22 @@ void Flex::sizeRequestSimpl (core::Requisition *requisition)
 
    calcLayout (-1, -1, true);
 
+   core::style::Style *st = getStyle ();
+   bool blockLevel = st &&
+      (st->display == core::style::DISPLAY_BLOCK ||
+       st->display == core::style::DISPLAY_LIST_ITEM ||
+       st->display == core::style::DISPLAY_TABLE);
+
    requisition->width = boxDiffWidth () + calcContentMain;
+   if (blockLevel) {
+      /* A block-level flex container (display:flex) has width:auto as a
+       * block-level box, i.e. it fills the available width — like
+       * Textblock stretches to lineBreakWidth. (inline-flex stays
+       * shrink-to-fit.) */
+      int availW = getAvailWidth (true);
+      if (availW >= 0 && boxDiffWidth () + availW > requisition->width)
+         requisition->width = boxDiffWidth () + availW;
+   }
    requisition->ascent = boxDiffHeight () + calcContentCross;
    requisition->descent = 0;
 
@@ -932,12 +950,17 @@ int Flex::getAvailWidthOfChild (core::Widget *child, bool forceValue)
 
    if (row) {
       /* Main axis is horizontal: an item's available width is the width
-       * allotted to it by the last layout pass; while measuring (layout
-       * empty), report "no limit" so items are measured at max-content. */
+       * allotted to it by the last layout pass. While measuring (layout
+       * empty), report the container's own available width (or, when even
+       * that is unknown, a very large value) so items are measured at
+       * (nearly) max-content instead of wrapping prematurely. */
       for (int i = 0; i < layout->size (); i++)
          if (layout->get (i).widget == child)
             return misc::max (layout->get (i).width, 0);
-      return -1;
+      int w = getAvailWidth (forceValue);
+      if (w >= 0)
+         return misc::max (w - boxDiffWidth (), 0);
+      return forceValue ? (1 << 20) : -1;
    } else {
       /* Column direction: cross axis is horizontal, children may use the
        * container's content width. */
