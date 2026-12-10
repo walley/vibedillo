@@ -20,7 +20,9 @@
 
 #include "ooffloatsmgr.hh"
 #include "oofawarewidget.hh"
+#include "textblock.hh"
 #include "../lout/debug.hh"
+#include "../lout/msg.h"
 
 #include <limits.h>
 
@@ -147,7 +149,17 @@ int OOFFloatsMgr::Float::CompareGBAndExtIndex::compare (Object *o1, Object *o2)
          *t2 = oofm->getOOFAwareWidget (f2->generator);
       bool rdef = false;
 
-      for (TBInfo *t = t1; t != NULL; t = t->parent)
+      if (t1 == NULL || t2 == NULL) {
+         /* A generator is not registered in this mgr; use a stable fallback
+          * order instead of dereferencing NULL. */
+         r = (t1 ? t1->index : 0) - (t2 ? t2->index : 0);
+         if (r == 0)
+            r = (f1->externalIndex > f2->externalIndex) -
+                (f1->externalIndex < f2->externalIndex);
+         rdef = true;
+      }
+
+      for (TBInfo *t = t1; !rdef && t != NULL; t = t->parent)
          if (t->parent == t2) {
             rdef = true;
             r = t->parentExtIndex - f2->externalIndex;
@@ -561,6 +573,14 @@ int OOFFloatsMgr::addWidgetOOF (Widget *widget, OOFAwareWidget *generatingBlock,
    int subRef = 0;
 
    TBInfo *tbInfo = getOOFAwareWidget (generatingBlock);
+   if (tbInfo == NULL && generatingBlock->instanceOf (Textblock::CLASS_ID)) {
+      /* The generating block is not registered in this mgr (possible with
+       * nested OOF containers, root.cz); register it on the fly. Only
+       * textblocks may be registered: updateGenerators() calls
+       * updateReference(), which is only implemented by Textblock. */
+      addWidgetInFlow (generatingBlock, NULL, externalIndex);
+      tbInfo = getOOFAwareWidgetWhenRegistered (generatingBlock);
+   }
    Float *vloat = new Float (this, widget, generatingBlock, externalIndex);
 
    // Note: Putting the float first in the GB list, and then, possibly
@@ -573,7 +593,8 @@ int OOFFloatsMgr::addWidgetOOF (Widget *widget, OOFAwareWidget *generatingBlock,
       DBG_OBJ_SET_NUM ("leftFloats.size", leftFloats->size());
       DBG_OBJ_ARRATTRSET_PTR ("leftFloats", leftFloats->size() - 1,
                               "widget", vloat->getWidget ());
-      tbInfo->leftFloats->put (vloat);
+      if (tbInfo)
+         tbInfo->leftFloats->put (vloat);
       
       subRef = createSubRefLeftFloat (leftFloats->size() - 1);
 
@@ -584,7 +605,8 @@ int OOFFloatsMgr::addWidgetOOF (Widget *widget, OOFAwareWidget *generatingBlock,
       DBG_OBJ_SET_NUM ("rightFloats.size", rightFloats->size());
       DBG_OBJ_ARRATTRSET_PTR ("rightFloats", rightFloats->size() - 1,
                               "widget", vloat->getWidget ());
-      tbInfo->rightFloats->put (vloat);
+      if (tbInfo)
+         tbInfo->rightFloats->put (vloat);
       
       subRef = createSubRefRightFloat (rightFloats->size() - 1);
       break;
@@ -614,6 +636,8 @@ void OOFFloatsMgr::moveExternalIndices (OOFAwareWidget *generatingBlock,
                                         int oldStartIndex, int diff)
 {
    TBInfo *tbInfo = getOOFAwareWidget (generatingBlock);
+   if (tbInfo == NULL)
+      return;
    moveExternalIndices (tbInfo->leftFloats, oldStartIndex, diff);
    moveExternalIndices (tbInfo->rightFloats, oldStartIndex, diff);
 }
@@ -637,7 +661,10 @@ OOFFloatsMgr::Float *OOFFloatsMgr::findFloatByWidget (Widget *widget)
 {
    TypedPointer <Widget> key (widget);
    Float *vloat = floatsByWidget->get (&key);
-   assert (vloat != NULL);
+   if (vloat == NULL)
+      _MSG_CRIT ("OOFFloatsMgr::findFloatByWidget: widget %p is not a float "
+                 "in this mgr %p, returning NULL", (void*) widget,
+                 (void*) this);
    return vloat;
 }
 
@@ -683,7 +710,15 @@ void OOFFloatsMgr::updateGenerators (Float *vloat)
 
    assert (vloat->getWidget()->getWidgetReference() != NULL);
 
-   int first = getOOFAwareWidget(vloat->generator)->index;
+   TBInfo *genInfo = getOOFAwareWidgetWhenRegistered (vloat->generator);
+   if (genInfo == NULL) {
+      _MSG_CRIT ("OOFFloatsMgr::updateGenerators: generator %p of float %p "
+                 "not registered, skipping", (void*) vloat->generator,
+                 (void*) vloat);
+      DBG_OBJ_LEAVE ();
+      return;
+   }
+   int first = genInfo->index;
    DBG_OBJ_MSGF ("resize.oofm", 1, "updating from %d", first);
 
    //printf("IN markSizeChange %p ref %d SzCh=%d\n", this, ref,
@@ -796,6 +831,10 @@ void OOFFloatsMgr::tellPosition1 (Widget *widget, int x, int y)
 
    /* Negative margins can place a float above its container's origin. */
    Float *vloat = findFloatByWidget(widget);
+   if (vloat == NULL) {
+      DBG_OBJ_LEAVE ();
+      return;
+   }
 
    SortedFloatsVector *listSame, *listOpp;
    Side side;
@@ -1187,7 +1226,13 @@ OOFFloatsMgr::TBInfo *OOFFloatsMgr::getOOFAwareWidget (OOFAwareWidget *widget)
 {
    DBG_OBJ_ENTER ("oofm.common", 0, "getOOFAwareWidget", "%p", widget);
    TBInfo *tbInfo = getOOFAwareWidgetWhenRegistered (widget);
-   assert (tbInfo);
+   if (tbInfo == NULL) {
+      /* Can happen with nested OOF containers when the widget was
+       * registered in a different mgr instance (root.cz); warn loudly
+       * and let the caller handle NULL instead of aborting. */
+      _MSG_CRIT ("OOFFloatsMgr::getOOFAwareWidget: widget %p not registered "
+                 "in this mgr %p, returning NULL", (void*) widget, (void*) this);
+   }
    DBG_OBJ_LEAVE ();
    return tbInfo;
 }

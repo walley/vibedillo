@@ -586,12 +586,15 @@ void OOFAwareWidget::removeChild (Widget *child)
 
 void OOFAwareWidget::updateReference (int ref)
 {
-   notImplemented ("OOFAwareWidget::updateReference");
+   /* Generic fallback (Textblock overrides this): with non-textblock
+    * generating blocks (e.g. flex containers), just queue a resize
+    * instead of aborting. */
+   queueResize (ref, false);
 }
 
 void OOFAwareWidget::widgetRefSizeChanged (int externalIndex)
 {
-   notImplemented ("OOFAwareWidget::widgetRefSizeChanged");
+   queueResize (-1, false);
 }
 
 void OOFAwareWidget::oofSizeChanged (bool extremesChanged)
@@ -609,31 +612,37 @@ void OOFAwareWidget::oofSizeChanged (bool extremesChanged)
 
 int OOFAwareWidget::getGeneratorX (int oofmIndex)
 {
-   notImplemented ("OOFAwareWidget::getGeneratorX");
-   return 0;
+   /* Generic fallback for non-textblock generating blocks (e.g. flex
+    * containers): position relative to the OOF container, based on the
+    * current allocation; transient values are fine here, so fall back
+    * to 0 when not yet allocated instead of aborting. */
+   OOFAwareWidget *cont = oofmIndex >= 0 && oofmIndex < NUM_OOFM ?
+      oofContainer[oofmIndex] : NULL;
+   int x = allocation.x + boxOffsetX () - (cont ? cont->allocation.x : 0);
+   return x > 0 ? x : 0;
 }
 
 int OOFAwareWidget::getGeneratorY (int oofmIndex)
 {
-   notImplemented ("OOFAwareWidget::getGeneratorY");
-   return 0;
+   OOFAwareWidget *cont = oofmIndex >= 0 && oofmIndex < NUM_OOFM ?
+      oofContainer[oofmIndex] : NULL;
+   int y = allocation.y + boxOffsetY () - (cont ? cont->allocation.y : 0);
+   return y > 0 ? y : 0;
 }
 
 int OOFAwareWidget::getGeneratorWidth ()
 {
-   notImplemented ("OOFAwareWidget::getGeneratorWidth");
-   return 0;
+   int w = allocation.width - boxDiffWidth ();
+   return w > 0 ? w : 0;
 }
 
 int OOFAwareWidget::getMaxGeneratorWidth ()
 {
-   notImplemented ("OOFAwareWidget::getMaxGeneratorWidth");
-   return 0;
+   return getGeneratorWidth ();
 }
 
 bool OOFAwareWidget::usesMaxGeneratorWidth ()
 {
-   notImplemented ("OOFAwareWidget::usesMaxGeneratorWidth");
    return false;
 }
    
