@@ -89,6 +89,7 @@ Flex::Flex ()
    items = new misc::SimpleVector<Item*> (8);
    layout = new misc::SimpleVector<ItemLayout> (8);
    oofRefs = new misc::SimpleVector<core::WidgetReference*> (4);
+   itemFinalMain = new misc::SimpleVector<int> (8);
    calcContentMain = calcContentCross = 0;
 }
 
@@ -102,6 +103,7 @@ Flex::~Flex ()
    for (int i = 0; i < oofRefs->size (); i++)
       delete oofRefs->get (i);
    delete oofRefs;
+   delete itemFinalMain;
 
    DBG_OBJ_DELETE ();
 }
@@ -224,6 +226,7 @@ struct FlexCtx {
 void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
 {
    layout->setSize (0);
+   itemFinalMain->setSize (0);   /* cleared: measure items wide first */
 
    core::style::Style *st = getStyle ();
    int dir = st ? st->flexDirection : (int) FLEX_DIRECTION_ROW;
@@ -405,6 +408,11 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
    /* --- per-line: free space distribution (grow/shrink) --- */
    misc::SimpleVector<int> lineCross;
    lineCross.setSize (lines.size ());
+   if (row && mainSize >= 0) {
+      itemFinalMain->setSize (n);
+      for (int i = 0; i < n; i++)
+         itemFinalMain->set (i, -1);
+   }
 
    for (int li = 0; li < lines.size (); li++) {
       misc::SimpleVector<int> *line = lines.get (li);
@@ -478,6 +486,29 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
             break;
          if (!anyFrozen)
             break;   /* distributed fully, no clamping needed */
+      }
+
+      /* Re-measure each item at its final main size (row: width), so
+       * that e.g. text rewraps when items shrink, and update the
+       * hypothetical cross size accordingly. Only when the main size is
+       * known (sizeAllocate); during sizeRequest items are measured at
+       * (nearly) max-content width already. */
+      if (row && mainSize >= 0) {
+         for (int j = 0; j < cnt; j++) {
+            int i = line->get (j);
+            FlexCtx *c = ctxs.getRef (i);
+            itemFinalMain->set (i, c->main);
+            /* Pass the final width as position so Widget::sizeRequest()
+             * re-runs sizeRequestImpl() when the width changed (the item
+             * then rewraps at the new width, like Table cells do). */
+            core::Requisition r2;
+            core::Widget *ref = c->widget;
+            int rx = c->main, ry = 0;
+            c->widget->sizeRequest (&r2, 1, &ref, &rx, &ry);
+            c->hypCross = r2.ascent + r2.descent;
+            c->reqAscent = r2.ascent;
+            c->reqDescent = r2.descent;
+         }
       }
 
       /* line cross size (hypothetical) */
@@ -716,22 +747,25 @@ void Flex::sizeRequestSimpl (core::Requisition *requisition)
 {
    DBG_OBJ_ENTER0 ("resize", 0, "sizeRequestSimpl");
 
-   calcLayout (-1, -1, true);
-
    core::style::Style *st = getStyle ();
    bool blockLevel = st &&
       (st->display == core::style::DISPLAY_BLOCK ||
        st->display == core::style::DISPLAY_LIST_ITEM ||
        st->display == core::style::DISPLAY_TABLE);
 
+   /* Measure with the available width when known, so that items shrink
+    * (and e.g. wrap) already at request time and the requisition height
+    * is correct. */
+   int availW = getAvailWidth (true);
+   calcLayout (availW >= 0 ? availW : -1, -1, true);
+
    requisition->width = boxDiffWidth () + calcContentMain;
    if (blockLevel) {
       /* A block-level flex container (display:flex) has width:auto as a
-       * block-level box, i.e. it fills the available width — like
-       * Textblock stretches to lineBreakWidth. (inline-flex stays
-       * shrink-to-fit.) */
-      int availW = getAvailWidth (true);
-      if (availW >= 0 && boxDiffWidth () + availW > requisition->width)
+       * block-level box, i.e. its width is exactly the available width
+       * (content may overflow, it does not widen the box) — like
+       * Textblock uses lineBreakWidth. (inline-flex stays shrink-to-fit.) */
+      if (availW >= 0)
          requisition->width = boxDiffWidth () + availW;
    }
    requisition->ascent = boxDiffHeight () + calcContentCross;
@@ -834,6 +868,19 @@ void Flex::getExtremesSimpl (core::Extremes *extremes)
    correctExtremesByOOF (extremes);
 
    DBG_OBJ_LEAVE ();
+}
+
+bool Flex::usesAvailWidth ()
+{
+   /* A block-level flex container fills the available width (see
+    * sizeRequestSimpl), so it depends on the available width and must be
+    * resized when the container/viewport width changes. inline-flex is
+    * shrink-to-fit and does not depend on it. */
+   core::style::Style *st = getStyle ();
+   return st &&
+      (st->display == core::style::DISPLAY_BLOCK ||
+       st->display == core::style::DISPLAY_LIST_ITEM ||
+       st->display == core::style::DISPLAY_TABLE);
 }
 
 void Flex::sizeAllocateImpl (core::Allocation *allocation)
@@ -957,6 +1004,10 @@ int Flex::getAvailWidthOfChild (core::Widget *child, bool forceValue)
       for (int i = 0; i < layout->size (); i++)
          if (layout->get (i).widget == child)
             return misc::max (layout->get (i).width, 0);
+      for (int i = 0; i < items->size (); i++)
+         if (items->get (i)->widget == child && i < itemFinalMain->size () &&
+             itemFinalMain->get (i) >= 0)
+            return itemFinalMain->get (i);
       int w = getAvailWidth (forceValue);
       if (w >= 0)
          return misc::max (w - boxDiffWidth (), 0);

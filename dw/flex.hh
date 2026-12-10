@@ -54,6 +54,11 @@ private:
     * notify us when a float size changes (updateGenerators). Owned here. */
    lout::misc::SimpleVector<core::WidgetReference*> *oofRefs;
 
+   /* Final main-axis (width for row) border-box sizes computed by the
+    * last calcLayout pass, per item index; used by getAvailWidthOfChild()
+    * so items can be re-measured (rewrapped) at their final width. */
+   lout::misc::SimpleVector<int> *itemFinalMain;
+
    void calcLayout (int contentWidth, int contentHeight, bool forRequest);
    int resolveLen (core::style::Length l, int base, bool *isAuto);
 
@@ -88,6 +93,7 @@ public:
    void sizeRequestSimpl (core::Requisition *requisition);
    void getExtremesSimpl (core::Extremes *extremes);
    void sizeAllocateImpl (core::Allocation *allocation);
+   bool usesAvailWidth ();
    void drawLevel (core::View *view, core::Rectangle *area, int level,
                    core::DrawingContext *context);
    core::Widget *getWidgetAtPointLevel (int x, int y, int level,
