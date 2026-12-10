@@ -573,11 +573,10 @@ int OOFFloatsMgr::addWidgetOOF (Widget *widget, OOFAwareWidget *generatingBlock,
    int subRef = 0;
 
    TBInfo *tbInfo = getOOFAwareWidget (generatingBlock);
-   if (tbInfo == NULL && generatingBlock->instanceOf (Textblock::CLASS_ID)) {
+   if (tbInfo == NULL) {
       /* The generating block is not registered in this mgr (possible with
-       * nested OOF containers, root.cz); register it on the fly. Only
-       * textblocks may be registered: updateGenerators() calls
-       * updateReference(), which is only implemented by Textblock. */
+       * nested OOF containers or flex containers as generators, root.cz);
+       * register it on the fly so float positioning has generator info. */
       addWidgetInFlow (generatingBlock, NULL, externalIndex);
       tbInfo = getOOFAwareWidgetWhenRegistered (generatingBlock);
    }
@@ -708,7 +707,14 @@ void OOFFloatsMgr::updateGenerators (Float *vloat)
    DBG_OBJ_ENTER ("resize.oofm", 0, "updateGenerators", "#%d [%p]",
                   vloat->index, vloat->getWidget ());
 
-   assert (vloat->getWidget()->getWidgetReference() != NULL);
+   WidgetReference *widgetRef = vloat->getWidget()->getWidgetReference ();
+   if (widgetRef == NULL) {
+      /* The float was added through a path that does not create a widget
+       * reference (e.g. inside a flex container, root.cz); warn loudly
+       * and skip the reference update instead of aborting. */
+      _MSG_CRIT ("OOFFloatsMgr::updateGenerators: float widget %p has no "
+                 "widgetReference, skipping ref update", (void*) vloat->getWidget ());
+   }
 
    TBInfo *genInfo = getOOFAwareWidgetWhenRegistered (vloat->generator);
    if (genInfo == NULL) {
@@ -724,10 +730,9 @@ void OOFFloatsMgr::updateGenerators (Float *vloat)
    //printf("IN markSizeChange %p ref %d SzCh=%d\n", this, ref,
    //       (int)SizeChanged);
 
-   if (SizeChanged)
+   if (SizeChanged && widgetRef != NULL)
       tbInfos->get(first)->getOOFAwareWidget()
-         ->updateReference (vloat->getWidget()->getWidgetReference()
-                            ->parentRef);
+         ->updateReference (widgetRef->parentRef);
 
    for (int i = first + 1; i < tbInfos->size(); i++)
       tbInfos->get(i)->getOOFAwareWidget()->updateReference(0);
