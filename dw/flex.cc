@@ -88,6 +88,7 @@ Flex::Flex ()
 
    items = new misc::SimpleVector<Item*> (8);
    layout = new misc::SimpleVector<ItemLayout> (8);
+   oofRefs = new misc::SimpleVector<core::WidgetReference*> (4);
    calcContentMain = calcContentCross = 0;
 }
 
@@ -97,6 +98,10 @@ Flex::~Flex ()
       delete items->get (i);
    delete items;
    delete layout;
+
+   for (int i = 0; i < oofRefs->size (); i++)
+      delete oofRefs->get (i);
+   delete oofRefs;
 
    DBG_OBJ_DELETE ();
 }
@@ -116,6 +121,15 @@ void Flex::add (core::Widget *widget)
       oof::OutOfFlowMgr *oofm = searchOutOfFlowMgr (oofmIndex);
       int oofmSubRef = oofm->addWidgetOOF (widget, this, items->size ());
       widget->parentRef = makeParentRefOOF (oofmIndex, oofmSubRef);
+
+      /* Give the OOF widget a WidgetReference (as Textblock does for
+       * WIDGET_OOF_REF words), so that e.g. OOFFloatsMgr::updateGenerators
+       * can notify this container when the widget's size changes. */
+      core::WidgetReference *wref = new core::WidgetReference (widget);
+      wref->parentRef = widget->parentRef;
+      widget->setWidgetReference (wref);
+      oofRefs->increase ();
+      oofRefs->set (oofRefs->size () - 1, wref);
    } else {
       Item *item = new Item ();
       item->widget = widget;
@@ -144,6 +158,20 @@ void Flex::removeChild (core::Widget *widget)
          items->setSize (items->size () - 1);
          for (int j = i; j < items->size (); j++)
             items->get (j)->widget->parentRef = makeParentRefInFlow (j);
+         queueResize (0, true);
+         return;
+      }
+   }
+
+   /* Out-of-flow child: drop its WidgetReference. (Normally OOF children
+    * are removed through the OOF container, but handle this here too.) */
+   for (int i = 0; i < oofRefs->size (); i++) {
+      if (oofRefs->get (i)->widget == widget) {
+         widget->setWidgetReference (NULL);
+         delete oofRefs->get (i);
+         for (int j = i; j < oofRefs->size () - 1; j++)
+            oofRefs->set (j, oofRefs->get (j + 1));
+         oofRefs->setSize (oofRefs->size () - 1);
          queueResize (0, true);
          return;
       }

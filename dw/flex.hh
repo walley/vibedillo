@@ -2,6 +2,7 @@
 #define __DW_FLEX_HH__
 
 #include "oofawarewidget.hh"
+#include "types.hh"
 #include "../lout/misc.hh"
 
 namespace dw {
@@ -47,6 +48,11 @@ private:
 
    lout::misc::SimpleVector<Item*> *items;
    lout::misc::SimpleVector<ItemLayout> *layout;
+
+   /* WidgetReferences for out-of-flow children (floats, absolutely
+    * positioned), which are not in `items`. OOFFloatsMgr uses these to
+    * notify us when a float size changes (updateGenerators). Owned here. */
+   lout::misc::SimpleVector<core::WidgetReference*> *oofRefs;
 
    void calcLayout (int contentWidth, int contentHeight, bool forRequest);
    int resolveLen (core::style::Length l, int base, bool *isAuto);
