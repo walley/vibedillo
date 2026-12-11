@@ -579,12 +579,11 @@ static const char *settings_css =
    "a { color: light-dark(#0066cc, #88aaff); }\n"
    "</style>\n";
 
-Dstr *About_settings_page(void)
+/* Build one section of the settings page. "networking" or "home". */
+static Dstr *about_settings_page_section(const char *section)
 {
    const DilloPrefs *cur = Settings::prefs();
-   const char *hp = cur->http_proxy ? URL_STR(cur->http_proxy) : "";
-   const char *hpu = cur->http_proxyuser ? cur->http_proxyuser : "";
-   const char *np = cur->no_proxy ? cur->no_proxy : "";
+   bool home = (strcmp(section, "home") == 0);
 
    Dstr *s = dStr_new(
       "<!DOCTYPE HTML>\n"
@@ -593,32 +592,71 @@ Dstr *About_settings_page(void)
       "  <title>" PACKAGE_NAME " Settings</title>\n"
       "  <meta name=\"color-scheme\" content=\"dark light\">\n");
    dStr_append(s, settings_css);
-   dStr_append(s,
+   dStr_sprintfa(s,
       "</head>\n"
       "<body>\n"
       "<table class=\"layout\"><tr>\n"
       "<td class=\"menu\">\n"
-      "  <a class=\"selected\" href=\"about:settings\">Networking</a>\n"
+      "  <a%s href=\"about:settings\">Networking</a>\n"
+      "  <a%s href=\"about:settings/home\">Home &amp; Startup</a>\n"
       "</td>\n"
-      "<td class=\"content\">\n"
-      "<h1>Networking</h1>\n"
-      /* One form, one Apply button: GET submit encodes all fields into
-       * about:settings/apply?... and the handler applies every pair. */
-      "<form action=\"about:settings/apply\" method=\"get\">\n"
-      "<table class=\"form\">\n"
-      "<tr><td>HTTP proxy:</td><td>"
-      "<input class=\"text\" type=\"text\" name=\"http_proxy\" value=\"");
-   about_html_escape(s, hp);
-   dStr_append(s, "\"></td></tr>\n"
-      "<tr><td>Proxy user:pass:</td><td>"
-      "<input class=\"text\" type=\"text\" name=\"http_proxyuser\" value=\"");
-   about_html_escape(s, hpu);
-   dStr_append(s, "\"></td></tr>\n"
-      "<tr><td>No-proxy hosts:</td><td>"
-      "<input class=\"text\" type=\"text\" name=\"no_proxy\" value=\"");
-   about_html_escape(s, np);
+      "<td class=\"content\">\n",
+      home ? "" : " class=\"selected\"",
+      home ? " class=\"selected\"" : "");
+
+   /* One form, one Apply button per section: GET submit encodes all
+    * fields into about:settings/apply?... and the handler applies every
+    * pair. */
+   dStr_append(s, "<form action=\"about:settings/apply\" method=\"get\">\n");
+
+   if (!home) {
+      const char *hp = cur->http_proxy ? URL_STR(cur->http_proxy) : "";
+      const char *hpu = cur->http_proxyuser ? cur->http_proxyuser : "";
+      const char *np = cur->no_proxy ? cur->no_proxy : "";
+      dStr_append(s,
+         "<h1>Networking</h1>\n"
+         "<table class=\"form\">\n"
+         "<tr><td>HTTP proxy:</td><td>"
+         "<input class=\"text\" type=\"text\" name=\"http_proxy\" value=\"");
+      about_html_escape(s, hp);
+      dStr_append(s, "\"></td></tr>\n"
+         "<tr><td>Proxy user:pass:</td><td>"
+         "<input class=\"text\" type=\"text\" name=\"http_proxyuser\" value=\"");
+      about_html_escape(s, hpu);
+      dStr_append(s, "\"></td></tr>\n"
+         "<tr><td>No-proxy hosts:</td><td>"
+         "<input class=\"text\" type=\"text\" name=\"no_proxy\" value=\"");
+      about_html_escape(s, np);
+      dStr_append(s, "\"></td></tr>\n");
+   } else {
+      const char *home_url = cur->home ? URL_STR(cur->home) : "";
+      const char *start_url = cur->start_page ? URL_STR(cur->start_page) : "";
+      const char *newtab_url = cur->new_tab_page ? URL_STR(cur->new_tab_page) : "";
+      dStr_append(s,
+         "<h1>Home &amp; Startup</h1>\n"
+         "<table class=\"form\">\n"
+         "<tr><td>Home page:</td><td>"
+         "<input class=\"text\" type=\"text\" name=\"home\" value=\"");
+      about_html_escape(s, home_url);
+      dStr_append(s, "\"></td></tr>\n"
+         "<tr><td>Start page:</td><td>"
+         "<input class=\"text\" type=\"text\" name=\"start_page\" value=\"");
+      about_html_escape(s, start_url);
+      dStr_append(s, "\"></td></tr>\n"
+         "<tr><td>New tab page:</td><td>"
+         "<input class=\"text\" type=\"text\" name=\"new_tab_page\" value=\"");
+      about_html_escape(s, newtab_url);
+      /* hidden false + checkbox yes: when checked both are sent and
+       * the later (yes) wins; when unchecked only false is sent */
+      dStr_sprintfa(s, "\"></td></tr>\n"
+         "<tr><td>Start in full-window mode:</td><td>"
+         "<input type=\"hidden\" name=\"fullwindow_start\" value=\"false\">"
+         "<input type=\"checkbox\" name=\"fullwindow_start\" value=\"yes\"%s>"
+         "</td></tr>\n",
+         cur->fullwindow_start ? " checked" : "");
+   }
+
    dStr_append(s,
-      "\"></td></tr>\n"
       "</table>\n"
       "<p><input type=\"submit\" value=\"Apply\"></p>\n"
       "</form>\n"
@@ -627,8 +665,19 @@ Dstr *About_settings_page(void)
       "</tr></table>\n"
       "</body>\n"
       "</html>\n");
-   _MSG("About_settings_page: generated from Settings\n");
+   _MSG("About_settings_page: section '%s' generated from Settings\n", section);
    return s;
+}
+
+Dstr *About_settings_page(void)
+{
+   return about_settings_page_section("networking");
+}
+
+/* about:settings/home — the "Home & Startup" section */
+Dstr *About_settings_page_home(void)
+{
+   return about_settings_page_section("home");
 }
 
 /* Apply settings submitted from the about:settings form (GET query):
@@ -727,6 +776,8 @@ int proto_about_dispatcher(CacheEntry_t *entry, DilloWeb *web)
       s = About_config();
    } else if (strcmp(path, "settings") == 0) {
       s = About_settings_page();
+   } else if (strcmp(path, "settings/home") == 0) {
+      s = About_settings_page_home();
    } else if (strcmp(path, "settings/apply") == 0) {
       s = About_settings_apply(entry->Url);
    } else if (strcmp(path, "splash") == 0) {

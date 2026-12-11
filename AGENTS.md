@@ -35,7 +35,7 @@ Do NOT change user config, ask user if you need change
        - `About_forbidden()` - 403 page
        - `About_cookies()` - stored cookies list
        - `About_config()` - raw config values (defaults via `Settings::initDefaults()`)
-       - `About_settings_page()` / `About_settings_apply()` - settings UI + form handler (persist via `Settings::writeValue()`)
+       - `About_settings_page()` / `About_settings_page_home()` - settings UI sections (Networking, Home & Startup; one form + one Apply per section) + `About_settings_apply()` form handler (persist via `Settings::writeValue()`)
      - Only the cache statistics stay outside: `Cache_stats()` in `src/cache.c`, `a_Dicache_stats()` in `src/dicache.c`
    - Generated HTML injected via `a_Cache_entry_inject()` with `text/html` type
    - No DPI plugin needed - handled internally
