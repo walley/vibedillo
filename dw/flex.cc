@@ -759,7 +759,13 @@ void Flex::sizeRequestSimpl (core::Requisition *requisition)
    int availW = getAvailWidth (true);
    calcLayout (availW >= 0 ? availW : -1, -1, true);
 
-   requisition->width = boxDiffWidth () + calcContentMain;
+   int dir = st ? st->flexDirection : (int) FLEX_DIRECTION_ROW;
+   bool row = (dir == FLEX_DIRECTION_ROW || dir == FLEX_DIRECTION_ROW_REVERSE);
+
+   /* Main axis maps to width for row, to height for column (and vice
+    * versa for the cross axis). */
+   requisition->width = boxDiffWidth () + (row ? calcContentMain
+                                               : calcContentCross);
    if (blockLevel) {
       /* A block-level flex container (display:flex) has width:auto as a
        * block-level box, i.e. its width is exactly the available width
@@ -768,7 +774,8 @@ void Flex::sizeRequestSimpl (core::Requisition *requisition)
       if (availW >= 0)
          requisition->width = boxDiffWidth () + availW;
    }
-   requisition->ascent = boxDiffHeight () + calcContentCross;
+   requisition->ascent = boxDiffHeight () + (row ? calcContentCross
+                                                 : calcContentMain);
    requisition->descent = 0;
 
    correctRequisition (requisition, core::splitHeightPreserveDescent, true,
