@@ -310,6 +310,11 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
       bool basisAuto = false;
       int basis = resolveLen (c->st->flexBasis, mainSize > 0 ? mainSize : 0,
                               &basisAuto);
+      /* NB: main/cross sizes are kept as *border box* sizes here (CSS
+       * semantics); margins are added where outer sizes are needed
+       * (space accounting, positions) and when building the widget
+       * allocation (dillo allocations are margin boxes). ext.maxWidth and
+       * req.width include margins (boxDiffWidth), so subtract them. */
       if (!basisAuto && !c->st->flexBasisContent) {
          c->baseMain = basis;
       } else {
@@ -323,7 +328,8 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
             /* flex-basis:auto falls back to the content size, which for
              * the main axis is the *max-content* size (ext.maxWidth),
              * not the (possibly wrapped) requisition width. */
-            c->baseMain = row ? ext.maxWidth : req.ascent + req.descent;
+            c->baseMain = row ? ext.maxWidth - mainMargins
+                              : req.ascent + req.descent;
       }
 
       /* Automatic minimum main size (content-based). NB: use the
@@ -331,7 +337,9 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
        * the specified width, but per CSS a flex item may shrink below its
        * specified width down to its min-content size. The specified
        * min-width/min-height still raises the floor. */
-      int contentMin = row ? ext.minWidthIntrinsic : 0;
+      int contentMin = row ? ext.minWidthIntrinsic - mainMargins : 0;
+      if (contentMin < 0)
+         contentMin = 0;
       bool autoMinProp = false;
       int specMin = row ?
          resolveLen (c->st->minWidth, mainSize > 0 ? mainSize : 0, &autoMinProp) :
@@ -354,8 +362,21 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
       int specCross = row ?
          resolveLen (c->st->height, crossSize > 0 ? crossSize : 0, &autoCross) :
          resolveLen (c->st->width, crossSize > 0 ? crossSize : 0, &autoCross);
-      c->hypCross = autoCross ? (row ? req.ascent + req.descent : req.width)
+      c->hypCross = autoCross ? (row ? req.ascent + req.descent
+                                      : req.width - crossMargins)
                               : specCross;
+
+      /* For column direction the cross axis is horizontal: clamp the
+       * item's border-box width to the container's content width minus
+       * margins, else a block item (which measures at the full available
+       * width) would overflow the container on the right. */
+      if (!row && crossSize >= 0) {
+         int maxCross = crossSize - crossMargins;
+         if (maxCross < 0)
+            maxCross = 0;
+         if (c->hypCross > maxCross)
+            c->hypCross = maxCross;
+      }
 
       c->main = c->baseMain;
       c->cross = c->hypCross;
@@ -408,7 +429,7 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
    /* --- per-line: free space distribution (grow/shrink) --- */
    misc::SimpleVector<int> lineCross;
    lineCross.setSize (lines.size ());
-   if (row && mainSize >= 0) {
+   if ((row && mainSize >= 0) || (!row && crossSize >= 0)) {
       itemFinalMain->setSize (n);
       for (int i = 0; i < n; i++)
          itemFinalMain->set (i, -1);
@@ -497,13 +518,17 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
          for (int j = 0; j < cnt; j++) {
             int i = line->get (j);
             FlexCtx *c = ctxs.getRef (i);
-            itemFinalMain->set (i, c->main);
+            /* Store/pass the *outer* (margin box) width: getAvailWidthOfChild()
+             * reports it as the child's available width, and the child
+             * subtracts its own boxDiffWidth() from it. */
+            int outer = c->main + c->ml + c->mr;
+            itemFinalMain->set (i, outer);
             /* Pass the final width as position so Widget::sizeRequest()
              * re-runs sizeRequestImpl() when the width changed (the item
              * then rewraps at the new width, like Table cells do). */
             core::Requisition r2;
             core::Widget *ref = c->widget;
-            int rx = c->main, ry = 0;
+            int rx = outer, ry = 0;
             c->widget->sizeRequest (&r2, 1, &ref, &rx, &ry);
             c->hypCross = r2.ascent + r2.descent;
             c->reqAscent = r2.ascent;
@@ -696,6 +721,21 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
             cp = 0;
          c->cross = cross;
          c->crossPos = lineY.get (li) + cp + (row ? c->mt : c->ml);
+         _MSG_VERBOSE("    align: hypCross=%d lc=%d cross=%d crossPos=%d cm=%d crossSize=%d\n",
+              c->hypCross, lc, cross, c->crossPos, crossMargins, crossSize);
+
+         /* For column direction the cross axis is the width: re-measure
+          * the item at its final width so that e.g. text rewraps (the
+          * width is passed as position to force sizeRequestImpl). */
+         if (!row && crossSize >= 0) {
+            int ii = line->get (j);
+            int outer = c->cross + c->ml + c->mr;
+            itemFinalMain->set (ii, outer);
+            core::Requisition r2;
+            core::Widget *ref = c->widget;
+            int rx = outer, ry = 0;
+            c->widget->sizeRequest (&r2, 1, &ref, &rx, &ry);
+         }
       }
    }
 
@@ -719,17 +759,22 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
       ItemLayout il;
       il.widget = c->widget;
       if (row) {
-         il.x = c->mainPos;
-         il.y = c->crossPos;
-         il.width = c->main;
-         il.descent = misc::min (c->reqDescent, c->cross);
-         il.ascent = c->cross - il.descent;
+         /* dillo allocations are margin boxes; mainPos/crossPos are
+          * border-box origins, so shift by the leading margin and add
+          * both margins to the size. */
+         il.x = c->mainPos - c->ml;
+         il.y = c->crossPos - c->mt;
+         il.width = c->main + c->ml + c->mr;
+         int h = c->cross + c->mt + c->mb;
+         il.descent = misc::min (c->reqDescent, h);
+         il.ascent = h - il.descent;
       } else {
-         il.x = c->crossPos;
-         il.y = c->mainPos;
-         il.width = c->cross;
-         il.descent = misc::min (c->reqDescent, c->main);
-         il.ascent = c->main - il.descent;
+         il.x = c->crossPos - c->ml;
+         il.y = c->mainPos - c->mt;
+         il.width = c->cross + c->ml + c->mr;
+         int h = c->main + c->mt + c->mb;
+         il.descent = misc::min (c->reqDescent, h);
+         il.ascent = h - il.descent;
       }
       layout->increase ();
       layout->set (layout->size () - 1, il);
@@ -1021,7 +1066,12 @@ int Flex::getAvailWidthOfChild (core::Widget *child, bool forceValue)
       return forceValue ? (1 << 20) : -1;
    } else {
       /* Column direction: cross axis is horizontal, children may use the
-       * container's content width. */
+       * container's content width — or the final item width from the last
+       * layout pass when re-measuring. */
+      for (int i = 0; i < items->size (); i++)
+         if (items->get (i)->widget == child && i < itemFinalMain->size () &&
+             itemFinalMain->get (i) >= 0)
+            return itemFinalMain->get (i);
       int w = getAvailWidth (forceValue);
       if (w != -1)
          w = misc::max (w - boxDiffWidth (), 0);
