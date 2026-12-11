@@ -55,7 +55,6 @@
 #include "IO/tls.h"
 #include "IO/Url.h"
 #include "IO/mime.h"
-#include "IO/control.h"
 #include "capi.h"
 #include "dicache.h"
 #include "cookies.h"
@@ -590,7 +589,6 @@ int main(int argc, char **argv)
    a_Hsts_init(Paths::getPrefsFP(PATHS_HSTS_PRELOAD));
    a_Auth_init();
    a_UIcmd_init();
-   a_Control_init();
    StyleEngine::init();
 
    Keys::genAboutKeys();
@@ -711,7 +709,6 @@ int main(int argc, char **argv)
     * (This can be left to the OS, but we'll do it, with a view to test
     *  and fix our memory management)
     */
-   a_Control_free();
    a_Domain_freeall();
    a_Cookies_freeall();
    a_Hsts_freeall();

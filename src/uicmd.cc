@@ -55,7 +55,6 @@
 #include "prefs.h"
 #include "misc.h"
 #include "dlib/dlib.h"
-#include "IO/control.h"
 
 #include "dw/fltkviewport.hh"
 
@@ -1922,26 +1921,6 @@ int a_UIcmd_has_finished(BrowserWindow *bw)
       return 0;
 
    return 1;
-}
-
-void a_UIcmd_finish_loading(BrowserWindow *bw)
-{
-   if (a_Control_is_waiting() && a_UIcmd_has_finished(bw)) {
-      /* FIXME: This is a very ugly hack but is relatively simpler than
-       * a proper solution with emitted signals. Before notifying that
-       * the current page has finished rendering, we need to perform any
-       * last layout passes as needed (done in generalIdle()) as well as
-       * flush the output of the render to the screen (in Fl::flush()).
-       * Otherwise we risk dilloc wait to return before the screen has
-       * the finished render result. */
-      Layout *layout = (Layout *) bw->render_layout;
-      FltkPlatform *platform = (FltkPlatform *) layout->getPlatform();
-      platform->generalIdle();
-      Fl::flush();
-
-      /* Now we are ready to notify any client */
-      a_Control_notify_finish(bw);
-   }
 }
 
 /*

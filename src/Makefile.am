@@ -12,15 +12,6 @@ SUBDIRS = IO
 
 bin_PROGRAMS = vibedillo
 
-if ENABLE_CONTROL_SOCKET
-bin_PROGRAMS += vibedilloc
-vibedilloc_LDADD = \
-	$(top_builddir)/dlib/libDlib.a
-
-vibedilloc_SOURCES = \
-	dilloc.c
-endif
-
 vibedillo_LDADD = \
 	$(top_builddir)/dlib/libDlib.a \
 	$(top_builddir)/dpip/libDpip.a \

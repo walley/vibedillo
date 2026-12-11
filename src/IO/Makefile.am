@@ -28,8 +28,6 @@ libDiof_a_SOURCES = \
 	mime.c \
 	mime.h \
 	about.c \
-	control.c \
-	control.h \
 	Url.h \
 	http.c \
 	tls.h \

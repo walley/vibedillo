@@ -92,8 +92,7 @@ POST_UNINSTALL = :
 build_triplet = x86_64-pc-linux-gnu
 host_triplet = x86_64-pc-linux-gnu
 target_triplet = x86_64-pc-linux-gnu
-bin_PROGRAMS = vibedillo$(EXEEXT) $(am__EXEEXT_1)
-am__append_1 = vibedilloc
+bin_PROGRAMS = vibedillo$(EXEEXT)
 subdir = src
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/configure.ac
@@ -105,7 +104,6 @@ mkinstalldirs = $(install_sh) -d
 CONFIG_HEADER = $(top_builddir)/config.h
 CONFIG_CLEAN_FILES =
 CONFIG_CLEAN_VPATH_FILES =
-am__EXEEXT_1 = vibedilloc$(EXEEXT)
 am__installdirs = "$(DESTDIR)$(bindir)" "$(DESTDIR)$(sysconfdir)"
 PROGRAMS = $(bin_PROGRAMS)
 am_vibedillo_OBJECTS = dillo.$(OBJEXT) version.$(OBJEXT) \
@@ -114,17 +112,17 @@ am_vibedillo_OBJECTS = dillo.$(OBJEXT) version.$(OBJEXT) \
 	actions.$(OBJEXT) hsts.$(OBJEXT) auth.$(OBJEXT) md5.$(OBJEXT) \
 	digest.$(OBJEXT) colors.$(OBJEXT) misc.$(OBJEXT) \
 	history.$(OBJEXT) prefs.$(OBJEXT) prefsparser.$(OBJEXT) \
-	settings.$(OBJEXT) \
-	keys.$(OBJEXT) url.$(OBJEXT) bitvec.$(OBJEXT) klist.$(OBJEXT) \
-	chain.$(OBJEXT) utf8.$(OBJEXT) timeout.$(OBJEXT) \
-	dialog.$(OBJEXT) web.$(OBJEXT) nav.$(OBJEXT) cache.$(OBJEXT) \
-	decode.$(OBJEXT) dicache.$(OBJEXT) capi.$(OBJEXT) \
-	domain.$(OBJEXT) css.$(OBJEXT) cssparser.$(OBJEXT) \
-	styleengine.$(OBJEXT) plain.$(OBJEXT) proto_about.$(OBJEXT) \
-	html.$(OBJEXT) form.$(OBJEXT) table.$(OBJEXT) \
-	bookmark.$(OBJEXT) bookmarks_store.$(OBJEXT) dns.$(OBJEXT) \
-	gif.$(OBJEXT) jpeg.$(OBJEXT) png.$(OBJEXT) webp.$(OBJEXT) \
-	svg.$(OBJEXT) imgbuf.$(OBJEXT) image.$(OBJEXT) menu.$(OBJEXT) \
+	settings.$(OBJEXT) keys.$(OBJEXT) url.$(OBJEXT) \
+	bitvec.$(OBJEXT) klist.$(OBJEXT) chain.$(OBJEXT) \
+	utf8.$(OBJEXT) timeout.$(OBJEXT) dialog.$(OBJEXT) \
+	web.$(OBJEXT) nav.$(OBJEXT) cache.$(OBJEXT) decode.$(OBJEXT) \
+	dicache.$(OBJEXT) capi.$(OBJEXT) domain.$(OBJEXT) \
+	css.$(OBJEXT) cssparser.$(OBJEXT) styleengine.$(OBJEXT) \
+	plain.$(OBJEXT) proto_about.$(OBJEXT) html.$(OBJEXT) \
+	form.$(OBJEXT) table.$(OBJEXT) bookmark.$(OBJEXT) \
+	bookmarks_store.$(OBJEXT) dns.$(OBJEXT) gif.$(OBJEXT) \
+	jpeg.$(OBJEXT) png.$(OBJEXT) webp.$(OBJEXT) svg.$(OBJEXT) \
+	imgbuf.$(OBJEXT) image.$(OBJEXT) menu.$(OBJEXT) \
 	dpiapi.$(OBJEXT) findbar.$(OBJEXT) xembed.$(OBJEXT)
 nodist_vibedillo_OBJECTS =
 vibedillo_OBJECTS = $(am_vibedillo_OBJECTS) \
@@ -136,11 +134,6 @@ vibedillo_DEPENDENCIES = $(top_builddir)/dlib/libDlib.a \
 	$(top_builddir)/dw/libDw-core.a $(top_builddir)/lout/liblout.a
 vibedillo_LINK = $(CXXLD) $(AM_CXXFLAGS) $(CXXFLAGS) \
 	$(vibedillo_LDFLAGS) $(LDFLAGS) -o $@
-am__vibedilloc_SOURCES_DIST = dilloc.c
-am_vibedilloc_OBJECTS = dilloc.$(OBJEXT)
-vibedilloc_OBJECTS = $(am_vibedilloc_OBJECTS)
-vibedilloc_DEPENDENCIES =  \
-	$(top_builddir)/dlib/libDlib.a
 AM_V_P = $(am__v_P_$(V))
 am__v_P_ = $(am__v_P_$(AM_DEFAULT_VERBOSITY))
 am__v_P_0 = false
@@ -164,17 +157,16 @@ am__depfiles_remade = ./$(DEPDIR)/actions.Po ./$(DEPDIR)/auth.Po \
 	./$(DEPDIR)/cookies_store.Po ./$(DEPDIR)/css.Po \
 	./$(DEPDIR)/cssparser.Po ./$(DEPDIR)/decode.Po \
 	./$(DEPDIR)/dialog.Po ./$(DEPDIR)/dicache.Po \
-	./$(DEPDIR)/digest.Po ./$(DEPDIR)/dillo.Po \
-	./$(DEPDIR)/dilloc.Po ./$(DEPDIR)/dns.Po ./$(DEPDIR)/domain.Po \
-	./$(DEPDIR)/dpiapi.Po ./$(DEPDIR)/findbar.Po \
-	./$(DEPDIR)/form.Po ./$(DEPDIR)/gif.Po ./$(DEPDIR)/history.Po \
-	./$(DEPDIR)/hsts.Po ./$(DEPDIR)/html.Po ./$(DEPDIR)/image.Po \
-	./$(DEPDIR)/imgbuf.Po ./$(DEPDIR)/jpeg.Po ./$(DEPDIR)/keys.Po \
-	./$(DEPDIR)/klist.Po ./$(DEPDIR)/md5.Po ./$(DEPDIR)/menu.Po \
-	./$(DEPDIR)/misc.Po ./$(DEPDIR)/nav.Po ./$(DEPDIR)/paths.Po \
-	./$(DEPDIR)/plain.Po ./$(DEPDIR)/png.Po ./$(DEPDIR)/prefs.Po \
-	./$(DEPDIR)/prefsparser.Po ./$(DEPDIR)/proto_about.Po \
-	./$(DEPDIR)/settings.Po \
+	./$(DEPDIR)/digest.Po ./$(DEPDIR)/dillo.Po ./$(DEPDIR)/dns.Po \
+	./$(DEPDIR)/domain.Po ./$(DEPDIR)/dpiapi.Po \
+	./$(DEPDIR)/findbar.Po ./$(DEPDIR)/form.Po ./$(DEPDIR)/gif.Po \
+	./$(DEPDIR)/history.Po ./$(DEPDIR)/hsts.Po ./$(DEPDIR)/html.Po \
+	./$(DEPDIR)/image.Po ./$(DEPDIR)/imgbuf.Po ./$(DEPDIR)/jpeg.Po \
+	./$(DEPDIR)/keys.Po ./$(DEPDIR)/klist.Po ./$(DEPDIR)/md5.Po \
+	./$(DEPDIR)/menu.Po ./$(DEPDIR)/misc.Po ./$(DEPDIR)/nav.Po \
+	./$(DEPDIR)/paths.Po ./$(DEPDIR)/plain.Po ./$(DEPDIR)/png.Po \
+	./$(DEPDIR)/prefs.Po ./$(DEPDIR)/prefsparser.Po \
+	./$(DEPDIR)/proto_about.Po ./$(DEPDIR)/settings.Po \
 	./$(DEPDIR)/styleengine.Po ./$(DEPDIR)/svg.Po \
 	./$(DEPDIR)/table.Po ./$(DEPDIR)/timeout.Po \
 	./$(DEPDIR)/tipwin.Po ./$(DEPDIR)/ui.Po ./$(DEPDIR)/uicmd.Po \
@@ -206,9 +198,8 @@ AM_V_CXXLD = $(am__v_CXXLD_$(V))
 am__v_CXXLD_ = $(am__v_CXXLD_$(AM_DEFAULT_VERBOSITY))
 am__v_CXXLD_0 = @echo "  CXXLD   " $@;
 am__v_CXXLD_1 = 
-SOURCES = $(vibedillo_SOURCES) $(nodist_vibedillo_SOURCES) \
-	$(vibedilloc_SOURCES)
-DIST_SOURCES = $(vibedillo_SOURCES) $(am__vibedilloc_SOURCES_DIST)
+SOURCES = $(vibedillo_SOURCES) $(nodist_vibedillo_SOURCES)
+DIST_SOURCES = $(vibedillo_SOURCES)
 RECURSIVE_TARGETS = all-recursive check-recursive cscopelist-recursive \
 	ctags-recursive dvi-recursive html-recursive info-recursive \
 	install-data-recursive install-dvi-recursive \
@@ -394,7 +385,7 @@ build_cpu = x86_64
 build_os = linux-gnu
 build_vendor = pc
 builddir = .
-convert_ok = yes
+convert_ok = 
 datadir = ${datarootdir}
 datarootdir = ${prefix}/share
 docdir = ${datarootdir}/doc/${PACKAGE_TARNAME}
@@ -434,9 +425,9 @@ target_vendor = pc
 top_build_prefix = ../
 top_builddir = ..
 top_srcdir = ..
-xvfb_ok = yes
-xwd_ok = yes
-xwininfo_ok = yes
+xvfb_ok = 
+xwd_ok = 
+xwininfo_ok = 
 AM_CPPFLAGS = \
 	-I$(top_srcdir) \
 	-DDILLO_SYSCONF='"$(sysconfdir)/"' \
@@ -447,12 +438,6 @@ AM_CPPFLAGS = \
 AM_CFLAGS = -I/usr/include/libpng16
 AM_CXXFLAGS = -I/usr/include/libpng16 -I/usr/include/cairo -I/usr/include -I/usr/include/libpng16 -I/usr/include/freetype2 -I/usr/include/pixman-1
 SUBDIRS = IO
-vibedilloc_LDADD = \
-	$(top_builddir)/dlib/libDlib.a
-
-vibedilloc_SOURCES = \
-	dilloc.c
-
 vibedillo_LDADD = \
 	$(top_builddir)/dlib/libDlib.a \
 	$(top_builddir)/dpip/libDpip.a \
@@ -681,10 +666,6 @@ vibedillo$(EXEEXT): $(vibedillo_OBJECTS) $(vibedillo_DEPENDENCIES) $(EXTRA_vibed
 	@rm -f vibedillo$(EXEEXT)
 	$(AM_V_CXXLD)$(vibedillo_LINK) $(vibedillo_OBJECTS) $(vibedillo_LDADD) $(LIBS)
 
-vibedilloc$(EXEEXT): $(vibedilloc_OBJECTS) $(vibedilloc_DEPENDENCIES) $(EXTRA_vibedilloc_DEPENDENCIES) 
-	@rm -f vibedilloc$(EXEEXT)
-	$(AM_V_CCLD)$(LINK) $(vibedilloc_OBJECTS) $(vibedilloc_LDADD) $(LIBS)
-
 mostlyclean-compile:
 	-rm -f *.$(OBJEXT)
 
@@ -710,7 +691,6 @@ include ./$(DEPDIR)/dialog.Po # am--include-marker
 include ./$(DEPDIR)/dicache.Po # am--include-marker
 include ./$(DEPDIR)/digest.Po # am--include-marker
 include ./$(DEPDIR)/dillo.Po # am--include-marker
-include ./$(DEPDIR)/dilloc.Po # am--include-marker
 include ./$(DEPDIR)/dns.Po # am--include-marker
 include ./$(DEPDIR)/domain.Po # am--include-marker
 include ./$(DEPDIR)/dpiapi.Po # am--include-marker
@@ -734,8 +714,8 @@ include ./$(DEPDIR)/plain.Po # am--include-marker
 include ./$(DEPDIR)/png.Po # am--include-marker
 include ./$(DEPDIR)/prefs.Po # am--include-marker
 include ./$(DEPDIR)/prefsparser.Po # am--include-marker
-include ./$(DEPDIR)/settings.Po # am--include-marker
 include ./$(DEPDIR)/proto_about.Po # am--include-marker
+include ./$(DEPDIR)/settings.Po # am--include-marker
 include ./$(DEPDIR)/styleengine.Po # am--include-marker
 include ./$(DEPDIR)/svg.Po # am--include-marker
 include ./$(DEPDIR)/table.Po # am--include-marker
@@ -1024,7 +1004,6 @@ distclean: distclean-recursive
 	-rm -f ./$(DEPDIR)/dicache.Po
 	-rm -f ./$(DEPDIR)/digest.Po
 	-rm -f ./$(DEPDIR)/dillo.Po
-	-rm -f ./$(DEPDIR)/dilloc.Po
 	-rm -f ./$(DEPDIR)/dns.Po
 	-rm -f ./$(DEPDIR)/domain.Po
 	-rm -f ./$(DEPDIR)/dpiapi.Po
@@ -1048,8 +1027,8 @@ distclean: distclean-recursive
 	-rm -f ./$(DEPDIR)/png.Po
 	-rm -f ./$(DEPDIR)/prefs.Po
 	-rm -f ./$(DEPDIR)/prefsparser.Po
-	-rm -f ./$(DEPDIR)/settings.Po
 	-rm -f ./$(DEPDIR)/proto_about.Po
+	-rm -f ./$(DEPDIR)/settings.Po
 	-rm -f ./$(DEPDIR)/styleengine.Po
 	-rm -f ./$(DEPDIR)/svg.Po
 	-rm -f ./$(DEPDIR)/table.Po
@@ -1127,7 +1106,6 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f ./$(DEPDIR)/dicache.Po
 	-rm -f ./$(DEPDIR)/digest.Po
 	-rm -f ./$(DEPDIR)/dillo.Po
-	-rm -f ./$(DEPDIR)/dilloc.Po
 	-rm -f ./$(DEPDIR)/dns.Po
 	-rm -f ./$(DEPDIR)/domain.Po
 	-rm -f ./$(DEPDIR)/dpiapi.Po
@@ -1151,8 +1129,8 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f ./$(DEPDIR)/png.Po
 	-rm -f ./$(DEPDIR)/prefs.Po
 	-rm -f ./$(DEPDIR)/prefsparser.Po
-	-rm -f ./$(DEPDIR)/settings.Po
 	-rm -f ./$(DEPDIR)/proto_about.Po
+	-rm -f ./$(DEPDIR)/settings.Po
 	-rm -f ./$(DEPDIR)/styleengine.Po
 	-rm -f ./$(DEPDIR)/svg.Po
 	-rm -f ./$(DEPDIR)/table.Po

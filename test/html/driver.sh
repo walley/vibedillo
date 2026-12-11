@@ -9,7 +9,6 @@
 
 set -eux
 
-source "$TOP_SRCDIR/test/lib/dilloc.sh"
 source "$TOP_SRCDIR/test/lib/workdir.sh"
 source "$TOP_SRCDIR/test/lib/xorg.sh"
 
@@ -44,10 +43,7 @@ function render_page() {
   $DILLO -f "$htmlfile" 2> "$outerr" &
   export DILLO_PID=$!
 
-  if ! $DILLOC wait 5; then
-    echo "cannot render page under 5 seconds" >&2
-    exit 1
-  fi
+  sleep 5  # wait for the page to render (no control socket anymore)
 
   # Capture only Dillo window
   winid=$(xwininfo -all -root | awk '/Dillo:/ {print $1}')

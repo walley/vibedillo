@@ -28,17 +28,15 @@ Do NOT change user config, ask user if you need change
    - Implemented in `src/proto_about.cc` / `src/proto_about.h`:
      - `a_Cache_open_url()` in `src/cache.c` detects `about:` scheme and calls `proto_about_dispatcher()`
      - `proto_about_dispatcher()` in `src/proto_about.cc` routes by URL path to handlers
-     - Content generators in `src/proto_about.cc`:
+     - Content generators in `src/proto_about.cc` (all read/write settings via the `Settings` class, `src/settings.hh`):
        - `About_splash()` - welcome page (normal about: page, not special-cased)
        - `About_about()` - lists all about: URLs
        - `About_dillo()` - version info
        - `About_forbidden()` - 403 page
        - `About_cookies()` - stored cookies list
-     - Content generators in `src/cache.c` (need prefs access):
-       - `About_config()` - raw config values
-       - `About_settings_page()` - settings UI with form
-       - `About_settings_apply()` - form handler
-       - `Cache_stats()` / `a_Dicache_stats()` - statistics
+       - `About_config()` - raw config values (defaults via `Settings::initDefaults()`)
+       - `About_settings_page()` / `About_settings_apply()` - settings UI + form handler (persist via `Settings::writeValue()`)
+     - Only the cache statistics stay outside: `Cache_stats()` in `src/cache.c`, `a_Dicache_stats()` in `src/dicache.c`
    - Generated HTML injected via `a_Cache_entry_inject()` with `text/html` type
    - No DPI plugin needed - handled internally
 
@@ -76,7 +74,8 @@ Do NOT change user config, ask user if you need change
 | **about: protocol dispatcher** | `src/proto_about.cc` - `proto_about_dispatcher()` |
 | **about: simple handlers** | `src/proto_about.cc` - `About_splash()`, `About_about()`, `About_dillo()`, `About_forbidden()`, `About_cookies()` |
 | **about:config handler** | `src/proto_about.cc` - `About_config()`; all page code lives there and reads settings via the `Settings` class (`src/settings.hh`), defaults via `Settings::initDefaults()` |
-| **about: remaining legacy handlers** | `src/cache.c` - `About_settings_page()`, `About_settings_apply()`, `Cache_stats()`, `a_Dicache_stats()` (still use legacy `prefs`) |
+| **about: cache stats** | `src/cache.c` (`Cache_stats()`), `src/dicache.c` (`a_Dicache_stats()`) — intentionally kept where the cache internals live |
+| **Control socket / vibedilloc** | removed — no remote-control socket, no `vibedilloc` client |
 | **about: URL detection** | `src/capi.c` - `a_Capi_open_url()` |
 | **file: protocol handler** | `src/IO/file.c` - file: protocol implementation |
 | **file: URL detection** | `src/capi.c` - `a_Capi_open_url()` |
@@ -99,6 +98,6 @@ Options: `auto` (default), `light`, `dark`
 - **HTML Parser**: Tokenizes HTML, builds DOM, handles meta tags
 - **Layout Engine**: `dw::core::Layout` (in `../dw/libDw-core.a`) - handles box model, grid, flexbox
 - **Rendering**: Cairo-based via FLTK widgets
-- **about: protocol**: Internal URL scheme - no DPI plugin needed. URL detected in `capi.c` by scheme, marked as internal in `a_Cache_open_url()` (`cache.c`), routed to `proto_about_dispatcher()` in `src/proto_about.cc` which dispatches by path to content generators (simple ones in `proto_about.cc`, complex ones in `cache.c`) and injects HTML into cache entry with `text/html` type for HTML parser processing.
+- **about: protocol**: Internal URL scheme - no DPI plugin needed. URL detected in `capi.c` by scheme, marked as internal in `a_Cache_open_url()` (`cache.c`), routed to `proto_about_dispatcher()` in `src/proto_about.cc` which dispatches by path to content generators (all in `proto_about.cc`, plus cache stats in `cache.c`/`dicache.c`) and injects HTML into cache entry with `text/html` type for HTML parser processing.
 - **file: protocol**: Internal URL scheme handled in-process - no DPI plugin needed. `Capi_url_uses_dpi()` in `capi.c` excludes `file:`, then `a_Capi_open_url()` calls `a_File_inject_url()` in `src/IO/file.c` which reads the local file/directory and injects content into cache with proper MIME type. The old `file.dpi` plugin is no longer needed.
 - **Debug output** (IMPORTANT convention — keep as much debug output as possible, do NOT remove debug prints): Set `VIBEDILLO_DEBUG` environment variable to enable debug output (levels: `1`=normal, `2`=verbose). `_MSG()`/`_MSG_WARN()`/`_MSG_HTTP()` (level 1) and `_MSG_VERBOSE()` (level 2) are kept in the code and gated at runtime on `VIBEDILLO_DEBUG` (self-contained `getenv()` check in `src/msg.h` and `lout/msg.h`, so no extra link dependencies); `DBG()`/`DBG_VERBOSE()` use `vibedillo_debug_enabled` in `src/prefs.c`. Policy: add debug prints liberally — structural events (widget creation, layout passes, CSS property application, HTML wiring decisions) go to level 1 (`_MSG`), while only EXCESSIVE prints (per-item/per-word/per-pixel/mouse-move spam, repeated per-element property dumps) go to level 2 (`_MSG_VERBOSE`). Never delete existing debug prints when refactoring; at most demote spammy ones from `_MSG` to `_MSG_VERBOSE`. Note: enabling `_MSG` can expose latent NULL derefs inside debug prints themselves (e.g. `a_Image_unref()` was fixed to check for NULL first). Also beware side effects inside macro arguments: `MAX(a,b)` from `dlib/dlib.h` may evaluate `b` twice — never put `idx++` inside `MAX(...)`.

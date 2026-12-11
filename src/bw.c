@@ -172,7 +172,6 @@ void a_Bw_close_client(BrowserWindow *bw, int ClientKey)
          a_UIcmd_set_img_prog(bw, 0, 0, 0);
       if (dList_length(bw->RootClients) == 0) {
          a_UIcmd_set_buttons_sens(bw);
-         a_UIcmd_finish_loading(bw);
       }
    }
 }

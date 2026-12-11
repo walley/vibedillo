@@ -123,11 +123,6 @@ AC_ARG_WITH([ca-certs-dir],
   [AS_HELP_STRING([--with-ca-certs-dir=DIR], [Specify where to find a directory containing trusted CA certificates for TLS])],
   CA_CERTS_DIR=$withval)
 
-AC_ARG_ENABLE([control-socket],
-  [AS_HELP_STRING([--disable-control-socket], [Disable remote control of the browser via a UNIX socket with dilloc])],
-  [enable_control_socket=$enableval],
-  [enable_control_socket=yes])
-
 dnl Developer options
 
 AC_ARG_ENABLE([html-tests],
@@ -737,7 +732,7 @@ dnl Render tools
 dnl ------------
 dnl
 render_tools_ok=no
-if test "x$enable_html_tests" = "xyes" -o "x$enable_control_socket" = "xyes"; then
+if test "x$enable_html_tests" = "xyes"; then
   render_tools_ok=yes
   AC_CHECK_PROG(xvfb_ok, Xvfb, yes, no)
   AC_CHECK_PROG(xwd_ok, xwd, yes, no)
@@ -770,57 +765,10 @@ if test "x$enable_html_tests" = "xyes" ; then
     html_tests_ok=yes
   fi
 
-  dnl Needs control socket
-  if test "x$enable_control_socket" != "xyes"; then
-    AC_MSG_NOTICE([Enabling control socket support for HTML tests])
-    enable_control_socket=yes
-  fi
 fi
 
 AM_CONDITIONAL([ENABLE_HTML_TESTS],  [test "x$html_tests_ok" = "xyes"])
 
-dnl --------------
-dnl Control socket
-dnl --------------
-unix_socket_ok=no
-enable_dilloc_tests=no
-if test "x$enable_control_socket" = "xyes"; then
-  dnl Check that UNIX sockets are suppported.
-  AC_MSG_CHECKING([for AF_UNIX socket support])
-  AC_COMPILE_IFELSE([
-    AC_LANG_PROGRAM([[
-        #include <sys/socket.h>
-        #include <netinet/in.h>
-        #include <sys/un.h>
-      ]],[[
-        int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-        struct sockaddr_un addr;
-        addr.sun_family = AF_UNIX;
-        char ctldir[sizeof(addr.sun_path)];
-      ]]
-    )],
-    [unix_socket_ok=yes],
-    [unix_socket_ok=no]
-   )
-  if test "x$unix_socket_ok" = "xyes"; then
-    AC_MSG_RESULT([yes])
-    AC_MSG_NOTICE([Enabling control socket support])
-    AC_DEFINE([ENABLE_CONTROL_SOCKET], [1], [Enable control socket])
-  else
-    AC_MSG_RESULT([no])
-    AC_MSG_FAILURE([AF_UNIX socket test failed, cannot enable control socket])
-  fi
-  dnl Needs render tools
-  if test "x$render_tools_ok" = "xyes"; then
-    enable_dilloc_tests=yes
-  else
-    AC_MSG_WARN([Missing render tools to enable dilloc tests, disabling])
-  fi
-else
-  AC_MSG_NOTICE([Disabling control socket])
-fi
-AM_CONDITIONAL([ENABLE_CONTROL_SOCKET],  [test "x$enable_control_socket" = "xyes"])
-AM_CONDITIONAL([ENABLE_DILLOC_TESTS],  [test "x$enable_dilloc_tests" = "xyes"])
 
 dnl --------------------
 dnl Command line options
@@ -952,7 +900,6 @@ AC_CONFIG_FILES([
     test/unit/Makefile
     test/dw/Makefile
     test/html/Makefile
-    test/dilloc/Makefile
 ])
 
 AC_OUTPUT
@@ -962,7 +909,6 @@ _AS_ECHO([Developer options:])
 _AS_ECHO([])
 _AS_ECHO([  RTFL enabled : ${enable_rtfl}])
 _AS_ECHO([  HTML tests   : ${html_tests_ok}])
-_AS_ECHO([  Dilloc tests : ${enable_dilloc_tests}])
 _AS_ECHO([])
 _AS_ECHO([Configuration summary:])
 _AS_ECHO([])
@@ -991,5 +937,4 @@ _AS_ECHO([  SVG enabled    : ${enable_svg}])
 _AS_ECHO([  WEBP enabled   : ${webp_ok}])
 _AS_ECHO([  Brotli enabled : ${brotli_ok}])
 _AS_ECHO([  IPv6 enabled   : ${enable_ipv6}])
-_AS_ECHO([  Control socket : ${enable_control_socket}])
 _AS_ECHO([])

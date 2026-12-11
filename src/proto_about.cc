@@ -41,9 +41,9 @@ static void cookies_row_cb(const char *domain, const char *path,
  * \brief about: protocol implementation - content generators
  *
  * Handles about: URLs like about:about, about:splash, about:cookies, etc.
- * about:config also lives here and reads the settings through the
- * unified Settings class (src/settings.hh). The remaining handlers that
- * still use the legacy prefs live in cache.c (about:settings*).
+ * about:config and about:settings(/apply) also live here and go through
+ * the unified Settings class (src/settings.hh). Only cache/dicache stats
+ * remain in cache.c.
  */
 
 Dstr *About_splash(void)
@@ -533,6 +533,182 @@ Dstr *About_config(void)
 
    Settings::freePrefs(&def);
    _MSG("About_config: page generated from Settings\n");
+   return s;
+}
+
+/* --- about:settings — friendly, form-based settings UI -----------------
+ * Also lives in this file (moved from cache.c); reads and writes the
+ * settings through the unified Settings class. While the legacy prefs
+ * store still exists, the three form fields are mirrored into it too so
+ * the running app (which still reads prefs) picks up the change. */
+
+/* Append HTML-escaped text to a Dstr */
+static void about_html_escape(Dstr *s, const char *text)
+{
+   if (!text)
+      return;
+   for (; *text; text++) {
+      switch (*text) {
+      case '&': dStr_append(s, "&amp;"); break;
+      case '<': dStr_append(s, "&lt;"); break;
+      case '>': dStr_append(s, "&gt;"); break;
+      case '"': dStr_append(s, "&quot;"); break;
+      default:  dStr_append_c(s, *text);
+      }
+   }
+}
+
+/* Shared stylesheet for the settings UI (adapts via light-dark()) */
+static const char *settings_css =
+   "<style>\n"
+   "body { font-family: sans-serif; margin: 0; "
+   "background-color: light-dark(#ffffff, #111111); "
+   "color: light-dark(#111111, #eeeeee); }\n"
+   "table.layout { width: 100%; border-collapse: collapse; }\n"
+   "td.menu { width: 160px; vertical-align: top; padding: 12px; "
+   "background: light-dark(#f0f0f0, #1a1a1a); "
+   "border-right: 1px solid light-dark(#cccccc, #444444); }\n"
+   "td.content { vertical-align: top; padding: 16px; }\n"
+   "td.menu a { display: block; padding: 6px 8px; text-decoration: none; "
+   "color: light-dark(#0066cc, #88aaff); }\n"
+   "td.menu a.selected { background: light-dark(#d0d0d0, #333333); "
+   "font-weight: bold; color: light-dark(#111111, #eeeeee); }\n"
+   "h1 { font-size: 1.3em; margin-top: 0; }\n"
+   "table.form td { padding: 4px 8px 4px 0; }\n"
+   "input.text { width: 320px; }\n"
+   "a { color: light-dark(#0066cc, #88aaff); }\n"
+   "</style>\n";
+
+Dstr *About_settings_page(void)
+{
+   const DilloPrefs *cur = Settings::prefs();
+   const char *hp = cur->http_proxy ? URL_STR(cur->http_proxy) : "";
+   const char *hpu = cur->http_proxyuser ? cur->http_proxyuser : "";
+   const char *np = cur->no_proxy ? cur->no_proxy : "";
+   char *hp_enc = a_Url_encode_hex_str((char *)hp);
+   char *hpu_enc = a_Url_encode_hex_str((char *)hpu);
+   char *np_enc = a_Url_encode_hex_str((char *)np);
+
+   Dstr *s = dStr_new(
+      "<!DOCTYPE HTML>\n"
+      "<html>\n"
+      "<head>\n"
+      "  <title>" PACKAGE_NAME " Settings</title>\n"
+      "  <meta name=\"color-scheme\" content=\"dark light\">\n");
+   dStr_append(s, settings_css);
+   dStr_sprintfa(s,
+      "</head>\n"
+      "<body>\n"
+      "<table class=\"layout\"><tr>\n"
+      "<td class=\"menu\">\n"
+      "  <a class=\"selected\" href=\"about:settings\">Networking</a>\n"
+      "</td>\n"
+      "<td class=\"content\">\n"
+      "<h1>Networking</h1>\n"
+      "<table class=\"form\">\n"
+      "<tr><td>HTTP proxy:</td><td>"
+      "<form action=\"about:settings/apply\" method=\"get\">"
+      "<input class=\"text\" type=\"text\" name=\"http_proxy\" value=\"");
+   about_html_escape(s, hp);
+   dStr_append(s,
+      "\"><input type=\"submit\" value=\"Apply\"></form></td></tr>\n"
+      "<tr><td>Proxy user:pass:</td><td>"
+      "<form action=\"about:settings/apply\" method=\"get\">"
+      "<input class=\"text\" type=\"text\" name=\"http_proxyuser\" value=\"");
+   about_html_escape(s, hpu);
+   dStr_append(s,
+      "\"><input type=\"submit\" value=\"Apply\"></form></td></tr>\n"
+      "<tr><td>No-proxy hosts:</td><td>"
+      "<form action=\"about:settings/apply\" method=\"get\">"
+      "<input class=\"text\" type=\"text\" name=\"no_proxy\" value=\"");
+   about_html_escape(s, np);
+   dStr_append(s,
+      "\"><input type=\"submit\" value=\"Apply\"></form></td></tr>\n"
+      "</table>\n");
+   dStr_sprintfa(s,
+      "<p><a href=\"about:settings/apply?http_proxy=%s&http_proxyuser=%s&no_proxy=%s\">Save all</a></p>\n"
+      "<p>Raw configuration values: <a href=\"about:config\">about:config</a></p>\n"
+      "</td>\n"
+      "</tr></table>\n"
+      "</body>\n"
+      "</html>\n", hp_enc, hpu_enc, np_enc);
+   dFree(hp_enc);
+   dFree(hpu_enc);
+   dFree(np_enc);
+   _MSG("About_settings_page: generated from Settings\n");
+   return s;
+}
+
+/* Apply settings submitted from the about:settings form (GET query):
+ * update Settings::data, persist into the vibedillorc via
+ * Settings::writeValue(), and mirror the form fields into the legacy
+ * prefs store while it still exists. */
+Dstr *About_settings_apply(const DilloUrl *url)
+{
+   Dstr *s;
+   const char *query = URL_QUERY(url);
+   char *qcopy, *saveptr = NULL, *pair;
+   int changed = 0;
+
+   if (query && *query) {
+      qcopy = dStrdup(query);
+      for (pair = strtok_r(qcopy, "&", &saveptr); pair;
+           pair = strtok_r(NULL, "&", &saveptr)) {
+         char *eq = strchr(pair, '=');
+         char *name, *value, *p, *dname, *dvalue;
+
+         if (!eq)
+            continue;
+         *eq = '\0';
+         name = pair;
+         value = eq + 1;
+         /* form url-encoding uses '+' for space */
+         for (p = value; *p; p++)
+            if (*p == '+')
+               *p = ' ';
+         dname = a_Url_decode_hex_str(name);
+         dvalue = a_Url_decode_hex_str(value);
+         if (dname && dvalue) {
+            if (Settings::setValue(dname, dvalue) == 0) {
+               Settings::writeValue(dname, dvalue);
+               /* mirror into the legacy store (coexistence phase) */
+               if (strcmp(dname, "http_proxy") == 0) {
+                  a_Url_free(prefs.http_proxy);
+                  prefs.http_proxy = dvalue[0] ? a_Url_new(dvalue, NULL) : NULL;
+               } else if (strcmp(dname, "http_proxyuser") == 0) {
+                  dFree(prefs.http_proxyuser);
+                  prefs.http_proxyuser = dStrdup(dvalue);
+               } else if (strcmp(dname, "no_proxy") == 0) {
+                  dFree(prefs.no_proxy);
+                  prefs.no_proxy = dStrdup(dvalue);
+               }
+               changed++;
+               _MSG("About_settings_apply: %s=%s applied via Settings\n",
+                    dname, dvalue);
+            }
+         }
+         dFree(dname);
+         dFree(dvalue);
+      }
+      dFree(qcopy);
+   }
+
+   s = dStr_new(
+      "<!DOCTYPE HTML>\n"
+      "<html>\n"
+      "<head>\n"
+      "  <title>" PACKAGE_NAME " Settings</title>\n"
+      "  <meta name=\"color-scheme\" content=\"dark light\">\n");
+   dStr_append(s, settings_css);
+   dStr_sprintfa(s,
+      "</head>\n"
+      "<body>\n"
+      "<h1>Settings saved</h1>\n"
+      "<p>%d setting(s) updated and written to "
+      "<code>~/.config/vibedillo/vibedillorc</code>.</p>\n"
+      "<p><a href=\"about:settings\">Back to settings</a></p>\n"
+      "</body>\n"
+      "</html>\n", changed);
    return s;
 }
 
