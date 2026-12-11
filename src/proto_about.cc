@@ -585,9 +585,6 @@ Dstr *About_settings_page(void)
    const char *hp = cur->http_proxy ? URL_STR(cur->http_proxy) : "";
    const char *hpu = cur->http_proxyuser ? cur->http_proxyuser : "";
    const char *np = cur->no_proxy ? cur->no_proxy : "";
-   char *hp_enc = a_Url_encode_hex_str((char *)hp);
-   char *hpu_enc = a_Url_encode_hex_str((char *)hpu);
-   char *np_enc = a_Url_encode_hex_str((char *)np);
 
    Dstr *s = dStr_new(
       "<!DOCTYPE HTML>\n"
@@ -596,7 +593,7 @@ Dstr *About_settings_page(void)
       "  <title>" PACKAGE_NAME " Settings</title>\n"
       "  <meta name=\"color-scheme\" content=\"dark light\">\n");
    dStr_append(s, settings_css);
-   dStr_sprintfa(s,
+   dStr_append(s,
       "</head>\n"
       "<body>\n"
       "<table class=\"layout\"><tr>\n"
@@ -605,36 +602,31 @@ Dstr *About_settings_page(void)
       "</td>\n"
       "<td class=\"content\">\n"
       "<h1>Networking</h1>\n"
+      /* One form, one Apply button: GET submit encodes all fields into
+       * about:settings/apply?... and the handler applies every pair. */
+      "<form action=\"about:settings/apply\" method=\"get\">\n"
       "<table class=\"form\">\n"
       "<tr><td>HTTP proxy:</td><td>"
-      "<form action=\"about:settings/apply\" method=\"get\">"
       "<input class=\"text\" type=\"text\" name=\"http_proxy\" value=\"");
    about_html_escape(s, hp);
-   dStr_append(s,
-      "\"><input type=\"submit\" value=\"Apply\"></form></td></tr>\n"
+   dStr_append(s, "\"></td></tr>\n"
       "<tr><td>Proxy user:pass:</td><td>"
-      "<form action=\"about:settings/apply\" method=\"get\">"
       "<input class=\"text\" type=\"text\" name=\"http_proxyuser\" value=\"");
    about_html_escape(s, hpu);
-   dStr_append(s,
-      "\"><input type=\"submit\" value=\"Apply\"></form></td></tr>\n"
+   dStr_append(s, "\"></td></tr>\n"
       "<tr><td>No-proxy hosts:</td><td>"
-      "<form action=\"about:settings/apply\" method=\"get\">"
       "<input class=\"text\" type=\"text\" name=\"no_proxy\" value=\"");
    about_html_escape(s, np);
    dStr_append(s,
-      "\"><input type=\"submit\" value=\"Apply\"></form></td></tr>\n"
-      "</table>\n");
-   dStr_sprintfa(s,
-      "<p><a href=\"about:settings/apply?http_proxy=%s&http_proxyuser=%s&no_proxy=%s\">Save all</a></p>\n"
+      "\"></td></tr>\n"
+      "</table>\n"
+      "<p><input type=\"submit\" value=\"Apply\"></p>\n"
+      "</form>\n"
       "<p>Raw configuration values: <a href=\"about:config\">about:config</a></p>\n"
       "</td>\n"
       "</tr></table>\n"
       "</body>\n"
-      "</html>\n", hp_enc, hpu_enc, np_enc);
-   dFree(hp_enc);
-   dFree(hpu_enc);
-   dFree(np_enc);
+      "</html>\n");
    _MSG("About_settings_page: generated from Settings\n");
    return s;
 }
@@ -736,7 +728,6 @@ int proto_about_dispatcher(CacheEntry_t *entry, DilloWeb *web)
    } else if (strcmp(path, "settings") == 0) {
       s = About_settings_page();
    } else if (strcmp(path, "settings/apply") == 0) {
-      /* Allow apply from anywhere for now (form submit is broken for about: pages) */
       s = About_settings_apply(entry->Url);
    } else if (strcmp(path, "splash") == 0) {
       s = About_splash();
