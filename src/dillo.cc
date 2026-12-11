@@ -43,6 +43,7 @@
 
 #include "prefs.h"
 #include "prefsparser.hh"
+#include "settings.hh"
 #include "keys.hh"
 #include "bw.h"
 #include "misc.h"
@@ -539,6 +540,10 @@ int main(int argc, char **argv)
    if ((fp = Paths::getPrefsFP(PATHS_RC_PREFS))) {
       PrefsParser::parse(fp);
    }
+   // unified settings handler (coexists with legacy prefs until removal:
+   // both load the same vibedillorc into identical stores)
+   Settings::init();
+   Settings::load();
    // parse keysrc
    if ((fp = Paths::getPrefsFP(PATHS_RC_KEYS))) {
       Keys::parse(fp);
@@ -717,6 +722,7 @@ int main(int argc, char **argv)
    a_Dns_freeall();
    a_History_freeall();
    a_Prefs_freeall();
+   Settings::freeAll();
    Keys::free();
    Paths::free();
    dw::core::freeall();

@@ -70,6 +70,7 @@ Do NOT change user config, ask user if you need change
 | **Color scheme state** | `src/html_common.hh` - `DilloHtmlState.color_scheme` |
 | **Media query evaluation** | `src/cssparser.cc` - `parseMediaExpression()` (prefers-color-scheme) |
 | **Config option (color_scheme)** | `src/prefs.h`, `src/prefs.c`, `src/prefsparser.cc` |
+| **Unified settings handler** (coexists with legacy `prefs`/`PrefsParser` until removal; holds all settings, loading/parsing/access/change/persistence) | `src/settings.hh`, `src/settings.cc` — class `Settings`, public header, use via `#include "settings.hh"`; called from `src/dillo.cc` |
 | **Config directory (XDG)** | `src/paths.cc`, `src/paths.hh` |
 | **Version / Package name** | `configure.ac` |
 | **about: protocol dispatcher** | `src/proto_about.cc` - `proto_about_dispatcher()` |

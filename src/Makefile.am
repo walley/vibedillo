@@ -77,6 +77,8 @@ vibedillo_SOURCES = \
 	prefs.h \
 	prefsparser.cc \
 	prefsparser.hh \
+	settings.cc \
+	settings.hh \
 	keys.cc \
 	keys.hh \
 	msg.h \

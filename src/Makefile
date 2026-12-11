@@ -114,6 +114,7 @@ am_vibedillo_OBJECTS = dillo.$(OBJEXT) version.$(OBJEXT) \
 	actions.$(OBJEXT) hsts.$(OBJEXT) auth.$(OBJEXT) md5.$(OBJEXT) \
 	digest.$(OBJEXT) colors.$(OBJEXT) misc.$(OBJEXT) \
 	history.$(OBJEXT) prefs.$(OBJEXT) prefsparser.$(OBJEXT) \
+	settings.$(OBJEXT) \
 	keys.$(OBJEXT) url.$(OBJEXT) bitvec.$(OBJEXT) klist.$(OBJEXT) \
 	chain.$(OBJEXT) utf8.$(OBJEXT) timeout.$(OBJEXT) \
 	dialog.$(OBJEXT) web.$(OBJEXT) nav.$(OBJEXT) cache.$(OBJEXT) \
@@ -173,6 +174,7 @@ am__depfiles_remade = ./$(DEPDIR)/actions.Po ./$(DEPDIR)/auth.Po \
 	./$(DEPDIR)/misc.Po ./$(DEPDIR)/nav.Po ./$(DEPDIR)/paths.Po \
 	./$(DEPDIR)/plain.Po ./$(DEPDIR)/png.Po ./$(DEPDIR)/prefs.Po \
 	./$(DEPDIR)/prefsparser.Po ./$(DEPDIR)/proto_about.Po \
+	./$(DEPDIR)/settings.Po \
 	./$(DEPDIR)/styleengine.Po ./$(DEPDIR)/svg.Po \
 	./$(DEPDIR)/table.Po ./$(DEPDIR)/timeout.Po \
 	./$(DEPDIR)/tipwin.Po ./$(DEPDIR)/ui.Po ./$(DEPDIR)/uicmd.Po \
@@ -507,6 +509,8 @@ vibedillo_SOURCES = \
 	prefs.h \
 	prefsparser.cc \
 	prefsparser.hh \
+	settings.cc \
+	settings.hh \
 	keys.cc \
 	keys.hh \
 	msg.h \
@@ -730,6 +734,7 @@ include ./$(DEPDIR)/plain.Po # am--include-marker
 include ./$(DEPDIR)/png.Po # am--include-marker
 include ./$(DEPDIR)/prefs.Po # am--include-marker
 include ./$(DEPDIR)/prefsparser.Po # am--include-marker
+include ./$(DEPDIR)/settings.Po # am--include-marker
 include ./$(DEPDIR)/proto_about.Po # am--include-marker
 include ./$(DEPDIR)/styleengine.Po # am--include-marker
 include ./$(DEPDIR)/svg.Po # am--include-marker
@@ -1043,6 +1048,7 @@ distclean: distclean-recursive
 	-rm -f ./$(DEPDIR)/png.Po
 	-rm -f ./$(DEPDIR)/prefs.Po
 	-rm -f ./$(DEPDIR)/prefsparser.Po
+	-rm -f ./$(DEPDIR)/settings.Po
 	-rm -f ./$(DEPDIR)/proto_about.Po
 	-rm -f ./$(DEPDIR)/styleengine.Po
 	-rm -f ./$(DEPDIR)/svg.Po
@@ -1145,6 +1151,7 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f ./$(DEPDIR)/png.Po
 	-rm -f ./$(DEPDIR)/prefs.Po
 	-rm -f ./$(DEPDIR)/prefsparser.Po
+	-rm -f ./$(DEPDIR)/settings.Po
 	-rm -f ./$(DEPDIR)/proto_about.Po
 	-rm -f ./$(DEPDIR)/styleengine.Po
 	-rm -f ./$(DEPDIR)/svg.Po
