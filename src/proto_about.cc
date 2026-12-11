@@ -13,7 +13,9 @@
 #include "config.h"
 #include "cache.h"
 #include "prefs.h"
+#include "settings.hh"
 #include "msg.h"
+#include "url.h"
 #include "IO/Url.h"
 #include "web.hh"
 #include "dlib/dlib.h"
@@ -36,11 +38,12 @@ static void cookies_row_cb(const char *domain, const char *path,
 
 /**
  * \file proto_about.cc
- * \brief about: protocol implementation - simple content generators
+ * \brief about: protocol implementation - content generators
  *
  * Handles about: URLs like about:about, about:splash, about:cookies, etc.
- * The complex handlers (about:config, about:settings) remain in cache.c
- * where they can access prefs helper functions.
+ * about:config also lives here and reads the settings through the
+ * unified Settings class (src/settings.hh). The remaining handlers that
+ * still use the legacy prefs live in cache.c (about:settings*).
  */
 
 Dstr *About_splash(void)
@@ -241,6 +244,296 @@ static void cookies_row_cb(const char *domain, const char *path,
    dStr_append(s, "</td><td>");
    dStr_append(s, secure ? "Yes" : "No");
    dStr_append(s, "</td>\n</tr>\n");
+}
+
+/* --- about:config — raw configuration values --------------------------
+ * All code for this page lives in this file (moved from cache.c) and
+ * reads the settings through the unified Settings class: current values
+ * from Settings::prefs(), defaults from a temporary DilloPrefs filled by
+ * Settings::initDefaults(). */
+
+/* Helper to format a setting value for display */
+static const char *setting_str_bool(bool_t v) { return v ? "true" : "false"; }
+static const char *setting_str_int(int32_t v) {
+   static char buf[32];
+   snprintf(buf, sizeof(buf), "%d", v);
+   return buf;
+}
+static const char *setting_str_double(double v) {
+   static char buf[32];
+   snprintf(buf, sizeof(buf), "%.2f", v);
+   return buf;
+}
+static const char *setting_str_color(int32_t v) {
+   static char buf[32];
+   if (v == -1) return "default";
+   snprintf(buf, sizeof(buf), "#%06x", v & 0xffffff);
+   return buf;
+}
+static const char *setting_str_string(const char *v) { return v ? v : ""; }
+static const char *setting_str_url(const DilloUrl *v) { return v ? URL_STR(v) : ""; }
+static const char *setting_str_geometry(const DilloPrefs *p) {
+   static char buf[64];
+   snprintf(buf, sizeof(buf), "%dx%d%+d%+d",
+            p->width, p->height, p->xpos, p->ypos);
+   return buf;
+}
+
+Dstr *About_config(void)
+{
+   const DilloPrefs *cur = Settings::prefs();
+   DilloPrefs def;
+   Settings::initDefaults(&def);
+
+   Dstr *s = dStr_new(
+      "<!DOCTYPE HTML>\n"
+      "<html>\n"
+      "<head>\n"
+      "  <title>About Config</title>\n"
+      "  <meta name=\"color-scheme\" content=\"dark light\">\n"
+      "<style>\n"
+      "body { font-family: sans-serif; margin: 20px; "
+      "background-color: light-dark(#ffffff, #111111); "
+      "color: light-dark(#111111, #eeeeee); }\n"
+      "table { border-collapse: collapse; width: 100%; }\n"
+      "th, td { border: 1px solid light-dark(#cccccc, #555555); "
+      "padding: 8px; text-align: left; }\n"
+      "th { background: light-dark(#f0f0f0, #2a2a2a); }\n"
+      "tr:nth-child(even) { background: light-dark(#f9f9f9, #1a1a1a); }\n"
+      ".changed { font-weight: bold; color: light-dark(#cc0000, #ff6666); }\n"
+      ".default { color: light-dark(#888888, #aaaaaa); font-size: 0.9em; }\n"
+      ".category { background: light-dark(#e8e8e8, #333333); font-weight: bold; }\n"
+      "a { color: light-dark(#0066cc, #88aaff); }\n"
+      "</style>\n"
+      "</head>\n"
+      "<body>\n"
+      "<h1>" PACKAGE_NAME " Config</h1>\n"
+      "<p>Current configuration (bold = changed from default). "
+      "Edit <a href=\"file:~/.config/vibedillo/vibedillorc\">~/.config/vibedillo/vibedillorc</a> to change settings.</p>\n"
+      "<p>Version: " VERSION "</p>\n"
+      "<table>\n"
+      "<tr><th>Setting</th><th>Current Value</th><th>Default</th><th>Description</th></tr>\n");
+
+   /* Geometry */
+   dStr_append(s,
+      "<tr class=\"category\"><td colspan=\"4\">Geometry & Window</td></tr>\n");
+   {
+      bool_t ch = cur->width != def.width || cur->height != def.height ||
+                  cur->xpos != def.xpos || cur->ypos != def.ypos;
+      dStr_sprintfa(s,
+         "<tr%s><td>geometry</td><td%s>%s</td><td class=\"default\">%dx%d%+d%+d</td><td>Window size and position</td></tr>\n",
+         ch ? " class=\"changed\"" : "",
+         ch ? " class=\"changed\"" : "",
+         setting_str_geometry(cur),
+         def.width, def.height, def.xpos, def.ypos);
+   }
+
+   /* UI Settings */
+   dStr_append(s,
+      "<tr class=\"category\"><td colspan=\"4\">User Interface</td></tr>\n");
+
+   #define ADD_BOOL(name, desc) \
+      do { \
+         bool_t ch = cur->name != def.name; \
+         dStr_sprintfa(s, \
+            "<tr%s><td>%s</td><td%s>%s</td><td class=\"default\">%s</td><td>%s</td></tr>\n", \
+            ch ? " class=\"changed\"" : "", \
+            #name, \
+            ch ? " class=\"changed\"" : "", \
+            setting_str_bool(cur->name), \
+            setting_str_bool(def.name), \
+            desc); \
+      } while(0)
+
+   #define ADD_INT(name, desc) \
+      do { \
+         bool_t ch = cur->name != def.name; \
+         dStr_sprintfa(s, \
+            "<tr%s><td>%s</td><td%s>%s</td><td class=\"default\">%d</td><td>%s</td></tr>\n", \
+            ch ? " class=\"changed\"" : "", \
+            #name, \
+            ch ? " class=\"changed\"" : "", \
+            setting_str_int(cur->name), \
+            (int)def.name, \
+            desc); \
+      } while(0)
+
+   #define ADD_DOUBLE(name, desc) \
+      do { \
+         bool_t ch = cur->name != def.name; \
+         dStr_sprintfa(s, \
+            "<tr%s><td>%s</td><td%s>%s</td><td class=\"default\">%.2f</td><td>%s</td></tr>\n", \
+            ch ? " class=\"changed\"" : "", \
+            #name, \
+            ch ? " class=\"changed\"" : "", \
+            setting_str_double(cur->name), \
+            def.name, \
+            desc); \
+      } while(0)
+
+   #define ADD_STRING(name, desc) \
+      do { \
+         bool_t ch = (!cur->name && !def.name) ? FALSE : \
+                     (!cur->name || !def.name || \
+                      strcmp(cur->name, def.name) != 0); \
+         dStr_sprintfa(s, \
+            "<tr%s><td>%s</td><td%s>%s</td><td class=\"default\">%s</td><td>%s</td></tr>\n", \
+            ch ? " class=\"changed\"" : "", \
+            #name, \
+            ch ? " class=\"changed\"" : "", \
+            setting_str_string(cur->name), \
+            setting_str_string(def.name), \
+            desc); \
+      } while(0)
+
+   #define ADD_COLOR(name, desc) \
+      do { \
+         bool_t ch = cur->name != def.name; \
+         dStr_sprintfa(s, \
+            "<tr%s><td>%s</td><td%s>%s</td><td class=\"default\">%s</td><td>%s</td></tr>\n", \
+            ch ? " class=\"changed\"" : "", \
+            #name, \
+            ch ? " class=\"changed\"" : "", \
+            setting_str_color(cur->name), \
+            setting_str_color(def.name), \
+            desc); \
+      } while(0)
+
+   #define ADD_URL(name, desc) \
+      do { \
+         const char *cs_ = cur->name ? URL_STR(cur->name) : ""; \
+         const char *ds_ = def.name ? URL_STR(def.name) : ""; \
+         bool_t ch = strcmp(cs_, ds_) != 0; \
+         dStr_sprintfa(s, \
+            "<tr%s><td>%s</td><td%s>%s</td><td class=\"default\">%s</td><td>%s</td></tr>\n", \
+            ch ? " class=\"changed\"" : "", \
+            #name, \
+            ch ? " class=\"changed\"" : "", \
+            setting_str_url(cur->name), \
+            ds_, \
+            desc); \
+      } while(0)
+
+   ADD_BOOL(show_back, "Show back button");
+   ADD_BOOL(show_forw, "Show forward button");
+   ADD_BOOL(show_home, "Show home button");
+   ADD_BOOL(show_reload, "Show reload button");
+   ADD_BOOL(show_save, "Show save button");
+   ADD_BOOL(show_stop, "Show stop button");
+   ADD_BOOL(show_bookmarks, "Show bookmarks button");
+   ADD_BOOL(show_tools, "Show tools button");
+   ADD_BOOL(show_filemenu, "Show file menu");
+   ADD_BOOL(show_clear_url, "Show clear URL button");
+   ADD_BOOL(show_url, "Show URL bar");
+   ADD_BOOL(show_search, "Show search button");
+   ADD_BOOL(show_help, "Show help button");
+   ADD_BOOL(show_progress_box, "Show progress box");
+   ADD_BOOL(show_quit_dialog, "Show quit confirmation dialog");
+   ADD_BOOL(show_tooltip, "Show tooltips");
+   ADD_BOOL(show_ui_tooltip, "Show UI tooltips");
+   ADD_BOOL(show_msg, "Show messages");
+   ADD_BOOL(show_extra_warnings, "Show extra warnings");
+   ADD_BOOL(fullwindow_start, "Start in full-window mode");
+   ADD_BOOL(small_icons, "Use small icons");
+   ADD_BOOL(contrast_visited_color, "Contrast visited link color");
+   ADD_BOOL(allow_white_bg, "Allow white background");
+   ADD_INT(panel_size, "Panel size (0=tiny, 1=small, 2=medium)");
+   ADD_STRING(theme, "UI theme");
+   ADD_STRING(color_scheme, "Color scheme (light, dark, auto)");
+
+   /* Colors */
+   dStr_append(s,
+      "<tr class=\"category\"><td colspan=\"4\">Colors</td></tr>\n");
+   ADD_COLOR(bg_color, "Page background color");
+   ADD_COLOR(white_bg_replacement, "White background replacement");
+   ADD_COLOR(ui_button_highlight_color, "Button highlight");
+   ADD_COLOR(ui_fg_color, "UI foreground");
+   ADD_COLOR(ui_main_bg_color, "UI main background");
+   ADD_COLOR(ui_selection_color, "Selection color");
+   ADD_COLOR(ui_tab_active_bg_color, "Active tab background");
+   ADD_COLOR(ui_tab_bg_color, "Tab background");
+   ADD_COLOR(ui_tab_active_fg_color, "Active tab foreground");
+   ADD_COLOR(ui_tab_fg_color, "Tab foreground");
+   ADD_COLOR(ui_text_bg_color, "Text background");
+   ADD_INT(ui_tab_height, "Tab height");
+
+   /* Fonts */
+   dStr_append(s,
+      "<tr class=\"category\"><td colspan=\"4\">Fonts</td></tr>\n");
+   ADD_STRING(font_serif, "Serif font");
+   ADD_STRING(font_sans_serif, "Sans-serif font");
+   ADD_STRING(font_monospace, "Monospace font");
+   ADD_STRING(font_cursive, "Cursive font");
+   ADD_STRING(font_fantasy, "Fantasy font");
+   ADD_DOUBLE(font_factor, "Font size factor");
+   ADD_INT(font_min_size, "Minimum font size");
+   ADD_INT(font_max_size, "Maximum font size");
+
+   /* Network */
+   dStr_append(s,
+      "<tr class=\"category\"><td colspan=\"4\">Network</td></tr>\n");
+   ADD_STRING(http_user_agent, "User agent string");
+   ADD_STRING(http_language, "HTTP language");
+   ADD_URL(http_proxy, "HTTP proxy URL");
+   ADD_STRING(http_proxyuser, "Proxy user:pass");
+   ADD_BOOL(http_persistent_conns, "Persistent HTTP connections");
+   ADD_INT(http_max_conns, "Max concurrent connections");
+   ADD_BOOL(http_strict_transport_security, "Strict transport security (HSTS)");
+   ADD_BOOL(http_force_https, "Force HTTPS");
+   ADD_STRING(http_referer, "Referer policy");
+   ADD_STRING(no_proxy, "No-proxy hosts");
+
+   /* Behavior */
+   dStr_append(s,
+      "<tr class=\"category\"><td colspan=\"4\">Behavior</td></tr>\n");
+   ADD_BOOL(load_images, "Load images");
+   ADD_BOOL(load_background_images, "Load background images");
+   ADD_BOOL(load_stylesheets, "Load stylesheets");
+   ADD_BOOL(parse_embedded_css, "Parse embedded CSS");
+   ADD_STRING(ignore_image_formats, "Ignore image formats");
+   ADD_BOOL(mark_unloaded_images, "Mark unloaded images");
+   ADD_BOOL(limit_text_width, "Limit text width");
+   ADD_BOOL(adjust_min_width, "Adjust minimum width");
+   ADD_BOOL(adjust_table_min_width, "Adjust table minimum width");
+   ADD_BOOL(middle_click_drags_page, "Middle-click drags page");
+   ADD_BOOL(middle_click_opens_new_tab, "Middle-click opens new tab");
+   ADD_BOOL(right_click_closes_tab, "Right-click closes tab");
+   ADD_BOOL(scroll_switches_tabs, "Scroll wheel switches tabs");
+   ADD_BOOL(scroll_switches_tabs_reverse, "Reverse tab scroll direction");
+   ADD_BOOL(enterpress_forces_submit, "Enter forces form submit");
+   ADD_BOOL(focus_new_tab, "Focus new tab");
+   ADD_BOOL(show_quit_dialog, "Show quit dialog");
+   ADD_INT(scroll_step, "Scroll step (pixels)");
+   ADD_INT(scroll_page_overlap, "Page scroll overlap (pixels)");
+   ADD_BOOL(scrollbar_on_left, "Scrollbar on left");
+   ADD_BOOL(scrollbar_page_mode, "Scrollbar page mode");
+   ADD_DOUBLE(zoom_factor, "Default zoom factor");
+
+   /* Advanced */
+   dStr_append(s,
+      "<tr class=\"category\"><td colspan=\"4\">Advanced</td></tr>\n");
+   ADD_URL(home, "Home page");
+   ADD_URL(start_page, "Start page");
+   ADD_URL(new_tab_page, "New tab page");
+   ADD_STRING(save_dir, "Save directory");
+   ADD_BOOL(trace_http, "Trace HTTP");
+   ADD_BOOL(buffered_drawing, "Buffered drawing");
+   ADD_INT(buffered_drawing, "Buffered drawing level");
+   ADD_INT(stretchability_factor, "Stretchability factor");
+   ADD_INT(penalty_hyphen, "Hyphen penalty");
+   ADD_INT(penalty_hyphen_2, "Hyphen penalty 2");
+   ADD_INT(penalty_em_dash_left, "Em-dash left penalty");
+   ADD_INT(penalty_em_dash_right, "Em-dash right penalty");
+   ADD_INT(penalty_em_dash_right_2, "Em-dash right penalty 2");
+
+   dStr_append(s,
+      "</table>\n"
+      "</body>\n"
+      "</html>\n");
+
+   Settings::freePrefs(&def);
+   _MSG("About_config: page generated from Settings\n");
+   return s;
 }
 
 /**

@@ -304,6 +304,17 @@ static int applyOption(const char *name, char *value)
  */
 void Settings::init(void)
 {
+   initDefaults(&data);
+   _MSG("Settings::init: defaults set\n");
+}
+
+/**
+ * Fills *p with the default settings (allocates owned strings/urls/lists;
+ * release with freePrefs()).
+ */
+void Settings::initDefaults(DilloPrefs *p)
+{
+   DilloPrefs &data = *p;
    data.allow_white_bg = TRUE;
    data.white_bg_replacement = 0xe0e0a3; // 0xdcd1ba;
    data.bg_color = 0xdcd1ba;
@@ -411,8 +422,6 @@ void Settings::init(void)
    data.penalty_em_dash_right = 100;
    data.penalty_em_dash_right_2 = 800;
    data.stretchability_factor = 100;
-
-   _MSG("Settings::init: defaults set\n");
 }
 
 /**
@@ -495,7 +504,17 @@ void Settings::parse(FILE *fp)
  */
 void Settings::freeAll(void)
 {
+   freePrefs(&data);
+   _MSG("Settings::freeAll: released\n");
+}
+
+/**
+ * Releases the owned strings/urls/lists of *p (mirror of a_Prefs_freeall).
+ */
+void Settings::freePrefs(DilloPrefs *p)
+{
    int i;
+   DilloPrefs &data = *p;
 
    dFree(data.font_cursive);
    dFree(data.font_fantasy);
@@ -517,8 +536,6 @@ void Settings::freeAll(void)
    a_Url_free(data.new_tab_page);
    dFree(data.theme);
    dFree(data.color_scheme);
-
-   _MSG("Settings::freeAll: released\n");
 }
 
 /*-----------------------------------------------------------------------------

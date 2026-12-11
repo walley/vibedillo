@@ -41,8 +41,14 @@ public:
    /* --- lifecycle ------------------------------------------------- */
    /** Set all defaults (mirrors a_Prefs_init, operates on data). */
    static void init(void);
+   /** Fill an arbitrary DilloPrefs with the defaults (allocates the
+    *  owned strings/urls/lists; release with freePrefs). */
+   static void initDefaults(DilloPrefs *p);
    /** Release all owned strings/urls/lists (mirrors a_Prefs_freeall). */
    static void freeAll(void);
+   /** Release the owned strings/urls/lists of an arbitrary DilloPrefs
+    *  previously filled with initDefaults(). */
+   static void freePrefs(DilloPrefs *p);
    /** Parse the user vibedillorc into data. Returns true if a file was
     *  found and parsed. */
    static bool load(void);

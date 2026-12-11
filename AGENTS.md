@@ -75,7 +75,8 @@ Do NOT change user config, ask user if you need change
 | **Version / Package name** | `configure.ac` |
 | **about: protocol dispatcher** | `src/proto_about.cc` - `proto_about_dispatcher()` |
 | **about: simple handlers** | `src/proto_about.cc` - `About_splash()`, `About_about()`, `About_dillo()`, `About_forbidden()`, `About_cookies()` |
-| **about: complex handlers** | `src/cache.c` - `About_config()`, `About_settings_page()`, `About_settings_apply()`, `Cache_stats()`, `a_Dicache_stats()` |
+| **about:config handler** | `src/proto_about.cc` - `About_config()`; all page code lives there and reads settings via the `Settings` class (`src/settings.hh`), defaults via `Settings::initDefaults()` |
+| **about: remaining legacy handlers** | `src/cache.c` - `About_settings_page()`, `About_settings_apply()`, `Cache_stats()`, `a_Dicache_stats()` (still use legacy `prefs`) |
 | **about: URL detection** | `src/capi.c` - `a_Capi_open_url()` |
 | **file: protocol handler** | `src/IO/file.c` - file: protocol implementation |
 | **file: URL detection** | `src/capi.c` - `a_Capi_open_url()` |

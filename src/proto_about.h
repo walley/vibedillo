@@ -25,10 +25,10 @@ Dstr *About_about(void);
 Dstr *About_dillo(void);
 Dstr *About_forbidden(void);
 Dstr *About_cookies(void);
+Dstr *About_config(void);   /* reads settings via the Settings class */
 
-/* about: content generators defined in cache.c (need prefs access) */
+/* about: content generators still defined in cache.c (legacy prefs) */
 Dstr *Cache_stats(void);
-Dstr *About_config(void);
 Dstr *About_settings_page(void);
 Dstr *About_settings_apply(const DilloUrl *url);
 Dstr *a_Dicache_stats(void);
