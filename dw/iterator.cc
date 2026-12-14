@@ -20,6 +20,7 @@
 
 
 #include "core.hh"
+#include "../lout/msg.h"
 #include <limits.h>
 
 using namespace lout;
@@ -568,7 +569,21 @@ DeepIterator::DeepIterator (Iterator *it)
             //printf ("\n");
 
             bool hasNext = it->next();
-            assert (hasNext);
+
+            if (!hasNext) {
+               /* The widget is not found in the parent's iterator: the
+                * widget hierarchy is inconsistent (e.g. OOF widgets whose
+                * generator is registered in a different mgr). This used to
+                * be an assert() and aborted the whole app on pages like
+                * root.cz. Leave the parent iterator exhausted and continue
+                * the upward walk instead of dying. */
+               _MSG_CRIT ("DeepIterator: widget %p (%s) not found in "
+                          "iterator of parent %p (%s)",
+                          (void*)w, w->getClassName (),
+                          (void*)getRespectiveParent (w),
+                          getRespectiveParent (w)->getClassName ());
+               break;
+            }
 
             if (it->getContent()->type & Content::ANY_WIDGET &&
                 it->getContent()->getWidget () == w)
@@ -620,19 +635,20 @@ int DeepIterator::compareTo (object::Comparable *other)
    // The Comparable interface does not define "uncomparable". Deep
    // iterators are only comparable if they belong to the same widget
    // tree, so have the same widget at the bottom at the
-   // stack. If this is not the case, we abort.
+   // stack. If this is not the case, we used to abort via assert();
+   // now we report and return "after" (1), which makes callers stop
+   // iterating instead of crashing.
 
-   assert (stack.size() > 0);
-   assert (otherDeepIterator->stack.size() > 0);
-
-   //printf ("Equal? The %s %p (of %p) and the %s %p (of %p)?\n",
-   //        stack.get(0)->getWidget()->getClassName(),
-   //        stack.get(0)->getWidget(), this,
-   //        otherDeepIterator->stack.get(0)->getWidget()->getClassName(),
-   //        otherDeepIterator->stack.get(0)->getWidget(), otherDeepIterator);
-
-   assert (stack.get(0)->getWidget()
-           == otherDeepIterator->stack.get(level)->getWidget());
+   if (stack.size() == 0 || otherDeepIterator->stack.size() == 0 ||
+       stack.get(0) == NULL || otherDeepIterator->stack.get(0) == NULL ||
+       stack.get(0)->getWidget() != otherDeepIterator->stack.get(0)->getWidget()) {
+      _MSG_CRIT ("DeepIterator::compareTo: iterators belong to different or "
+                 "empty widget trees (%p vs %p), returning 1",
+                 stack.size() > 0 ? (void*)stack.get(0) : NULL,
+                 otherDeepIterator->stack.size() > 0 ?
+                    (void*)otherDeepIterator->stack.get(0) : NULL);
+      return 1;
+   }
 
    while (stack.get(level)->getWidget ()
           == otherDeepIterator->stack.get(level)->getWidget ()) {
