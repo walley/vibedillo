@@ -145,8 +145,8 @@ int OOFFloatsMgr::Float::CompareGBAndExtIndex::compare (Object *o1, Object *o2)
                       "(a) generating blocks equal => %d - %d = %d",
                       f1->externalIndex, f2->externalIndex, r);
    } else {
-      TBInfo *t1 = oofm->getOOFAwareWidget (f1->generator),
-         *t2 = oofm->getOOFAwareWidget (f2->generator);
+      TBInfo *t1 = oofm->getOOFAwareWidgetWhenRegistered (f1->generator),
+         *t2 = oofm->getOOFAwareWidgetWhenRegistered (f2->generator);
       bool rdef = false;
 
       if (t1 == NULL || t2 == NULL) {
@@ -555,7 +555,7 @@ void OOFFloatsMgr::addWidgetInFlow (OOFAwareWidget *textblock,
 
    TBInfo *tbInfo =
       new TBInfo (this, textblock,
-                  parentBlock ? getOOFAwareWidget (parentBlock) : NULL,
+                  parentBlock ? getOOFAwareWidgetWhenRegistered (parentBlock) : NULL,
                   externalIndex);
    tbInfo->index = tbInfos->size();
 
@@ -572,7 +572,7 @@ int OOFFloatsMgr::addWidgetOOF (Widget *widget, OOFAwareWidget *generatingBlock,
 
    int subRef = 0;
 
-   TBInfo *tbInfo = getOOFAwareWidget (generatingBlock);
+   TBInfo *tbInfo = getOOFAwareWidgetWhenRegistered (generatingBlock);
    if (tbInfo == NULL) {
       /* The generating block is not registered in this mgr (possible with
        * nested OOF containers or flex containers as generators, root.cz);
@@ -634,7 +634,7 @@ void OOFFloatsMgr::calcWidgetRefSize (Widget *widget, Requisition *size)
 void OOFFloatsMgr::moveExternalIndices (OOFAwareWidget *generatingBlock,
                                         int oldStartIndex, int diff)
 {
-   TBInfo *tbInfo = getOOFAwareWidget (generatingBlock);
+   TBInfo *tbInfo = getOOFAwareWidgetWhenRegistered (generatingBlock);
    if (tbInfo == NULL)
       return;
    moveExternalIndices (tbInfo->leftFloats, oldStartIndex, diff);
