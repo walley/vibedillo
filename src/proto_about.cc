@@ -579,11 +579,12 @@ static const char *settings_css =
    "a { color: light-dark(#0066cc, #88aaff); }\n"
    "</style>\n";
 
-/* Build one section of the settings page. "networking" or "home". */
+/* Build one section of the settings page: "networking", "home" or "theme". */
 static Dstr *about_settings_page_section(const char *section)
 {
    const DilloPrefs *cur = Settings::prefs();
    bool home = (strcmp(section, "home") == 0);
+   bool theme = (strcmp(section, "theme") == 0);
 
    Dstr *s = dStr_new(
       "<!DOCTYPE HTML>\n"
@@ -599,17 +600,41 @@ static Dstr *about_settings_page_section(const char *section)
       "<td class=\"menu\">\n"
       "  <a%s href=\"about:settings\">Networking</a>\n"
       "  <a%s href=\"about:settings/home\">Home &amp; Startup</a>\n"
+      "  <a%s href=\"about:settings/theme\">Theme</a>\n"
       "</td>\n"
       "<td class=\"content\">\n",
-      home ? "" : " class=\"selected\"",
-      home ? " class=\"selected\"" : "");
+      (home || theme) ? "" : " class=\"selected\"",
+      home ? " class=\"selected\"" : "",
+      theme ? " class=\"selected\"" : "");
 
    /* One form, one Apply button per section: GET submit encodes all
     * fields into about:settings/apply?... and the handler applies every
     * pair. */
    dStr_append(s, "<form action=\"about:settings/apply\" method=\"get\">\n");
 
-   if (!home) {
+   if (theme) {
+      const char *scheme = cur->color_scheme ? cur->color_scheme : "auto";
+      bool dark = (dStrAsciiCasecmp(scheme, "dark") == 0);
+      bool light = (dStrAsciiCasecmp(scheme, "light") == 0);
+      bool automatic = (!dark && !light);
+      dStr_append(s,
+         "<h1>Theme</h1>\n"
+         "<p>Choose the color scheme used for web pages and internal pages.</p>\n"
+         "<table class=\"form\">\n");
+      dStr_sprintfa(s,
+         "<tr><td><input type=\"radio\" name=\"color_scheme\" value=\"auto\"%s>"
+         " Auto (follow system theme)</td></tr>\n"
+         "<tr><td><input type=\"radio\" name=\"color_scheme\" value=\"light\"%s>"
+         " Light</td></tr>\n"
+         "<tr><td><input type=\"radio\" name=\"color_scheme\" value=\"dark\"%s>"
+         " Dark</td></tr>\n",
+         automatic ? " checked" : "",
+         light ? " checked" : "",
+         dark ? " checked" : "");
+      dStr_append(s,
+         "<tr><td>Reload pages to apply the selected theme to content "
+         "that is already open.</td></tr>\n");
+   } else if (!home) {
       const char *hp = cur->http_proxy ? URL_STR(cur->http_proxy) : "";
       const char *hpu = cur->http_proxyuser ? cur->http_proxyuser : "";
       const char *np = cur->no_proxy ? cur->no_proxy : "";
@@ -680,6 +705,33 @@ Dstr *About_settings_page_home(void)
    return about_settings_page_section("home");
 }
 
+/* about:settings/theme — light/dark/automatic color scheme */
+Dstr *About_settings_page_theme(void)
+{
+   return about_settings_page_section("theme");
+}
+
+/* Refresh the runtime color scheme after changing it in about:settings.
+ * The explicit choices are immediate. Auto uses the desktop preference
+ * already detected at startup, or dark if none was available. */
+static void about_settings_update_color_scheme(void)
+{
+   const char *scheme = prefs.color_scheme ? prefs.color_scheme : "auto";
+
+   if (dStrAsciiCasecmp(scheme, "dark") == 0) {
+      prefs.effective_color_scheme = 2;
+   } else if (dStrAsciiCasecmp(scheme, "light") == 0) {
+      prefs.effective_color_scheme = 1;
+   } else if (prefs.detected_desktop_theme == 1 ||
+              prefs.detected_desktop_theme == 2) {
+      prefs.effective_color_scheme = prefs.detected_desktop_theme;
+   } else {
+      prefs.effective_color_scheme = 2;
+   }
+   _MSG("About_settings: color_scheme=%s, effective=%s\n", scheme,
+        prefs.effective_color_scheme == 1 ? "light" : "dark");
+}
+
 /* Apply settings submitted from the about:settings form (GET query):
  * update Settings::data, persist into the vibedillorc via
  * Settings::writeValue(), and mirror the form fields into the legacy
@@ -722,6 +774,10 @@ Dstr *About_settings_apply(const DilloUrl *url)
                } else if (strcmp(dname, "no_proxy") == 0) {
                   dFree(prefs.no_proxy);
                   prefs.no_proxy = dStrdup(dvalue);
+               } else if (strcmp(dname, "color_scheme") == 0) {
+                  dFree(prefs.color_scheme);
+                  prefs.color_scheme = dStrdup(dvalue);
+                  about_settings_update_color_scheme();
                }
                changed++;
                _MSG("About_settings_apply: %s=%s applied via Settings\n",
@@ -778,6 +834,8 @@ int proto_about_dispatcher(CacheEntry_t *entry, DilloWeb *web)
       s = About_settings_page();
    } else if (strcmp(path, "settings/home") == 0) {
       s = About_settings_page_home();
+   } else if (strcmp(path, "settings/theme") == 0) {
+      s = About_settings_page_theme();
    } else if (strcmp(path, "settings/apply") == 0) {
       s = About_settings_apply(entry->Url);
    } else if (strcmp(path, "splash") == 0) {

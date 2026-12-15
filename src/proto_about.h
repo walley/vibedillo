@@ -28,6 +28,7 @@ Dstr *About_cookies(void);
 Dstr *About_config(void);   /* reads settings via the Settings class */
 Dstr *About_settings_page(void);            /* Networking section */
 Dstr *About_settings_page_home(void);       /* "Home & Startup" section */
+Dstr *About_settings_page_theme(void);      /* Theme section */
 Dstr *About_settings_apply(const DilloUrl *url);
 
 /* about: cache/dicache stats still defined in cache.c */
