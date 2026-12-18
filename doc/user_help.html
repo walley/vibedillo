@@ -127,7 +127,6 @@ keywords. Generated for version 3.3.4.</p>
     <ul>
       <li><a href="#plugins">Plugins</a></li>
       <li><a href="#bug-meter">Bug meter</a></li>
-      <li><a href="#remote-control">Remote control</a></li>
       <li><a href="#custom-actions">Custom actions</a></li>
       <li><a href="#keyboard-shortcuts">Keyboard shortcuts</a></li>
     </ul>
@@ -493,26 +492,23 @@ page.
 
 <h2 id="configuration">Configuration</h2>
 
-<p>Dillo has <b>several configuration files</b> that control the behavior of the
-browser. Each configuration file is searched <em>first</em> in the
-<a href="file:~/.dillo"><code>~/.dillo</code></a> directory and,
-<em>if not found</em>, in the default system configuration directory (typically
-<code>/etc/dillo</code>).</p>
+<p>Vibedillo has <b>several configuration files</b> that control the behavior of
+the browser. Its user configuration is stored in the XDG-style
+<code>~/.config/vibedillo</code> directory. The main settings file is
+<a href="file:~/.config/vibedillo/vibedillorc"><code>~/.config/vibedillo/vibedillorc</code></a>;
+Vibedillo can also use the system configuration directory for defaults.</p>
 
 <p>Most configuration files can include comments by <em>starting</em> a line
 with the "<code>#</code>" symbol. Their specific syntax is described in the
 following sections.</p>
 
-<h3 id="dillorc">Dillorc</h3>
+<h3 id="dillorc">Vibedillorc</h3>
 
-<p>The main configuration of Dillo is controlled by the
-<a href="file:~/.dillo/dillorc"><code>dillorc</code></a> file.
-The list of all available options can be found in the system
-configuration file, typically 
-<a href="file:/etc/dillo/dillorc"><code>/etc/dillo/dillorc</code></a>. You may
-want to copy it into
-<a href="file:~/.dillo/dillorc"><code>~/.dillo/dillorc</code></a>
-and edit it to suit your needs.</p>
+<p>The main configuration of Vibedillo is controlled by the
+<a href="file:~/.config/vibedillo/vibedillorc"><code>vibedillorc</code></a> file.
+A commented copy with the built-in defaults is created in
+<code>~/.config/vibedillo/vibedillorc</code> when it does not exist. You can edit it
+directly or use <code>about:settings</code> to change supported settings.</p>
 
 The file is commented to describe what each option does. The default value for
 each option as well as other interesting values are also available as comments:
@@ -821,27 +817,12 @@ compliant with HTML standards.
 The bug meter is located at the lower right corner of Dillo. Use the left-click
 to see the messages, right-click for a menu to open other HTML validators.
 
-<h3 id="remote-control">Remote control</h3>
-<p>
-Dillo is built with support for remote control by default (can be disabled using
-the flag <code>--disable-control-socket</code> at configure time). When enabled,
-the <code>dilloc</code> program is also built, which allows the remote control
-of dillo given its PID using a UNIX socket. By default, the first process that
-replies is used. The environment variable <code>DILLO_PID</code> can be used to
-select which instance of dillo to use.
-
-<p>
-The dilloc program sends commands to dillo and prints the response in the
-standard output. Some commands can also read data from the standard input and
-write it to dillo. Use <code>dilloc help</code> to see which commands are
-available and their syntax.
-
 <h3 id="custom-actions">Custom actions</h3>
 <p>
 Users can define custom actions that execute arbitrary programs directly from
-Dillo's UI. The context menu that appears when clicking with the right mouse
+Vibedillo's UI. The context menu that appears when clicking with the right mouse
 button over a link or over the current page can be configured to show additional
-entries that will run programs defined in the dillorc configuration. The options
+entries that will run programs defined in the vibedillorc configuration. The options
 <code>link_action</code> and <code>page_action</code> define new entries
 for the link and page menu respectively, multiple entries can be configured by
 writing them multiple times.
@@ -854,26 +835,21 @@ executed with the <code>system()</code> function in the system shell, so it can
 include variables or pipes.
 
 <p>
-Dillo always sets the <code>DILLO_PID</code> environment variable, so that
-dilloc can select the correct Dillo process to query and manipulate the state of
-the browser (to use dilloc, the <a href="#remote-control">remote control</a>
-feature must be enabled at build time). Additionally, the following variables
-are set:
+Vibedillo sets the <code>DILLO_PID</code> environment variable to the browser
+process ID. Additionally, the following variables are set:
 <ul>
   <li>For link actions, <code>url</code> is set to the hyperlink href and
     <code>origin</code> to the current page URL that contains it.</li>
   <li>For page actions, <code>url</code> is set to the current page URL.
 </ul>
 <p>
-Some examples are included in the dillorc configuration and shown below:
+Some examples are included in the vibedillorc configuration and shown below:
 <pre>
 link_action="Echo variables:echo url=$url origin=$origin"
 link_action="Open in MPV:mpv $url"
 link_action="Open in Firefox:firefox $url"
 link_action="Open in Mupdf:f=$(mktemp -u /tmp/XXXX.pdf); curl $url -o $f &amp;&amp; mupdf $f"
 
-page_action="Reader mode:dilloc dump | rdrview -H | dilloc load"
-page_action="Mimic Chrome:curl_chrome136 -i --raw $url | dilloc rawload"
 </pre>
 
 <h3 id="keyboard-shortcuts">Keyboard shortcuts</h3>

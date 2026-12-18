@@ -9,8 +9,8 @@ vibedillo \- web browser
 .SH DESCRIPTION
 .PP
 Vibedillo is a lightweight graphical web browser that aims to be secure.
-It handles HTTP/HTTPS internally, and FILE, FTP, and
-DATA URIs are handled through a plugin system (dpi). Both FTP and
+It handles HTTP/HTTPS and FILE URIs internally, and FTP and
+DATA URIs are handled through a plugin system (dpi). FTP
 Vibedillo's download manager use the
 .BR wget (1)
 downloader.
@@ -88,7 +88,7 @@ Stored cookies
 .I ~/.config/vibedillo/cookiesrc
 Cookie settings
 .TP
-.I ~/.config/vibedillorc
+.I ~/.config/vibedillo/vibedillorc
 Configuration file.
 .TP
 .I ~/.config/vibedillo/domainrc
