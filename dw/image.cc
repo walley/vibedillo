@@ -235,6 +235,15 @@ void Image::sizeRequestSimpl (core::Requisition *requisition)
    requisition->ascent += boxOffsetY ();
    requisition->descent += boxRestHeight ();
 
+   if (strstr (getDebugLabel (), "svg"))
+      _MSG("SVGTRACE request-before label=%s root=%dx%d buf=%dx%d req=%dx%d "
+           "cssWidth=0x%x cssHeight=0x%x ratio=%g parent=%s avail=%d\n",
+           getDebugLabel (), buffer ? buffer->getRootWidth () : -1,
+           buffer ? buffer->getRootHeight () : -1, bufWidth, bufHeight,
+           requisition->width, requisition->ascent + requisition->descent,
+           getStyle()->width, getStyle()->height, ratio,
+           getParent () ? getParent ()->getClassName () : "none", getAvailWidth (false));
+
    DEBUG_MSG(1, "Image: initial requisition (with border): w=%d, h=%d\n",
          requisition->width, requisition->ascent + requisition->descent);
 
@@ -244,6 +253,10 @@ void Image::sizeRequestSimpl (core::Requisition *requisition)
 
    correctRequisition (requisition, core::splitHeightPreserveDescent, true,
                        true);
+
+   if (strstr (getDebugLabel (), "svg"))
+      _MSG("SVGTRACE request-after req=%dx%d\n", requisition->width,
+           requisition->ascent + requisition->descent);
 
    DEBUG_MSG(1, "Image: corrected requisition: w=%d, h=%d\n",
          requisition->width, requisition->ascent + requisition->descent);
@@ -303,6 +316,15 @@ void Image::sizeAllocateImpl (core::Allocation *allocation)
    int newBufWidth = allocation->width - boxDiffWidth ();
    int newBufHeight =
       allocation->ascent + allocation->descent - boxDiffHeight ();
+
+   if (strstr (getDebugLabel (), "svg"))
+      _MSG("SVGTRACE allocate label=%s root=%dx%d buf=%dx%d final=%dx%d "
+           "newbuf=%dx%d ratio=%g cssWidth=0x%x cssHeight=0x%x parent=%s\n",
+           getDebugLabel (), buffer ? buffer->getRootWidth () : -1,
+           buffer ? buffer->getRootHeight () : -1, bufWidth, bufHeight,
+           allocation->width, allocation->ascent + allocation->descent,
+           newBufWidth, newBufHeight, ratio, getStyle()->width,
+           getStyle()->height, getParent () ? getParent ()->getClassName () : "none");
 
    if (buffer && newBufWidth > 0 && newBufHeight > 0 &&
        // Save some time when size did not change:
@@ -537,6 +559,14 @@ void Image::setBuffer (core::Imgbuf *buffer, bool resize)
 
    if (bufWidth)
       this->ratio = (float) bufWidth / (float) bufHeight;
+
+   if (strstr (getDebugLabel (), "svg"))
+      _MSG("SVGTRACE setBuffer label=%s root=%dx%d buf=%dx%d ratio=%g "
+           "cssWidth=0x%x cssHeight=0x%x parent=%s\n", getDebugLabel (),
+           buffer->getRootWidth (), buffer->getRootHeight (), bufWidth,
+           bufHeight, ratio, getStyle () ? getStyle()->width : 0,
+           getStyle () ? getStyle()->height : 0,
+           getParent () ? getParent ()->getClassName () : "none");
 
    DBG_OBJ_ASSOC_CHILD (this->buffer);
    DBG_OBJ_SET_NUM ("bufWidth", bufWidth);

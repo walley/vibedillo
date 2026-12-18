@@ -3,12 +3,7 @@
 ## Project Overview
 Vibedillo is a fork of Dillo 3.x - a lightweight, fast web browser written in C++ using FLTK.
 
-### Key Changes from Dillo
-- **Package name**: `vibedillo` (was `dillo`)
-- **Config dir**: `~/.config/vibedillo` (XDG standard, was `~/.dillo`)
-- **Config file**: `vibedillorc` (was `dillorc`)
 - **Version**: 3.3.4
-- **Window title**: "vibedillo:" (was "Dillo:")
 
 ## Major Features Implemented
 
@@ -55,7 +50,7 @@ Do NOT change user config, ask user if you need change
    - `src/IO/Makefile.am`: `file.c` in `libDiof_a_SOURCES`
    - `file.dpi` plugin removed from `dpi/Makefile.am` and `dpid/dpidrc.in`
 
-5. **All dillo references renamed** to vibedillo in strings/UI
+5. Use SIGUSR2 signal to capture screenshot of rendered page
 
 ## Key Source Locations
 
@@ -88,9 +83,6 @@ cd /home/walley/git/vibedillo
 ./configure && make
 ```
 
-
-Options: `auto` (default), `light`, `dark`
-
 ## Architecture Notes
 
 - **Style Engine**: Parses user agent, user, and author stylesheets with cascade. `computeWordStyle()` derives word (inline text) styles from element styles: borders propagate to words only for genuinely inline elements — HTML table-internal tags (table/tr/td/th, which default to `display:inline` since tables are tag-driven) are excluded so a bordered cell draws one box via the cell widget, not a box per word. CSS `:hover` on links is applied link-wide (all words sharing `x_link`) in `dw/textblock.cc` (`applyHoverToLink()`).
@@ -100,4 +92,4 @@ Options: `auto` (default), `light`, `dark`
 - **Rendering**: Cairo-based via FLTK widgets
 - **about: protocol**: Internal URL scheme - no DPI plugin needed. URL detected in `capi.c` by scheme, marked as internal in `a_Cache_open_url()` (`cache.c`), routed to `proto_about_dispatcher()` in `src/proto_about.cc` which dispatches by path to content generators (all in `proto_about.cc`, plus cache stats in `cache.c`/`dicache.c`) and injects HTML into cache entry with `text/html` type for HTML parser processing.
 - **file: protocol**: Internal URL scheme handled in-process - no DPI plugin needed. `Capi_url_uses_dpi()` in `capi.c` excludes `file:`, then `a_Capi_open_url()` calls `a_File_inject_url()` in `src/IO/file.c` which reads the local file/directory and injects content into cache with proper MIME type. The old `file.dpi` plugin is no longer needed.
-- **Debug output** (IMPORTANT convention — keep as much debug output as possible, do NOT remove debug prints): Set `VIBEDILLO_DEBUG` environment variable to enable debug output (levels: `1`=normal, `2`=verbose). `_MSG()`/`_MSG_WARN()`/`_MSG_HTTP()` (level 1) and `_MSG_VERBOSE()` (level 2) are kept in the code and gated at runtime on `VIBEDILLO_DEBUG` (self-contained `getenv()` check in `src/msg.h` and `lout/msg.h`, so no extra link dependencies); `DBG()`/`DBG_VERBOSE()` use `vibedillo_debug_enabled` in `src/prefs.c`. Policy: add debug prints liberally — structural events (widget creation, layout passes, CSS property application, HTML wiring decisions) go to level 1 (`_MSG`), while only EXCESSIVE prints (per-item/per-word/per-pixel/mouse-move spam, repeated per-element property dumps) go to level 2 (`_MSG_VERBOSE`). Never delete existing debug prints when refactoring; at most demote spammy ones from `_MSG` to `_MSG_VERBOSE`. Note: enabling `_MSG` can expose latent NULL derefs inside debug prints themselves (e.g. `a_Image_unref()` was fixed to check for NULL first). Also beware side effects inside macro arguments: `MAX(a,b)` from `dlib/dlib.h` may evaluate `b` twice — never put `idx++` inside `MAX(...)`.
+- **Debug output** (IMPORTANT convention — keep as much debug output as possible, do NOT remove debug prints): Set `VIBEDILLO_DEBUG` environment variable to enable debug output (levels: `1` = normal, `2` = verbose). `_MSG()`/`_MSG_WARN()`/`_MSG_HTTP()` (level 1) and `_MSG_VERBOSE()` (level 2) are kept in the code and gated at runtime on `VIBEDILLO_DEBUG` (self-contained `getenv()` check in `src/msg.h` and `lout/msg.h`, so no extra link dependencies); `DBG()`/`DBG_VERBOSE()` use `vibedillo_debug_enabled` in `src/prefs.c`. Policy: add debug prints liberally — structural events (widget creation, layout passes, CSS property application, HTML wiring decisions) go to level 1 (`_MSG`), while only EXCESSIVE prints (per-item/per-word/per-pixel/mouse-move spam, repeated per-element property dumps) go to level 2 (`_MSG_VERBOSE`). Never delete existing debug prints when refactoring; at most demote spammy ones from `_MSG` to `_MSG_VERBOSE`. Note: enabling `_MSG` can expose latent NULL derefs inside debug prints themselves (e.g. `a_Image_unref()` was fixed to check for NULL first). Also beware side effects inside macro arguments: `MAX(a,b)` from `dlib/dlib.h` may evaluate `b` twice — never put `idx++` inside `MAX(...)`.

@@ -798,11 +798,13 @@ void Flex::sizeRequestSimpl (core::Requisition *requisition)
        st->display == core::style::DISPLAY_LIST_ITEM ||
        st->display == core::style::DISPLAY_TABLE);
 
-   /* Measure with the available width when known, so that items shrink
-    * (and e.g. wrap) already at request time and the requisition height
-    * is correct. */
+   /* Measure with the available content width when known, so that items
+    * shrink (and e.g. wrap) already at request time and the requisition
+    * height is correct. getAvailWidth() returns the outer margin-box
+    * width, so subtract boxDiffWidth() for calcLayout(). */
    int availW = getAvailWidth (true);
-   calcLayout (availW >= 0 ? availW : -1, -1, true);
+   int contentW = availW >= 0 ? misc::max (availW - boxDiffWidth (), 0) : -1;
+   calcLayout (contentW, -1, true);
 
    int dir = st ? st->flexDirection : (int) FLEX_DIRECTION_ROW;
    bool row = (dir == FLEX_DIRECTION_ROW || dir == FLEX_DIRECTION_ROW_REVERSE);
@@ -813,11 +815,11 @@ void Flex::sizeRequestSimpl (core::Requisition *requisition)
                                                : calcContentCross);
    if (blockLevel) {
       /* A block-level flex container (display:flex) has width:auto as a
-       * block-level box, i.e. its width is exactly the available width
-       * (content may overflow, it does not widen the box) — like
+       * block-level box, i.e. its width is exactly the available outer
+       * width (content may overflow, it does not widen the box) — like
        * Textblock uses lineBreakWidth. (inline-flex stays shrink-to-fit.) */
       if (availW >= 0)
-         requisition->width = boxDiffWidth () + availW;
+         requisition->width = misc::max (availW, boxDiffWidth ());
    }
    requisition->ascent = boxDiffHeight () + (row ? calcContentCross
                                                  : calcContentMain);

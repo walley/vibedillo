@@ -176,7 +176,7 @@ void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
    NSVGimage *nimg;
    char *str;
    unsigned width, height, stride;
-   unsigned char *dest, *line;
+   unsigned char *dest;
    void *imgbuf;
    int i, j;
    float rasterScale = 1.0f;
@@ -257,23 +257,14 @@ void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
                    dest, width, height, stride);
    nsvgDelete(nimg);
 
-   /* Create Imgbuf via C API and fill with RGB data (alpha on white) */
-   imgbuf = a_Imgbuf_new(layout, DILLO_IMG_TYPE_RGB, width, height, 1/2.2);
-   line = dNew(unsigned char, width * 3);
-   for (i = 0; i < (int)height; i++) {
-      for (j = 0; j < (int)width; j++) {
-         unsigned r = dest[i * stride + 4 * j + 0];
-         unsigned g = dest[i * stride + 4 * j + 1];
-         unsigned b = dest[i * stride + 4 * j + 2];
-         unsigned a = dest[i * stride + 4 * j + 3];
-         line[3*j+0] = (unsigned char)((r * a + 255 * (255 - a)) / 255);
-         line[3*j+1] = (unsigned char)((g * a + 255 * (255 - a)) / 255);
-         line[3*j+2] = (unsigned char)((b * a + 255 * (255 - a)) / 255);
-      }
-      a_Imgbuf_update(imgbuf, line, DILLO_IMG_TYPE_RGB, NULL, width, height, i);
-   }
+   /* Preserve transparency. Inline SVG icons are frequently transparent;
+    * compositing them onto white here creates opaque rectangles over the
+    * page (especially before their final CSS size is known). */
+   imgbuf = a_Imgbuf_new(layout, DILLO_IMG_TYPE_RGBA, width, height, 1/2.2);
+   for (i = 0; i < (int)height; i++)
+      a_Imgbuf_update(imgbuf, dest + i * stride, DILLO_IMG_TYPE_RGBA,
+                      NULL, width, height, i);
    dFree(dest);
-   dFree(line);
 
    if (out_width) *out_width = width;
    if (out_height) *out_height = height;

@@ -1944,9 +1944,10 @@ Style * StyleEngine::computeWordStyle (Style *s) {
    attrs.valign = s->valign;
 
    /* Borders of inline elements apply to their words, but (per CSS)
-    * do not affect the line height. Block-level elements draw their
-    * border as part of the widget box, so it must not be repeated for
-    * every word (which would draw a border above each line of text). */
+    * do not affect the line height. Block-level elements (including
+    * inline-block) draw their border as part of the widget box, so it
+    * must not be repeated for every word (which would draw a border
+    * above each line of text). */
    if (s->display == DISPLAY_INLINE) {
       /* HTML table-internal tags (table, tr, td, th) default to
        * display:inline because tables are driven by tag handlers, but

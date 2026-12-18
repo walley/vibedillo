@@ -1562,15 +1562,27 @@ void Textblock::drawWord (Line *line, int wordIndex1, int wordIndex2,
       && (words->getRef(wordIndex2)->flags & Word::DIV_CHAR_AT_EOL);
 
    if (style->hasBackground () || style->hasBorder ()) {
-      int w = 0;
-      for (int i = wordIndex1; i <= wordIndex2; i++)
-         w += words->getRef(i)->size.width;
-      w += words->getRef(wordIndex2)->hyphenWidth;
-      /* Draws border and background of inline elements. Per CSS, the
-       * border of an inline box does not affect the line height; it may
-       * overlap adjacent lines. */
-      drawBox (view, style, area, xWidget, yWidgetBase - line->borderAscent,
-               w, line->borderAscent + line->borderDescent, false);
+      // Inline-block elements draw their border as a widget box (block level),
+      // not per-word. Skip per-word border drawing for inline-block.
+      if (style->display != core::style::DISPLAY_INLINE_BLOCK &&
+          style->display != core::style::DISPLAY_BLOCK &&
+          style->display != core::style::DISPLAY_LIST_ITEM &&
+          style->display != core::style::DISPLAY_FLEX &&
+          style->display != core::style::DISPLAY_INLINE_FLEX &&
+          style->display != core::style::DISPLAY_GRID &&
+          style->display != core::style::DISPLAY_INLINE_GRID &&
+          style->display != core::style::DISPLAY_TABLE &&
+          style->display != core::style::DISPLAY_INLINE_TABLE) {
+         int w = 0;
+         for (int i = wordIndex1; i <= wordIndex2; i++)
+            w += words->getRef(i)->size.width;
+         w += words->getRef(wordIndex2)->hyphenWidth;
+         /* Draws border and background of inline elements. Per CSS, the
+          * border of an inline box does not affect the line height; it may
+          * overlap adjacent lines. */
+         drawBox (view, style, area, xWidget, yWidgetBase - line->borderAscent,
+                  w, line->borderAscent + line->borderDescent, false);
+      }
    }
 
    if (wordIndex1 == wordIndex2 && !drawHyphen) {

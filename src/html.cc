@@ -3760,11 +3760,6 @@ static void Html_tag_open_svg(DilloHtml *html, const char *tag, int tagsize)
    dStr_append_c(html->Stash, '\n');
    S_TOP(html)->parse_mode = DILLO_HTML_PARSE_MODE_VERBATIM;
 
-   /* Per SVG2, width/height default to "auto" which computes to 100% of
-    * the containing block (height then follows the viewBox aspect ratio).
-    * Browsers rely on this for sizeless inline icons (e.g. inside a
-    * 20px-wide <a>); without it the svg would render at the raw raster
-    * buffer size. CSS (style attr / stylesheets) overrides this hint. */
    if (!(attrbuf = a_Html_get_attr(html, tag, tagsize, "width"))) {
       CssLength l = CSS_CREATE_LENGTH(1.0, CSS_LENGTH_TYPE_PERCENTAGE);
       html->styleEngine->setNonCssHint(CSS_PROPERTY_WIDTH,
@@ -5015,6 +5010,10 @@ static void Html_display_flex_item(DilloHtml *html)
    a_Html_set_widget_label (html, textblock);
    StyleAttrs attrs = *(html->style ());
    attrs.display = DISPLAY_BLOCK;
+   /* CSS flex items cannot float. Keeping FLOAT_LEFT/RIGHT here would
+    * make Flex::add() treat the item as out-of-flow, leaving the flex
+    * container empty and collapsing its height. */
+   attrs.vloat = FLOAT_NONE;
    Style *style = Style::create (&attrs);
 
    {
@@ -5050,6 +5049,9 @@ static void Html_display_flex_item(DilloHtml *html)
  */
 static void Html_display_flex_container(DilloHtml *html, bool inlineFlex)
 {
+   DilloHtmlState *cont = html->stack->getRef(html->stack->size() - 2);
+   bool flex_parent = cont->flex_container && cont->flex;
+
    dw::Flex *flex = new dw::Flex ();
    a_Html_set_widget_label (html, flex);
 
@@ -5059,10 +5061,22 @@ static void Html_display_flex_container(DilloHtml *html, bool inlineFlex)
         flex->getDebugLabel (), (int) fattrs.width, fattrs.flexDirection,
         fattrs.flexWrap, fattrs.justifyContent, fattrs.alignItems,
         fattrs.alignContent, (int) fattrs.gapRow, (int) fattrs.gapColumn);
-   fattrs.display = inlineFlex ? DISPLAY_INLINE_BLOCK : DISPLAY_BLOCK;
+   /* A flex container nested directly inside another flex container is
+    * itself a blockified flex item and is added straight to the parent
+    * dw::Flex (without an intermediate wrapper Textblock, which would
+    * duplicate its border/padding/margin/background). */
+   if (flex_parent) {
+      fattrs.display = DISPLAY_BLOCK;
+      fattrs.vloat = FLOAT_NONE;
+   } else {
+      fattrs.display = inlineFlex ? DISPLAY_INLINE_BLOCK : DISPLAY_BLOCK;
+   }
    Style *fstyle = Style::create (&fattrs);
 
-   if (inlineFlex) {
+   if (flex_parent) {
+      flex->setStyle (fstyle);
+      ((dw::Flex*)cont->flex)->add (flex);
+   } else if (inlineFlex) {
       HT2TB(html)->addWidget (flex, fstyle);
       HT2TB(html)->addBreakOption (html->style (), false);
    } else {
@@ -5095,8 +5109,13 @@ static void Html_flex_ensure_anon_item(DilloHtml *html, int contIdx)
    Textblock *textblock = new Textblock (prefs.limit_text_width);
    textblock->setDebugLabel ("(anon flex item)");
    StyleAttrs attrs = *(html->style ());
+   /* Anonymous flex items only inherit inheritable CSS properties;
+    * non-inherited box properties (border, border-radius, padding,
+    * background, sizing, positioning, etc.) belong on the flex
+    * container and must not be duplicated here. */
+   attrs.resetValues ();
    attrs.display = DISPLAY_BLOCK;
-   attrs.margin.setVal (0);
+   attrs.zIndex = Z_INDEX_AUTO;
    Style *style = Style::create (&attrs);
    textblock->setStyle (style);
    style->unref ();
@@ -5558,11 +5577,6 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                break;
             case DISPLAY_FLEX:
             case DISPLAY_INLINE_FLEX:
-               /* A flex container nested in a flex container is itself a
-                * flex item (blockified); its own children are flex items
-                * of the nested container. */
-               if (flex_parent)
-                  Html_display_flex_item(html);
                Html_display_flex_container(html,
                                            disp == DISPLAY_INLINE_FLEX);
                break;
@@ -5898,41 +5912,48 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
                token_start = buf_index;
             } else
                buf_index = bufsize;
-         } else {
+                  } else {
             /* Tag: search end of tag (skipping over quoted strings) */
             html->CurrOfs = html->Start_Ofs + token_start;
 
             while ( buf_index < bufsize ) {
                buf_index++;
-               buf_index += strcspn(buf + buf_index, ">\"'<");
+               /* Scan until we hit a special character: > " ' <
+                * We need to track quote state to handle attributes like
+                * srcdoc="<script>...</script>" correctly.
+                */
+               while (buf_index < bufsize) {
+                  char c = buf[buf_index];
+                  if (c == '>' || c == '"' || c == '\'' || c == '<')
+                     break;
+                  buf_index++;
+               }
                if ((ch = buf[buf_index]) == '>') {
                   break;
-               } else if (ch == '"' || ch == '\'') {
+               } else if (ch == 34 || ch == 39) {
                   /* Skip over quoted string */
                   buf_index++;
-                  buf_index += strcspn(buf + buf_index,
-                                       (ch == '"') ? "\">" : "'>");
-                  if (buf[buf_index] == '>') {
-                     /* Unterminated string value? Let's look ahead and test:
-                      * (<: unterminated, closing-quote: terminated) */
-                     int offset = buf_index + 1;
-                     offset += strcspn(buf + offset,
-                                       (ch == '"') ? "\"<" : "'<");
-                     if (buf[offset] == ch || !buf[offset]) {
-                        buf_index = offset;
-                     } else {
-                        BUG_MSG("Attribute lacks closing quote.");
+                  /* Scan for the closing quote, tracking nested same quotes */
+                  char quote = ch;
+                  /* Scan for the closing quote ONLY.
+                   * Do NOT break on '>' or '<' inside quotes - they're part of
+                   * the attribute value (e.g., srcdoc="<script>...</script>") */
+                  while (buf_index < bufsize) {
+                     char c = buf[buf_index];
+                     if (c == quote)
                         break;
-                     }
+                     buf_index++;
                   }
-               } else if (ch == '<') {
-                  /* unterminated tag detected */
-                  p = dStrndup(buf+token_start+1,
-                               strcspn(buf+token_start+1, " <\n\r\t"));
-                  BUG_MSG("<%s> lacks its closing '>'.", p);
-                  dFree(p);
-                  --buf_index;
-                  break;
+                  if (buf[buf_index] == quote) {
+                     /* Found closing quote - do not increment here,
+                      * the main loop's buf_index++ will advance past it */
+                     continue;
+                  } else {
+                     /* Should not reach here - we only break on closing quote now.
+                      * If we hit end of buffer, it's an unclosed quote. */
+                     BUG_MSG("Attribute lacks closing quote.");
+                     break;
+                  }
                }
             }
             if (buf_index < bufsize) {
