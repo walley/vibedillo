@@ -25,6 +25,7 @@
 #include <FL/fl_draw.H>
 
 #include <stdio.h>
+#include <sys/time.h>
 #include "../lout/msg.h"
 #include "../lout/misc.hh"
 
@@ -96,6 +97,10 @@ void FltkViewBase::setBufferedDrawing (bool b) {
 void FltkViewBase::draw ()
 {
    int d = damage ();
+   struct timeval drawStart, drawEnd;
+   gettimeofday (&drawStart, NULL);
+   MSG ("FltkViewBase::draw start damage=0x%x view=%d,%d %dx%d\n",
+        d, x (), y (), w (), h ());
 
    if ((d & FL_DAMAGE_USER1) && !(d & FL_DAMAGE_EXPOSE)) {
       lout::container::typed::Iterator <core::Rectangle> it;
@@ -128,18 +133,33 @@ void FltkViewBase::draw ()
          drawRegion.clear ();
       }
    }
+
+   gettimeofday (&drawEnd, NULL);
+   MSG ("FltkViewBase::draw end damage=0x%x elapsed=%lldus\n", damage (),
+        (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
+        (drawEnd.tv_usec - drawStart.tv_usec));
 }
 
 void FltkViewBase::draw (const core::Rectangle *rect,
                          DrawType type)
 {
+   struct timeval drawStart, drawEnd;
+   gettimeofday (&drawStart, NULL);
+   MSG ("FltkViewBase::draw(area) start type=%d canvas=%d,%d %dx%d\n",
+        (int) type, rect->x, rect->y, rect->width, rect->height);
    int X = translateCanvasXToViewX (rect->x);
    int Y = translateCanvasYToViewY (rect->y);
    int W, H;
 
    // fl_clip_box() can't handle values greater than SHRT_MAX!
-   if (X > x () + w () || Y > y () + h ())
+   if (X > x () + w () || Y > y () + h ()) {
+      gettimeofday (&drawEnd, NULL);
+      MSG ("FltkViewBase::draw(area) end skipped=outside view "
+           "elapsed=%lldus\n",
+           (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
+           (drawEnd.tv_usec - drawStart.tv_usec));
       return;
+   }
 
    W = X + rect->width > x () + w () ? x () + w () - X : rect->width;
    H = Y + rect->height > y () + h () ? y () + h () - Y : rect->height;
@@ -149,13 +169,18 @@ void FltkViewBase::draw (const core::Rectangle *rect,
    core::Rectangle r (translateViewXToCanvasX (X),
                       translateViewYToCanvasY (Y), W, H);
 
-   if (r.isEmpty ())
+   if (r.isEmpty ()) {
+      gettimeofday (&drawEnd, NULL);
+      MSG ("FltkViewBase::draw(area) end skipped=empty clip "
+           "view=%d,%d %dx%d elapsed=%lldus\n", X, Y, W, H,
+           (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
+           (drawEnd.tv_usec - drawStart.tv_usec));
       return;
+   }
 
    exposeArea = &r;
 
-   _MSG_VERBOSE("FltkViewBase::draw rect=%d,%d %dx%d type=%d -> clip %d,%d %dx%d canvas r=%d,%d %dx%d\n",
-        rect->x, rect->y, rect->width, rect->height, (int) type,
+   MSG ("FltkViewBase::draw(area) clip view=%d,%d %dx%d canvas=%d,%d %dx%d\n",
         X, Y, W, H, r.x, r.y, r.width, r.height);
 
    if (type == DRAW_BUFFERED && backBuffer && !backBufferInUse) {
@@ -188,6 +213,10 @@ void FltkViewBase::draw (const core::Rectangle *rect,
    //fl_rect(X, Y, W, H);
 
    exposeArea = NULL;
+   gettimeofday (&drawEnd, NULL);
+   MSG ("FltkViewBase::draw(area) end type=%d elapsed=%lldus\n", (int) type,
+        (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
+        (drawEnd.tv_usec - drawStart.tv_usec));
 }
 
 void FltkViewBase::drawChildWidgets () {
@@ -511,6 +540,15 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
                                   bool filled,
                                   int X, int Y, int width, int height)
 {
+   struct timeval drawStart, drawEnd;
+   int alpha = ((FltkColor*)color)->alpha;
+   bool traceAlpha = filled && alpha < 255;
+   if (traceAlpha) {
+      gettimeofday (&drawStart, NULL);
+      MSG ("FltkViewBase::drawRectangle start rect=%d,%d %dx%d "
+           "shading=%d alpha=%d\n",
+           X, Y, width, height, (int) shading, alpha);
+   }
    fl_color(((FltkColor*)color)->colors[shading]);
    if (width < 0) {
       X += width;
@@ -538,9 +576,14 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
    y2 = translateCanvasYToViewY (y2);
 
    if (filled) {
-      int alpha = ((FltkColor*)color)->alpha;
-      if (alpha == 0)
+      if (alpha == 0) {
+         gettimeofday (&drawEnd, NULL);
+         MSG ("FltkViewBase::drawRectangle end skipped=transparent "
+              "elapsed=%lldus\n",
+              (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
+              (drawEnd.tv_usec - drawStart.tv_usec));
          return;
+      }
       if (alpha < 255) {
          /* FLTK's fl_rectf does not alpha-blend, so read back the
           * destination pixels (clipped to the widget, clip stack, and
@@ -562,21 +605,40 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
             cy1 = lout::misc::min (cy1, ey0 + exposeArea->height);
          }
          int cw = cx1 - cx0, ch = cy1 - cy0;
+         MSG ("FltkViewBase::drawRectangle alpha-clip=%d,%d %dx%d "
+              "pixels=%lld\n", cx0, cy0, cw, ch,
+              (long long) cw * ch);
          if (cw > 0 && ch > 0) {
+            struct timeval stageStart, stageEnd;
+            long long readUs, blendUs, writeUs;
             Fl_Color fc = ((FltkColor*)color)->colors[shading];
             int sr = (fc >> 24) & 0xff;
             int sg = (fc >> 16) & 0xff;
             int sb = (fc >> 8) & 0xff;
             int ia = 255 - alpha;
             uchar *dst = new uchar[cw * ch * 3];
+            gettimeofday (&stageStart, NULL);
             fl_read_image (dst, cx0, cy0, cw, ch, 0);
+            gettimeofday (&stageEnd, NULL);
+            readUs = (long long)(stageEnd.tv_sec - stageStart.tv_sec) *
+                     1000000 + (stageEnd.tv_usec - stageStart.tv_usec);
+            gettimeofday (&stageStart, NULL);
             for (int i = 0; i < cw * ch; i++) {
                uchar *dp = dst + i * 3;
                dp[0] = (uchar)((sr * alpha + dp[0] * ia) / 255);
                dp[1] = (uchar)((sg * alpha + dp[1] * ia) / 255);
                dp[2] = (uchar)((sb * alpha + dp[2] * ia) / 255);
             }
+            gettimeofday (&stageEnd, NULL);
+            blendUs = (long long)(stageEnd.tv_sec - stageStart.tv_sec) *
+                      1000000 + (stageEnd.tv_usec - stageStart.tv_usec);
+            gettimeofday (&stageStart, NULL);
             fl_draw_image (dst, cx0, cy0, cw, ch, 3, cw * 3);
+            gettimeofday (&stageEnd, NULL);
+            writeUs = (long long)(stageEnd.tv_sec - stageStart.tv_sec) *
+                      1000000 + (stageEnd.tv_usec - stageStart.tv_usec);
+            MSG ("FltkViewBase::drawRectangle alpha-time read=%lldus "
+                 "blend=%lldus write=%lldus\n", readUs, blendUs, writeUs);
             delete[] dst;
          }
       } else {
@@ -584,6 +646,14 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
       }
    } else
       fl_rect (x1, y1, x2 - x1, y2 - y1);
+
+   if (traceAlpha) {
+      gettimeofday (&drawEnd, NULL);
+      MSG ("FltkViewBase::drawRectangle end viewRect=%d,%d %dx%d "
+           "elapsed=%lldus\n", x1, y1, x2 - x1, y2 - y1,
+           (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
+           (drawEnd.tv_usec - drawStart.tv_usec));
+   }
 }
 
 void FltkViewBase::drawArc (core::style::Color *color,
