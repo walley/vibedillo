@@ -26,6 +26,7 @@
 
 #include <stdio.h>
 #include "../lout/msg.h"
+#include "../lout/misc.hh"
 
 using namespace lout::object;
 using namespace lout::container::typed;
@@ -536,9 +537,52 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
    x2 = translateCanvasXToViewX (x2);
    y2 = translateCanvasYToViewY (y2);
 
-   if (filled)
-      fl_rectf (x1, y1, x2 - x1, y2 - y1);
-   else
+   if (filled) {
+      int alpha = ((FltkColor*)color)->alpha;
+      if (alpha == 0)
+         return;
+      if (alpha < 255) {
+         /* FLTK's fl_rectf does not alpha-blend, so read back the
+          * destination pixels (clipped to the widget, clip stack, and
+          * active exposeArea/backbuffer) and composite manually. */
+         int clX, clY, clW, clH;
+         fl_clip_box (x(), y(), w(), h(), clX, clY, clW, clH);
+         int cx0 = lout::misc::max (x1, lout::misc::max (clX, x()));
+         int cy0 = lout::misc::max (y1, lout::misc::max (clY, y()));
+         int cx1 = lout::misc::min (x2,
+                                    lout::misc::min (clX + clW, x() + w()));
+         int cy1 = lout::misc::min (y2,
+                                    lout::misc::min (clY + clH, y() + h()));
+         if (exposeArea) {
+            int ex0 = translateCanvasXToViewX (exposeArea->x);
+            int ey0 = translateCanvasYToViewY (exposeArea->y);
+            cx0 = lout::misc::max (cx0, ex0);
+            cy0 = lout::misc::max (cy0, ey0);
+            cx1 = lout::misc::min (cx1, ex0 + exposeArea->width);
+            cy1 = lout::misc::min (cy1, ey0 + exposeArea->height);
+         }
+         int cw = cx1 - cx0, ch = cy1 - cy0;
+         if (cw > 0 && ch > 0) {
+            Fl_Color fc = ((FltkColor*)color)->colors[shading];
+            int sr = (fc >> 24) & 0xff;
+            int sg = (fc >> 16) & 0xff;
+            int sb = (fc >> 8) & 0xff;
+            int ia = 255 - alpha;
+            uchar *dst = new uchar[cw * ch * 3];
+            fl_read_image (dst, cx0, cy0, cw, ch, 0);
+            for (int i = 0; i < cw * ch; i++) {
+               uchar *dp = dst + i * 3;
+               dp[0] = (uchar)((sr * alpha + dp[0] * ia) / 255);
+               dp[1] = (uchar)((sg * alpha + dp[1] * ia) / 255);
+               dp[2] = (uchar)((sb * alpha + dp[2] * ia) / 255);
+            }
+            fl_draw_image (dst, cx0, cy0, cw, ch, 3, cw * 3);
+            delete[] dst;
+         }
+      } else {
+         fl_rectf (x1, y1, x2 - x1, y2 - y1);
+      }
+   } else
       fl_rect (x1, y1, x2 - x1, y2 - y1);
 }
 

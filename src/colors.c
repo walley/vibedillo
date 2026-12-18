@@ -215,7 +215,11 @@ static const struct key {
 #define NCOLORS   (sizeof(color_keyword) / sizeof(color_keyword[0]))
 
 /**
- * Parse a color in hex (RRGGBB) or (RGB).
+ * Parse a color in hex (RRGGBB, RGB, RRGGBBAA, or RGBA).
+ *
+ * Opaque colors use 0x00RRGGBB; non-opaque colors store transparency
+ * (255 - alpha) in bits 24..31 (with alpha == 0 mapped to 0xff000000 so
+ * it never collides with the -1 error sentinel).
  *
  * @return
  *  - parsed color if successful (err = 0),
@@ -224,17 +228,36 @@ static const struct key {
 static int32_t Color_parse_hex (const char *s, int32_t default_color, int *err)
 {
   int32_t ret_color;
+  unsigned long uv;
   char *tail;
 
   *err = 1;
-  ret_color = strtol(s, &tail, 16);
-  if (tail - s == 6)
+  if (!dIsxdigit(*s))
+     return default_color;
+
+  uv = strtoul(s, &tail, 16);
+  if (tail - s == 6) {
      *err = 0;
-  else if (tail - s == 3) {       /* #RGB as allowed by CSS */
+     ret_color = (int32_t)uv;
+  } else if (tail - s == 3) {       /* #RGB as allowed by CSS */
      *err = 0;
-         ret_color = ((ret_color & 0xf00) << 12) | ((ret_color & 0xf00) << 8) |
-                     ((ret_color & 0x0f0) << 8)  | ((ret_color & 0x0f0) << 4) |
-                     ((ret_color & 0x00f) << 4)  | ((ret_color & 0x00f) << 0);
+     ret_color = ((uv & 0xf00) << 12) | ((uv & 0xf00) << 8) |
+                 ((uv & 0x0f0) << 8)  | ((uv & 0x0f0) << 4) |
+                 ((uv & 0x00f) << 4)  | ((uv & 0x00f) << 0);
+  } else if (tail - s == 4) {       /* #RGBA (CSS Color 4) */
+     int32_t rgb = ((uv & 0xf000) << 8) | ((uv & 0xf000) << 4) |
+                   ((uv & 0x0f00) << 4) | ((uv & 0x0f00) << 0) |
+                   ((uv & 0x00f0) << 0) | ((uv & 0x00f0) >> 4);
+     int alpha = (int)((uv & 0x000f) * 0x11);
+     *err = 0;
+     ret_color = (alpha == 0) ? (int32_t)0xff000000 :
+                 (((255 - alpha) << 24) | rgb);
+  } else if (tail - s == 8) {       /* #RRGGBBAA (CSS Color 4) */
+     int32_t rgb = (int32_t)((uv >> 8) & 0xffffff);
+     int alpha = (int)(uv & 0xff);
+     *err = 0;
+     ret_color = (alpha == 0) ? (int32_t)0xff000000 :
+                 (((255 - alpha) << 24) | rgb);
   } else
      ret_color = default_color;
 

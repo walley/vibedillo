@@ -913,8 +913,9 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
                (BackgroundAttachment) p->value.intVal;
             break;
          case CSS_PROPERTY_BACKGROUND_COLOR:
-            if (p->type == CSS_TYPE_ENUM)
-               /* 'transparent' */
+            if (p->type == CSS_TYPE_ENUM ||
+                ((p->value.intVal >> 24) & 0xff) == 0xff)
+               /* 'transparent' or alpha == 0 */
                attrs->backgroundColor = NULL;
             else if (prefs.allow_white_bg || p->value.intVal != 0xffffff)
                attrs->backgroundColor = Color::create(layout, p->value.intVal);
@@ -946,20 +947,28 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             attrs->borderCollapse = (BorderCollapse) p->value.intVal;
             break;
          case CSS_PROPERTY_BORDER_TOP_COLOR:
-            attrs->borderColor.top = (p->type == CSS_TYPE_ENUM) ? NULL :
-                                     Color::create (layout, p->value.intVal);
+            attrs->borderColor.top =
+               (p->type == CSS_TYPE_ENUM ||
+                ((p->value.intVal >> 24) & 0xff) == 0xff) ? NULL :
+               Color::create (layout, p->value.intVal);
             break;
          case CSS_PROPERTY_BORDER_BOTTOM_COLOR:
-            attrs->borderColor.bottom = (p->type == CSS_TYPE_ENUM) ? NULL :
-                                       Color::create (layout, p->value.intVal);
+            attrs->borderColor.bottom =
+               (p->type == CSS_TYPE_ENUM ||
+                ((p->value.intVal >> 24) & 0xff) == 0xff) ? NULL :
+               Color::create (layout, p->value.intVal);
             break;
          case CSS_PROPERTY_BORDER_LEFT_COLOR:
-            attrs->borderColor.left = (p->type == CSS_TYPE_ENUM) ? NULL :
-                                      Color::create (layout, p->value.intVal);
+            attrs->borderColor.left =
+               (p->type == CSS_TYPE_ENUM ||
+                ((p->value.intVal >> 24) & 0xff) == 0xff) ? NULL :
+               Color::create (layout, p->value.intVal);
             break;
          case CSS_PROPERTY_BORDER_RIGHT_COLOR:
-            attrs->borderColor.right = (p->type == CSS_TYPE_ENUM) ? NULL :
-                                       Color::create (layout, p->value.intVal);
+            attrs->borderColor.right =
+               (p->type == CSS_TYPE_ENUM ||
+                ((p->value.intVal >> 24) & 0xff) == 0xff) ? NULL :
+               Color::create (layout, p->value.intVal);
             break;
          case CSS_PROPERTY_BORDER_BOTTOM_STYLE:
             attrs->borderStyle.bottom = (BorderStyle) p->value.intVal;
@@ -1928,10 +1937,15 @@ Style * StyleEngine::computeWordStyle (Style *s) {
    attrs.resetValues ();
 
    /* Only inherit background for inline elements. Block-level elements
-    * (e.g. <pre>) draw their own background via the widget box; text inside
-    * them must remain transparent so the element background shows through,
-    * matching Firefox/Chrome behavior. */
-   if (s->display == DISPLAY_INLINE &&
+    * (e.g. <pre>, or floated / abs-positioned elements blockified by CSS)
+    * draw their own background via the widget box; text inside them must
+    * remain transparent so the element background shows through, matching
+    * Firefox/Chrome behavior. */
+   bool isInlineBox = s->display == DISPLAY_INLINE &&
+      s->vloat == FLOAT_NONE &&
+      s->position != POSITION_ABSOLUTE &&
+      s->position != POSITION_FIXED;
+   if (isInlineBox &&
        stack->getRef (stack->size() - 1)->inheritBackgroundColor) {
       attrs.backgroundColor = s->backgroundColor;
       attrs.backgroundImage = s->backgroundImage;
@@ -1945,10 +1959,10 @@ Style * StyleEngine::computeWordStyle (Style *s) {
 
    /* Borders of inline elements apply to their words, but (per CSS)
     * do not affect the line height. Block-level elements (including
-    * inline-block) draw their border as part of the widget box, so it
-    * must not be repeated for every word (which would draw a border
-    * above each line of text). */
-   if (s->display == DISPLAY_INLINE) {
+    * inline-block and floated/abs-positioned blockified boxes) draw their
+    * border as part of the widget box, so it must not be repeated for
+    * every word (which would draw a border above each line of text). */
+   if (isInlineBox) {
       /* HTML table-internal tags (table, tr, td, th) default to
        * display:inline because tables are driven by tag handlers, but
        * their border is drawn by the table/cell widget - not per word

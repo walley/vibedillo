@@ -74,6 +74,7 @@ class FltkColor: public core::style::Color
 
 public:
    int colors[SHADING_NUM];
+   int alpha;
 
    static FltkColor *create(int color);
 };

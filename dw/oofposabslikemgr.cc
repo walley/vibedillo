@@ -51,17 +51,17 @@ void OOFPosAbsLikeMgr::sizeAllocateChildren ()
    int availHeight = container->getAvailHeight (true);
    int refWidth, refHeight;
    if (availWidth == -1) {
-      // Not yet allocated; use the current allocation. The result is
-      // transient and recalculated on the next resize pass.
-      refWidth = container->getAllocation ()->width;
+      // Not yet allocated / shrink-to-fit; use containerAllocation (updated
+      // in sizeAllocateStart, unlike container->getAllocation()).
+      refWidth = max (containerAllocation.width - containerBoxDiffWidth (), 0);
    } else
       // Clamp at 0: a small available size minus the box difference can
       // otherwise become -1 (or negative), which is the "unknown" sentinel
       // and would trip the check in calcHPosAndSizeChildOfChild.
       refWidth = max (availWidth - containerBoxDiffWidth (), 0);
    if (availHeight == -1) {
-      Allocation *a = container->getAllocation ();
-      refHeight = a->ascent + a->descent;
+      refHeight = max (containerAllocation.ascent + containerAllocation.descent
+                       - containerBoxDiffHeight (), 0);
    } else
       refHeight = max (availHeight - containerBoxDiffHeight (), 0);
 

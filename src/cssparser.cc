@@ -916,6 +916,7 @@ bool CssParser::tokenMatchesProperty(CssPropertyName prop, CssValueType *type)
          if ((ttype == CSS_TK_COLOR ||
               ttype == CSS_TK_SYMBOL) &&
             (dStrAsciiCasecmp(tval, "rgb") == 0 ||
+             dStrAsciiCasecmp(tval, "rgba") == 0 ||
              dStrAsciiCasecmp(tval, "light-dark") == 0 ||
              a_Color_parse(tval, -1, &err) != -1))
             return true;
@@ -1032,6 +1033,30 @@ bool CssParser::parseRgbColor(int32_t *c) {
       return false;
    *c |= cc;
 
+   if (ttype == CSS_TK_CHAR && tval[0] == ',') {
+      nextToken();
+      int alpha = 255;
+      if (ttype == CSS_TK_DECINT || ttype == CSS_TK_FLOAT) {
+         double av = atof(tval);
+         nextToken();
+         if (ttype == CSS_TK_CHAR && tval[0] == '%') {
+            alpha = (int)(av * 255.0 / 100.0 + 0.5);
+            nextToken();
+         } else {
+            alpha = (int)(av * 255.0 + 0.5);
+         }
+      } else {
+         MSG_CSS("expected alpha value in %s color\n", "rgba");
+         return false;
+      }
+      if (alpha < 0) alpha = 0;
+      if (alpha > 255) alpha = 255;
+      if (alpha == 0)
+         *c = (int32_t)0xff000000;
+      else
+         *c |= (255 - alpha) << 24;
+   }
+
    if (ttype != CSS_TK_CHAR || tval[0] != ')') {
       MSG_CSS("expected '%s' not found in rgb color\n", ")");
       return false;
@@ -1052,7 +1077,8 @@ bool CssParser::parseColorArg(int32_t *c) {
       nextToken();
       return !err;
    } else if (ttype == CSS_TK_SYMBOL) {
-      if (dStrAsciiCasecmp(tval, "rgb") == 0) {
+      if (dStrAsciiCasecmp(tval, "rgb") == 0 ||
+          dStrAsciiCasecmp(tval, "rgba") == 0) {
          nextToken();
          return parseRgbColor(c);
       }
@@ -1228,7 +1254,8 @@ bool CssParser::parseValue(CssPropertyName prop,
             ret = true;
          nextToken();
       } else if (ttype == CSS_TK_SYMBOL) {
-         if (dStrAsciiCasecmp(tval, "rgb") == 0) {
+         if (dStrAsciiCasecmp(tval, "rgb") == 0 ||
+             dStrAsciiCasecmp(tval, "rgba") == 0) {
             nextToken();
             if (parseRgbColor(&val->intVal))
                ret = true;

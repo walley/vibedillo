@@ -417,7 +417,11 @@ static void Html_add_textblock(DilloHtml *html, bool addBreaks, int breakSpace,
    textblock = new Textblock (prefs.limit_text_width);
    a_Html_set_widget_label (html, textblock);
 
-   if (addBreaks) {
+   bool blockify = addBreaks ||
+      html->style ()->vloat != FLOAT_NONE ||
+      html->style ()->position == POSITION_ABSOLUTE ||
+      html->style ()->position == POSITION_FIXED;
+   if (blockify) {
       StyleAttrs attrs = *(html->style ());
       attrs.display = DISPLAY_BLOCK;
       style = Style::create (&attrs);
@@ -5572,8 +5576,18 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                S_TOP(html)->display_none = true;
                break;
             case DISPLAY_INLINE:
-               if (html->style()->vloat != FLOAT_NONE)
-                  Html_display_block(html);
+               /* CSS 2.1 §9.7: floats and absolutely/fixed positioned
+                * inline elements are blockified (skip void replaced tags
+                * like <img>, whose widget is added directly in content()). */
+               if (html->style()->vloat != FLOAT_NONE ||
+                   ((html->style()->position == POSITION_ABSOLUTE ||
+                     html->style()->position == POSITION_FIXED) &&
+                    Tags[ni].EndTag != 'F')) {
+                  if (flex_parent)
+                     Html_display_flex_item(html);
+                  else
+                     Html_display_block(html);
+               }
                break;
             case DISPLAY_FLEX:
             case DISPLAY_INLINE_FLEX:
