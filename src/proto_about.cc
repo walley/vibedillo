@@ -3,6 +3,7 @@
  *
  * Copyright (C) 1999-2007 Jorge Arellano Cid <jcid@dillo.org>
  * Copyright (C) 2024-2025 Rodrigo Arias Mallo <rodarima@gmail.com>
+ * Copyright (C) 2026-2027 Michal Grezl <michal@grezl.eu>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
