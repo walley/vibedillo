@@ -375,6 +375,7 @@ Style::Style (StyleAttrs *attrs)
    DBG_OBJ_CREATE ("dw::core::style::Style");
 
    hoverStyle = NULL;
+   hoverCapable = false;
 
    copyAttrs (attrs);
 

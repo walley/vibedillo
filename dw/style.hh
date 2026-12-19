@@ -749,6 +749,14 @@ public:
     * Not part of StyleAttrs, so it does not affect the style cache key. */
    Style *hoverStyle;
 
+   /* True when this style is part of a :hover pair (either the normal
+    * or the hover variant). Set by setHoverStyle() on both members, so
+    * it stays true regardless of which variant a widget currently
+    * uses — unlike hoverStyle, which is NULL on the hover variant.
+    * Not part of StyleAttrs, so it does not affect the style cache
+    * key. */
+   bool hoverCapable;
+
    inline static Style *create (StyleAttrs *attrs)
    {
       Style *style = styleTable->get (attrs);
@@ -765,8 +773,11 @@ public:
       if (hoverStyle)
          hoverStyle->unref ();
       hoverStyle = s;
-      if (s)
+      if (s) {
          s->ref ();
+         hoverCapable = true;
+         s->hoverCapable = true;
+      }
    }
 
    inline void ref () { refCount++; }

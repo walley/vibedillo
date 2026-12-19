@@ -576,6 +576,19 @@ void Image::setBuffer (core::Imgbuf *buffer, bool resize)
       oldBuf->unref ();
 }
 
+void Image::replaceBuffer (core::Imgbuf *buffer)
+{
+   core::Imgbuf *oldBuf = this->buffer;
+
+   this->buffer = buffer;
+   buffer->ref ();
+   bufWidth = buffer->getRootWidth ();
+   bufHeight = buffer->getRootHeight ();
+
+   if (oldBuf)
+      oldBuf->unref ();
+}
+
 void Image::drawRow (int row)
 {
    core::Rectangle area;

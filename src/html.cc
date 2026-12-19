@@ -3784,6 +3784,92 @@ static void Html_tag_open_div(DilloHtml *html, const char *tag, int tagsize)
 }
 
 /*
+ * Inline SVG image whose fill="currentColor" follows the CSS color of
+ * its context. The SVG source is kept and re-rasterized whenever the
+ * effective color changes, so the icon reverses colors along with the
+ * text when an ancestor widget switches to its :hover style (e.g. the
+ * walley.org project buttons: on hover the button background becomes
+ * solid accent and the icon must turn dark like the label).
+ *
+ * The tint color is taken from the parent widget chain, starting at
+ * the parent: the image's own style belongs to the <svg> element and
+ * never switches, while the flex container of an enclosing link
+ * switches to its hover style (carrying the hover color) when the
+ * link is hovered.
+ */
+class HtmlSvgImage : public dw::Image
+{
+private:
+   char *svgData;
+   int svgLen;
+   int lastTint;
+
+   int computeTint ()
+   {
+      /* Walk the parent chain. Intermediate wrappers (e.g. the flex
+       * item Textblock created for the <svg> element itself) carry a
+       * static copy of the inherited color and never switch styles,
+       * so prefer the nearest ancestor whose style belongs to a
+       * :hover pair (hoverCapable, set on both variants by
+       * setHoverStyle): that ancestor switches on :hover and its
+       * current color is the dynamic one (e.g. the flex container of
+       * an enclosing link). */
+      int fallback = -1;
+      for (dw::core::Widget *w = getParent (); w; w = w->getParent ()) {
+         dw::core::style::Style *s = w->getStyle ();
+         if (!s || !s->color)
+            continue;
+         int c = s->color->getColor () & 0xffffff;
+         if (fallback < 0)
+            fallback = c;
+         if (s->hoverCapable)
+            return c;
+      }
+      if (fallback >= 0)
+         return fallback;
+      if (getStyle () && getStyle ()->color)
+         return getStyle ()->color->getColor () & 0xffffff;
+      return lastTint;
+   }
+
+protected:
+   void draw (dw::core::View *view, dw::core::Rectangle *area,
+              dw::core::DrawingContext *context)
+   {
+      int tint = computeTint ();
+      if (tint != lastTint) {
+         int w = 0, h = 0;
+         void *imgbuf = a_Svg_rasterize_inline (layout, svgData, svgLen,
+                                                &w, &h, tint);
+         if (imgbuf && w > 0 && h > 0) {
+            _MSG ("HtmlSvgImage::draw: re-tint 0x%06x -> 0x%06x (%dx%d)\n",
+                  lastTint, tint, w, h);
+            lastTint = tint;
+            replaceBuffer ((dw::core::Imgbuf *) imgbuf);
+         }
+         if (imgbuf)
+            a_Imgbuf_unref (imgbuf);
+      }
+      dw::Image::draw (view, area, context);
+   }
+
+public:
+   HtmlSvgImage (const char *alt, const char *svg, int len, int initialTint)
+      : dw::Image (alt, false)
+   {
+      svgData = dStrndup (svg, len);
+      svgLen = len;
+      lastTint = initialTint & 0xffffff;
+      _MSG ("HtmlSvgImage: created tint=0x%06x len=%d\n", lastTint, len);
+   }
+
+   ~HtmlSvgImage ()
+   {
+      dFree (svgData);
+   }
+};
+
+/*
  * <SVG> — inline SVG element.
  * Collect the raw SVG markup (opening tag + children + closing tag) into
  * the stash, then rasterize with nanosvg on close and display as image.
@@ -3824,7 +3910,14 @@ static void Html_tag_close_svg(DilloHtml *html)
                                          html->Stash->str, html->Stash->len,
                                          &w, &h, fg_color);
    if (imgbuf && w > 0 && h > 0) {
-      dw::Image *dwi = new dw::Image("[SVG]", false);
+      dw::Image *dwi;
+      if (strstr (html->Stash->str, "currentColor"))
+         /* Keep the source and follow the context color (see
+          * HtmlSvgImage), so the icon reverses on :hover. */
+         dwi = new HtmlSvgImage ("[SVG]", html->Stash->str,
+                                 html->Stash->len, fg_color);
+      else
+         dwi = new dw::Image ("[SVG]", false);
       a_Html_set_widget_label (html, dwi);
       dwi->setBuffer((dw::core::Imgbuf*)imgbuf, true);
       Html_add_inline_widget(html, dwi);
@@ -3984,7 +4077,11 @@ static const TagInfo Tags[] = {
  {"style", B8(10011),'R', Html_tag_open_style, NULL, Html_tag_close_style},
  {"sub", B8(01011),'R', Html_tag_open_default, NULL, NULL},
  {"sup", B8(01011),'R', Html_tag_open_default, NULL, NULL},
-  {"svg", B8(01110),'R', Html_tag_open_svg, NULL, Html_tag_close_svg},
+  /* svg is phrasing content in HTML5 (inline element, like span/a), not
+   * a block element: flagging it block made <p> auto-close when an
+   * inline <svg> opened inside it, so the svg inherited the color of
+   * the wrong parent. */
+  {"svg", B8(01011),'R', Html_tag_open_svg, NULL, Html_tag_close_svg},
  {"table", B8(01100),'R', Html_tag_open_table, Html_tag_content_table, NULL},
  {"tbody", B8(01010),'O', Html_tag_open_default, NULL, NULL},
  {"td", B8(01110),'O', Html_tag_open_td, Html_tag_content_td, NULL},

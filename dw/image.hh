@@ -188,6 +188,12 @@ public:
    inline core::Imgbuf *getBuffer () { return buffer; }
    void setBuffer (core::Imgbuf *buffer, bool resize = false);
 
+   /* Replace the buffer without queuing a resize. The new buffer must
+    * have the same root dimensions as the old one (e.g. a re-tinted
+    * re-rasterization of an inline SVG); unlike setBuffer() this is
+    * safe to call from within draw(). */
+   void replaceBuffer (core::Imgbuf *buffer);
+
    void drawRow (int row);
 
    void finish ();
