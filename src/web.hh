@@ -19,7 +19,7 @@ extern "C" {
 #define WEB_Download 8   /* Half implemented... */
 
 
-typedef struct _DilloWeb DilloWeb;
+/* DilloWeb is typedef'd in cache.h, which is included above. */
 
 struct _DilloWeb {
   DilloUrl *url;              /**< Requested URL */

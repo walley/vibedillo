@@ -2335,8 +2335,8 @@ void Widget::enterNotifyImpl (EventCrossing *)
 
    /* CSS :hover: switch to the hover variant of the style, if any. */
    _MSG_VERBOSE ("Widget::enterNotifyImpl w=%p [%s] hovered=%d style=%p "
-                 "hoverStyle=%p\n", this, getClassName (), hovered,
-                 style, style ? style->hoverStyle : NULL);
+                 "hoverStyle=%p\n", (void *) this, getClassName (), hovered,
+                 (void *) style, (void *) (style ? style->hoverStyle : NULL));
    if (!hovered && style && style->hoverStyle) {
       hovered = true;
       hoverNormalStyle = style;
@@ -2357,7 +2357,7 @@ void Widget::leaveNotifyImpl (EventCrossing *)
 
    /* CSS :hover: restore the normal style. */
    _MSG_VERBOSE ("Widget::leaveNotifyImpl w=%p [%s] hovered=%d\n",
-                 this, getClassName (), hovered);
+                 (void *) this, getClassName (), hovered);
    if (hovered) {
       hovered = false;
       setStyle (hoverNormalStyle);

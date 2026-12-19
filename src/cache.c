@@ -946,7 +946,7 @@ static int Cache_get_header(CacheEntry_t *entry,
 
    if (N == 2) {
       /* Got whole header */
-      _MSG("Header [buf_size=%d]\n%s", i, hdr->str);
+      _MSG("Header [buf_size=%zu]\n%s", i, hdr->str);
       entry->Flags |= CA_GotHeader;
       dStr_fit(hdr);
 

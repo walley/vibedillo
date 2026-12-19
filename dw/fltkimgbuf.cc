@@ -80,7 +80,7 @@ FltkImgbuf::FltkImgbuf (Type type, int width, int height, double gamma)
 {
    DBG_OBJ_CREATE ("dw::fltk::FltkImgbuf");
 
-   _MSG ("FltkImgbuf::FltkImgbuf: new root %p\n", this);
+   _MSG ("FltkImgbuf::FltkImgbuf: new root %p\n", (void *) this);
    init (type, width, height, gamma, NULL);
 }
 
@@ -89,7 +89,7 @@ FltkImgbuf::FltkImgbuf (Type type, int width, int height, double gamma,
 {
    DBG_OBJ_CREATE ("dw::fltk::FltkImgbuf");
 
-   _MSG ("FltkImgbuf::FltkImgbuf: new scaled %p, root is %p\n", this, root);
+   _MSG ("FltkImgbuf::FltkImgbuf: new scaled %p, root is %p\n", (void *) this, (void *) root);
    init (type, width, height, gamma, root);
 }
 
@@ -136,7 +136,7 @@ void FltkImgbuf::init (Type type, int width, int height, double gamma,
       default:   bpp = 1; break;
       }
       _MSG("FltkImgbuf::init this=%p width=%d height=%d bpp=%d gamma=%g\n",
-           this, width, height, bpp, gamma);
+           (void *) this, width, height, bpp, gamma);
       rawdata = new uchar[bpp * width * height];
       // Set light-gray as interim background color.
       memset(rawdata, 222, width*height*bpp);
@@ -194,7 +194,7 @@ void FltkImgbuf::detachScaledBuf (FltkImgbuf *scaledBuf)
    scaledBuffers->detachRef (scaledBuf);
 
    _MSG("FltkImgbuf[root %p]: scaled buffer %p is detached, %d left\n",
-        this, scaledBuf, scaledBuffers->size ());
+        (void *) this, (void *) scaledBuf, scaledBuffers->size ());
 
    if (refCount == 0 && scaledBuffers->isEmpty () && deleteOnUnref)
       // If the root buffer is not used anymore, but this is the last scaled
@@ -549,7 +549,7 @@ void FltkImgbuf::unref ()
             delete this;
          } else {
             _MSG("FltkImgbuf[root %p]: not deleted. numScaled=%d\n",
-                 this, scaledBuffers->size ());
+                 (void *) this, scaledBuffers->size ());
          }
       } else
          // Scaled buffer buffer, simply delete it.

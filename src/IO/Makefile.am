@@ -27,7 +27,6 @@ endif
 libDiof_a_SOURCES = \
 	mime.c \
 	mime.h \
-	about.c \
 	Url.h \
 	http.c \
 	tls.h \

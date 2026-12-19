@@ -105,7 +105,7 @@ METHODDEF(void) Jpeg_errorexit (j_common_ptr cinfo)
  */
 static void Jpeg_free(DilloJpeg *jpeg)
 {
-   _MSG("Jpeg_free: jpeg=%p\n", jpeg);
+   _MSG("Jpeg_free: jpeg=%p\n", (void *) jpeg);
    jpeg_destroy_decompress(&(jpeg->cinfo));
    dFree(jpeg);
 }
@@ -187,7 +187,7 @@ void *a_Jpeg_new(DilloImage *Image, DilloUrl *url, int version)
 {
    my_source_mgr *src;
    DilloJpeg *jpeg = dMalloc(sizeof(*jpeg));
-   _MSG("a_Jpeg_new: jpeg=%p\n", jpeg);
+   _MSG("a_Jpeg_new: jpeg=%p\n", (void *) jpeg);
 
    jpeg->Image = Image;
    jpeg->url = url;
@@ -258,7 +258,7 @@ static void Jpeg_write(DilloJpeg *jpeg, void *Buf, uint_t BufSize)
    JSAMPLE *array[1];
    int num_read;
 
-   _MSG("Jpeg_write: (%p) Bytes in buff: %ld Ofs: %lu\n", jpeg,
+   _MSG("Jpeg_write: (%p) Bytes in buff: %ld Ofs: %lu\n", (void *) jpeg,
         (long) BufSize, (ulong_t)jpeg->Start_Ofs);
 
    /* See if we are supposed to skip ahead. */

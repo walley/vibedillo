@@ -392,7 +392,7 @@ int CustChoice::handle(int e)
    unsigned modifier = Fl::event_state() & (FL_SHIFT|FL_CTRL|FL_ALT|FL_META);
 
    _MSG("CustChoice::handle %p e=%d active=%d focus=%d\n",
-       this, e, active(), (Fl::focus() == this));
+       (void *) this, e, active(), (Fl::focus() == this));
    if (Fl::focus() != this) {
       ; // Not Focused, let FLTK handle it
    } else if (e == FL_KEYDOWN && modifier == 0) {

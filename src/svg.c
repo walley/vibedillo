@@ -42,7 +42,7 @@ typedef struct {
  */
 static void Svg_free(DilloSvg *svg)
 {
-   _MSG("Svg_free: svg=%p\n", svg);
+   _MSG("Svg_free: svg=%p\n", (void *) svg);
 
    dFree(svg);
 }
@@ -154,7 +154,7 @@ void a_Svg_callback(int Op, void *data)
 void *a_Svg_new(DilloImage *Image, DilloUrl *url, int version)
 {
    DilloSvg *svg = dNew0(DilloSvg, 1);
-   _MSG("a_Svg_new: svg=%p\n", svg);
+   _MSG("a_Svg_new: svg=%p\n", (void *) svg);
 
    svg->Image = Image;
    svg->url = url;
@@ -181,7 +181,7 @@ void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
    unsigned width, height, stride;
    unsigned char *dest;
    void *imgbuf;
-   int i, j;
+   int i;
    float rasterScale = 1.0f;
 
    if (!layout || !svg_data || len <= 0)

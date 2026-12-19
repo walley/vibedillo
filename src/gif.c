@@ -153,7 +153,7 @@ static size_t Gif_process_bytes(DilloGif *gif, const uchar_t *buf,
 void *a_Gif_new(DilloImage *Image, DilloUrl *url, int version)
 {
    DilloGif *gif = dMalloc(sizeof(DilloGif));
-   _MSG("a_Gif_new: gif=%p\n", gif);
+   _MSG("a_Gif_new: gif=%p\n", (void *) gif);
 
    gif->Image = Image;
    gif->url = url;
@@ -181,7 +181,7 @@ static void Gif_free(DilloGif *gif)
 {
    int i;
 
-   _MSG("Gif_free: gif=%p\n", gif);
+   _MSG("Gif_free: gif=%p\n", (void *) gif);
 
    dFree(gif->linebuf);
    if (gif->spill_lines != NULL) {
@@ -241,7 +241,7 @@ static void Gif_write(DilloGif *gif, void *Buf, uint_t BufSize)
  */
 static void Gif_close(DilloGif *gif, CacheClient_t *Client)
 {
-   _MSG("Gif_close: destroy gif %p\n", gif);
+   _MSG("Gif_close: destroy gif %p\n", (void *) gif);
    a_Dicache_close(gif->url, gif->version, Client);
    Gif_free(gif);
 }

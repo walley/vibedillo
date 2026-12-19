@@ -1360,7 +1360,7 @@ static int resolveRadius(dw::core::style::Length l, int boxW, int boxH, bool hor
       double pct = perLengthVal_useThisOnlyForDebugging(l);
       return (int)(pct * (horizontal ? boxW : boxH));
    }
-
+   return 0; /* auto/other lengths: no radius */
 }
 void drawBorder (View *view, Layout *layout, Rectangle *area,
                  int x, int y, int width, int height,
@@ -1402,10 +1402,14 @@ void drawBorder (View *view, Layout *layout, Rectangle *area,
     int br_v = resolveRadius(style->borderRadius[5], bw, bh, false);
     int bl_h = resolveRadius(style->borderRadius[6], bw, bh, true);
     int bl_v = resolveRadius(style->borderRadius[7], bw, bh, false);
-    if (tl_h < 0) tl_h = 0; if (tl_v < 0) tl_v = 0;
-    if (tr_h < 0) tr_h = 0; if (tr_v < 0) tr_v = 0;
-    if (br_h < 0) br_h = 0; if (br_v < 0) br_v = 0;
-    if (bl_h < 0) bl_h = 0; if (bl_v < 0) bl_v = 0;
+    if (tl_h < 0) tl_h = 0;
+    if (tl_v < 0) tl_v = 0;
+    if (tr_h < 0) tr_h = 0;
+    if (tr_v < 0) tr_v = 0;
+    if (br_h < 0) br_h = 0;
+    if (br_v < 0) br_v = 0;
+    if (bl_h < 0) bl_h = 0;
+    if (bl_v < 0) bl_v = 0;
 
     /* Use minimum of horizontal/vertical for line drawing,
      * but full radii for arcs */
@@ -1416,10 +1420,14 @@ void drawBorder (View *view, Layout *layout, Rectangle *area,
 
     if ((radius_tl > 0 || radius_tr > 0 || radius_br > 0 || radius_bl > 0) && style->hasBorder()) {
        /* Clamp horizontal radii to bw/2, vertical radii to bh/2 */
-       if (tl_h > bw / 2) tl_h = bw / 2; if (tl_v > bh / 2) tl_v = bh / 2;
-       if (tr_h > bw / 2) tr_h = bw / 2; if (tr_v > bh / 2) tr_v = bh / 2;
-       if (br_h > bw / 2) br_h = bw / 2; if (br_v > bh / 2) br_v = bh / 2;
-       if (bl_h > bw / 2) bl_h = bw / 2; if (bl_v > bh / 2) bl_v = bh / 2;
+       if (tl_h > bw / 2) tl_h = bw / 2;
+       if (tl_v > bh / 2) tl_v = bh / 2;
+       if (tr_h > bw / 2) tr_h = bw / 2;
+       if (tr_v > bh / 2) tr_v = bh / 2;
+       if (br_h > bw / 2) br_h = bw / 2;
+       if (br_v > bh / 2) br_v = bh / 2;
+       if (bl_h > bw / 2) bl_h = bw / 2;
+       if (bl_v > bh / 2) bl_v = bh / 2;
        /* Recompute min radii after clamping */
        radius_tl = tl_h < tl_v ? tl_h : tl_v;
        radius_tr = tr_h < tr_v ? tr_h : tr_v;

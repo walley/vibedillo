@@ -225,12 +225,11 @@ static void
                       png_uint_32 row_num, int pass)
 {
    DilloPng *png;
-   uint_t i;
 
    if (!new_row)                /* work to do? */
       return;
 
-   _MSG("Png_datarow_callback: row_num = %ld\n", row_num);
+   _MSG("Png_datarow_callback: row_num = %lu\n", (unsigned long) row_num);
 
    png = png_get_progressive_ptr(png_ptr);
 
@@ -279,7 +278,7 @@ static void Png_dataend_callback(png_structp png_ptr, png_infop info_ptr)
  */
 static void Png_free(DilloPng *png)
 {
-   _MSG("Png_free: png=%p\n", png);
+   _MSG("Png_free: png=%p\n", (void *) png);
 
    dFree(png->image_data);
    dFree(png->row_pointers);
@@ -418,7 +417,7 @@ const char *a_Png_version(void)
 void *a_Png_new(DilloImage *Image, DilloUrl *url, int version)
 {
    DilloPng *png = dNew0(DilloPng, 1);
-   _MSG("a_Png_new: png=%p\n", png);
+   _MSG("a_Png_new: png=%p\n", (void *) png);
 
    png->Image = Image;
    png->url = url;

@@ -181,7 +181,8 @@ static void Dicache_remove(const DilloUrl *Url, int version)
    dReturn_if (entry == NULL);
 
    _MSG("Dicache_remove Imgbuf=%p Decoder=%p DecoderData=%p\n",
-       entry->v_imgbuf, entry->Decoder, entry->DecoderData);
+       (void *) entry->v_imgbuf, (void *)(size_t) entry->Decoder,
+        (void *) entry->DecoderData);
    /* Eliminate this dicache entry */
    dList_remove(CachedIMGs, entry);
    dicache_size_total -= entry->TotalSize;
@@ -369,7 +370,8 @@ void a_Dicache_close(DilloUrl *url, int version, CacheClient_t *Client)
    _MSG("a_Dicache_close RefCount=%d\n", DicEntry->RefCount - 1);
    _MSG("a_Dicache_close DIC_Close=%d State=%d\n", DIC_Close, DicEntry->State);
    _MSG(" a_Dicache_close imgbuf=%p Decoder=%p DecoderData=%p\n",
-        DicEntry->v_imgbuf, DicEntry->Decoder, DicEntry->DecoderData);
+        (void *) DicEntry->v_imgbuf, (void *)(size_t) DicEntry->Decoder,
+         (void *) DicEntry->DecoderData);
 
    if (DicEntry->State < DIC_Close) {
       DicEntry->State = DIC_Close;

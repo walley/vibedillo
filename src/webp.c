@@ -43,7 +43,7 @@ typedef struct {
  */
 static void Webp_free(DilloWebp *webp)
 {
-   _MSG("Webp_free: webp=%p\n", webp);
+   _MSG("Webp_free: webp=%p\n", (void *) webp);
 
    WebPFreeDecBuffer(&webp->output_buffer);
    if (webp->idec)
@@ -187,7 +187,7 @@ const char *a_Webp_version(char *buf, int n)
 void *a_Webp_new(DilloImage *Image, DilloUrl *url, int version)
 {
    DilloWebp *webp = dNew0(DilloWebp, 1);
-   _MSG("a_Webp_new: webp=%p\n", webp);
+   _MSG("a_Webp_new: webp=%p\n", (void *) webp);
 
    webp->Image = Image;
    webp->url = url;

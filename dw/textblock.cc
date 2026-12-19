@@ -1097,7 +1097,7 @@ void Textblock::setHoverWord (Word *word)
       core::style::Style *s;
 
       _MSG("setHoverWord: restore single word %p '%s' tb=%s[%s]\n",
-           hoverWord,
+           (void *) hoverWord,
            (hoverWord->content.type == core::Content::TEXT) ?
               hoverWord->content.text : "",
            getClassName (), getDebugLabel ());
@@ -1134,7 +1134,7 @@ void Textblock::setHoverWord (Word *word)
        * hoverWordStyle/SpaceStyle stay NULL (restoration is done by
        * clearHoverLink()). */
       _MSG("setHoverWord: apply link hover link=%d word=%p '%s' tb=%s[%s]\n",
-           link, word,
+           link, (void *) word,
            (word->content.type == core::Content::TEXT) ?
               word->content.text : "",
            getClassName (), getDebugLabel ());
@@ -1143,7 +1143,7 @@ void Textblock::setHoverWord (Word *word)
    } else if (word->style->hoverStyle) {
       /* Non-link word: apply hover to just this word */
       _MSG("setHoverWord: apply single word hover %p '%s' tb=%s[%s]\n",
-           word,
+           (void *) word,
            (word->content.type == core::Content::TEXT) ?
               word->content.text : "",
            getClassName (), getDebugLabel ());
@@ -1271,7 +1271,7 @@ bool Textblock::motionNotifyImpl (core::EventMotion *event)
       _MSG_VERBOSE("Textblock::motionNotify tb=%s[%s] at (%d,%d) word=%p "
                    "'%s' link=%d\n",
                    getClassName (), getDebugLabel (),
-                   event->xWidget, event->yWidget, word,
+                   event->xWidget, event->yWidget, (void *) word,
                    (word && word->content.type == core::Content::TEXT) ?
                       word->content.text : "",
                    hoverLink);
@@ -1286,7 +1286,7 @@ bool Textblock::motionNotifyImpl (core::EventMotion *event)
          hoverTooltip->onMotion ();
 
       _MSG_VERBOSE("MN tb=%p tooltipOld=%p hoverTooltip=%p\n",
-          this, tooltipOld, hoverTooltip);
+          (void *) this, (void *) tooltipOld, (void *) hoverTooltip);
       if (hoverLink != linkOld) {
          /* LinkEnter with hoverLink == -1 is the same as LinkLeave */
          return layout->emitLinkEnter (this, hoverLink, -1, -1, -1);
@@ -1299,7 +1299,7 @@ bool Textblock::motionNotifyImpl (core::EventMotion *event)
 void Textblock::enterNotifyImpl (core::EventCrossing *event)
 {
    _MSG_VERBOSE(" tb=%s[%s], ENTER NotifyImpl hoverTooltip=%p\n",
-                getClassName (), getDebugLabel (), hoverTooltip);
+                getClassName (), getDebugLabel (), (void *) hoverTooltip);
    /* reset hoverLink so linkEnter is detected */
    hoverLink = -2;
    setHoverWord (NULL);
@@ -1309,7 +1309,7 @@ void Textblock::enterNotifyImpl (core::EventCrossing *event)
 void Textblock::leaveNotifyImpl (core::EventCrossing *event)
 {
    _MSG_VERBOSE(" tb=%s[%s], LEAVE NotifyImpl: hoverTooltip=%p\n",
-                getClassName (), getDebugLabel (), hoverTooltip);
+                getClassName (), getDebugLabel (), (void *) hoverTooltip);
 
    /* leaving the viewport can't be handled by motionNotifyImpl() */
    if (hoverLink >= 0)

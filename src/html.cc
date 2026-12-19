@@ -653,7 +653,7 @@ void DilloHtml::initDw()
  */
 DilloHtml::~DilloHtml()
 {
-   _MSG("::~DilloHtml(this=%p)\n", this);
+   _MSG("::~DilloHtml(this=%p)\n", (void *) this);
 
    freeParseData();
 
@@ -793,7 +793,7 @@ int DilloHtml::formNew(DilloHtmlMethod method, const DilloUrl *action,
    int nf = forms->size ();
    forms->increase ();
    forms->set (nf, form);
-   _MSG("Html formNew: action=%s nform=%d\n", action, nf);
+   _MSG("Html formNew: action=%s nform=%d\n", URL_STR(action), nf);
    return forms->size();
 }
 
@@ -1615,7 +1615,7 @@ CssLength a_Html_parse_length (DilloHtml *html, const char *attr)
       }
    }
 
-   _MSG("a_Html_parse_length: \"%s\" %d\n", attr, CSS_LENGTH_VALUE(l));
+   _MSG("a_Html_parse_length: \"%s\" %d\n", attr, (int) CSS_LENGTH_VALUE(l));
    return l;
 }
 
@@ -2022,7 +2022,6 @@ static void Html_tag_open_body(DilloHtml *html, const char *tag, int tagsize)
 bgColor = html->styleEngine->backgroundColor ();
 
    /* If no explicit background color is set, check if page prefers dark mode */
-   int page_color_scheme = S_TOP(html)->color_scheme;
    int effective_cs = prefs.effective_color_scheme;
 
    /* Fallback to meta tag if not resolved (shouldn't happen, but safe) */
@@ -4157,7 +4156,7 @@ char *a_Html_widget_label(DilloHtml *html)
    if (!dn)
       return NULL;
 
-   const char *tag = (dn->element >= 0 && dn->element < NTAGS) ?
+   const char *tag = (dn->element >= 0 && dn->element < (int) NTAGS) ?
                      Tags[dn->element].name : "?";
    char buf[160];
    int n = snprintf (buf, sizeof (buf), "%s", tag);
@@ -5427,7 +5426,6 @@ static void Html_display_css_table_row_group(DilloHtml *html)
  * table is found, wrap in an anonymous table first (phase 2). */
 static void Html_display_css_table_row(DilloHtml *html)
 {
-   DilloHtmlState *parent = html->stack->getRef(html->stack->size() - 2);
    Html_css_flush_deferred_table(html, html->stack->size() - 2);
    dw::Table *table = Html_css_find_table(html, html->stack->size() - 2);
 

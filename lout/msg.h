@@ -19,14 +19,20 @@
  *   VIBEDILLO_DEBUG=1  -> _MSG, _MSG_WARN (important debug)
  *   VIBEDILLO_DEBUG=2  -> _MSG_VERBOSE (excessive: mouse moves, etc.)
  * (Self-contained via getenv() so no extra symbols need to be linked.)
+ * Implemented as a static inline function rather than a GNU statement
+ * expression macro so that -pedantic builds stay warning-free.
  */
-#define _MSG_DEBUG_LEVEL() \
-   ({ static int _lvl = -1; \
-      if (_lvl < 0) { \
-         const char *e = getenv("VIBEDILLO_DEBUG"); \
-         _lvl = e ? atoi(e) : 0; \
-      } \
-      _lvl; })
+static inline int _msg_debug_level (void)
+{
+   static int lvl = -1;
+   if (lvl < 0) {
+      const char *e = getenv ("VIBEDILLO_DEBUG");
+      lvl = e ? atoi (e) : 0;
+   }
+   return lvl;
+}
+
+#define _MSG_DEBUG_LEVEL() _msg_debug_level ()
 
 #define _MSG(...)                                      \
    D_STMT_START {                                      \

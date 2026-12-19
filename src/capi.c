@@ -129,7 +129,7 @@ static void Capi_conn_ref(capi_conn_t *conn)
       /* add the connection data to list */
       dList_append(CapiConns, (void *)conn);
    }
-   _MSG(" Capi_conn_ref #%d %p\n", conn->Ref, conn);
+   _MSG(" Capi_conn_ref #%d %p\n", conn->Ref, (void *) conn);
 }
 
 /**
@@ -137,7 +137,7 @@ static void Capi_conn_ref(capi_conn_t *conn)
  */
 static void Capi_conn_unref(capi_conn_t *conn)
 {
-   _MSG(" Capi_conn_unref #%d %p\n", conn->Ref - 1, conn);
+   _MSG(" Capi_conn_unref #%d %p\n", conn->Ref - 1, (void *) conn);
 
    /* We may validate conn here, but it doesn't *seem* necessary */
    if (--conn->Ref == 0) {
