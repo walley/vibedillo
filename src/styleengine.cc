@@ -268,9 +268,9 @@ void StyleEngine::inheritBackgroundColor () {
  *
  * The box widget paints the element's background and border itself, so
  * word styles derived from this element (and attrs of its children) must
- * not repeat them (CSS Flexbox §4 blockification). */
-void StyleEngine::setFlexItemBlockified () {
-   stack->getRef (stack->size () - 1)->flexItemBlockified = true;
+ * not repeat them (CSS Flexbox §4 / CSS Grid §6 blockification). */
+void StyleEngine::setBlockifiedItem () {
+   stack->getRef (stack->size () - 1)->blockifiedItem = true;
 }
 
 dw::core::style::Color *StyleEngine::backgroundColor () {
@@ -345,7 +345,7 @@ void StyleEngine::preprocessAttrs (dw::core::style::StyleAttrs *attrs) {
        stack->getRef (stack->size () - 2)->style &&
        stack->getRef (stack->size () - 2)->style->display == DISPLAY_INLINE &&
        stack->getRef (stack->size () - 2)->inheritBackgroundColor &&
-       !stack->getRef (stack->size () - 2)->flexItemBlockified) {
+       !stack->getRef (stack->size () - 2)->blockifiedItem) {
       attrs->backgroundColor =
          stack->getRef (stack->size () - 2)->style->backgroundColor;
       attrs->backgroundImage =
@@ -1870,6 +1870,22 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
    bool clipText = propsHaveBackgroundClipText (props);
    for (int j = 0; j < props->size (); j++) {
       CssProperty *p = props->getRef (j);
+      if (p->type == CSS_TYPE_GRID_VALUE && p->value.strVal &&
+          strstr (p->value.strVal, "var(")) {
+         /* Grid track lists / placements with embedded var() references,
+          * e.g. grid-template-columns: repeat(var(--column-count),
+          * minmax(0, 1fr)) as used by github.com. Resolve the variables
+          * in place so the grid track parser sees a clean list: an
+          * unresolved var() inside repeat() made the track parser loop
+          * forever and freeze the whole browser (parsing runs inside
+          * the FLTK main loop). */
+         char *resolvedGrid = resolveEmbeddedVars (p->value.strVal,
+                                                   &varNames, &varValues);
+         _MSG("StyleEngine: grid value '%s' -> '%s'\n",
+              p->value.strVal, resolvedGrid);
+         p->value.strVal = resolvedGrid;
+         continue;
+      }
       if (p->type == CSS_TYPE_VAR && p->value.strVal) {
          const char *v = p->value.strVal;
          if (strncmp(v, "var(", 4) == 0) {
@@ -2090,7 +2106,7 @@ Style * StyleEngine::computeWordStyle (Style *s) {
       s->vloat == FLOAT_NONE &&
       s->position != POSITION_ABSOLUTE &&
       s->position != POSITION_FIXED &&
-      !stack->getRef (stack->size () - 1)->flexItemBlockified;
+      !stack->getRef (stack->size () - 1)->blockifiedItem;
    if (isInlineBox &&
        stack->getRef (stack->size() - 1)->inheritBackgroundColor) {
       attrs.backgroundColor = s->backgroundColor;

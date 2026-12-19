@@ -39,9 +39,9 @@ class StyleEngine {
          dw::core::style::Style *wordStyle;
          dw::core::style::Style *backgroundStyle;
          bool inheritBackgroundColor;
-         bool flexItemBlockified;/**< element was blockified into a flex
-                                      * item box that paints its own
-                                      * background/border */
+         bool blockifiedItem;/**< element was blockified into a flex item
+                                      * or grid item box that paints its
+                                      * own background/border */
          bool displayNone;
          DoctreeNode *doctreeNode;
          lout::misc::SimpleVector<Dstr *> *cssVars;  /**< inherited custom properties */
@@ -147,7 +147,7 @@ class StyleEngine {
       dw::core::style::Style *parentFirstLetterStyle (BrowserWindow *bw);
       void restyle (BrowserWindow *bw);
       void inheritBackgroundColor (); /* \todo get rid of this somehow */
-      void setFlexItemBlockified ();
+      void setBlockifiedItem ();
       dw::core::style::Style *backgroundStyle (BrowserWindow *bw);
       dw::core::style::Color *backgroundColor ();
       dw::core::style::StyleImage *backgroundImage

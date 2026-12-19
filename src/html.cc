@@ -4651,8 +4651,16 @@ static void Html_grid_parse_track(DilloHtml *html, const char **pp,
                p++;
             if (!*p || *p == ')')
                break;
+            const char *before_p = p;
             int before = tracks->size();
             Html_grid_parse_track(html, &p, tracks, names);
+            /* Guarantee progress (like the outer track loop does):
+             * an unparseable construct (e.g. an unresolved var() inside
+             * repeat(), as on github.com) must not spin forever here --
+             * that froze the whole browser since parsing runs inside the
+             * FLTK main loop. */
+            if (p == before_p && *p)
+               p++;
             if (tracks->size() > before) {
                inner.increase();
                inner.setLast(tracks->get(tracks->size() - 1));
@@ -4694,8 +4702,10 @@ static void Html_grid_parse_track(DilloHtml *html, const char **pp,
       return;
    }
 
-   /* plain track size; re-parse from the word */
-   {
+   /* plain track size; re-parse from the word. Skip empty words (a
+    * delimiter the word scanner could not consume, e.g. '('): adding a
+    * bogus track for them made the repeat() loop above spin forever. */
+   if (word[0]) {
       GridTrack t;
       const char *wp = word;
       Html_grid_parse_size(html, &wp, &t);
@@ -4936,6 +4946,11 @@ static void Html_display_grid_item(DilloHtml *html)
        html->stack->getRef(html->stack->size() - 2)->textblock)
       return;
 
+   /* The cell box paints the element's background and border itself;
+    * tell the style engine so word styles derived from this element do
+    * not paint them again per word (same as flex items). */
+   html->styleEngine->setBlockifiedItem ();
+
    DilloHtmlState *cont = html->stack->getRef(html->stack->size() - 2);
    dw::Table *table = (dw::Table*) cont->table;
    int col, cs, row, rs;
@@ -4993,7 +5008,7 @@ static void Html_display_flex_item(DilloHtml *html)
    /* The element is blockified into a box that draws its own background
     * and border via the widget; tell the style engine so that word styles
     * derived from this element do not paint them again per word. */
-   html->styleEngine->setFlexItemBlockified ();
+   html->styleEngine->setBlockifiedItem ();
 
    /* Without a real dw::Flex parent (old fallback), keep the item inline
     * in the parent textblock. */
@@ -5543,14 +5558,18 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
               parent_st->css_table_role == CSS_TABLE_ROW_GROUP) &&
              disp != DISPLAY_TABLE_CELL)
             parent_st->css_anon_row_open = false;
-         /* Block-level children of a grid container become grid items */
+         /* Children of a grid container become grid items. CSS Grid §6
+          * blockifies them, so inline elements (e.g. the <span> cells
+          * github.com uses) become items too — skip void tags like <img>,
+          * whose widget is added directly in content(). */
          bool grid_item = grid_parent &&
             (disp == DISPLAY_BLOCK || disp == DISPLAY_LIST_ITEM ||
              disp == DISPLAY_TABLE || disp == DISPLAY_TABLE_ROW_GROUP ||
              disp == DISPLAY_TABLE_HEADER_GROUP ||
              disp == DISPLAY_TABLE_FOOTER_GROUP ||
              disp == DISPLAY_FLEX || disp == DISPLAY_INLINE_FLEX ||
-             disp == DISPLAY_GRID || disp == DISPLAY_INLINE_GRID);
+             disp == DISPLAY_GRID || disp == DISPLAY_INLINE_GRID ||
+             (disp == DISPLAY_INLINE && Tags[ni].EndTag != 'F'));
          if (grid_item)
             Html_display_grid_item(html);
          else
