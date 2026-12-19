@@ -25,6 +25,7 @@
 #include <FL/fl_draw.H>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/time.h>
 #include "../lout/msg.h"
 #include "../lout/misc.hh"
@@ -585,60 +586,36 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
          return;
       }
       if (alpha < 255) {
-         /* FLTK's fl_rectf does not alpha-blend, so read back the
-          * destination pixels (clipped to the widget, clip stack, and
-          * active exposeArea/backbuffer) and composite manually. */
-         int clX, clY, clW, clH;
-         fl_clip_box (x(), y(), w(), h(), clX, clY, clW, clH);
-         int cx0 = lout::misc::max (x1, lout::misc::max (clX, x()));
-         int cy0 = lout::misc::max (y1, lout::misc::max (clY, y()));
-         int cx1 = lout::misc::min (x2,
-                                    lout::misc::min (clX + clW, x() + w()));
-         int cy1 = lout::misc::min (y2,
-                                    lout::misc::min (clY + clH, y() + h()));
-         if (exposeArea) {
-            int ex0 = translateCanvasXToViewX (exposeArea->x);
-            int ey0 = translateCanvasYToViewY (exposeArea->y);
-            cx0 = lout::misc::max (cx0, ex0);
-            cy0 = lout::misc::max (cy0, ey0);
-            cx1 = lout::misc::min (cx1, ex0 + exposeArea->width);
-            cy1 = lout::misc::min (cy1, ey0 + exposeArea->height);
-         }
-         int cw = cx1 - cx0, ch = cy1 - cy0;
-         MSG ("FltkViewBase::drawRectangle alpha-clip=%d,%d %dx%d "
-              "pixels=%lld\n", cx0, cy0, cw, ch,
-              (long long) cw * ch);
-         if (cw > 0 && ch > 0) {
-            struct timeval stageStart, stageEnd;
-            long long readUs, blendUs, writeUs;
+         /* Draw a translucent rectangle without reading destination
+          * pixels back. The previous implementation called
+          * fl_read_image() + fl_draw_image() inside draw(): reading
+          * the window/offscreen back via XGetImage during a draw
+          * (notably on the scroll/DRAW_PLAIN path) broke subsequent
+          * repainting, leaving the window showing stale pixels.
+          * An RGBA image is blended over the destination by the
+          * FLTK graphics driver itself (cairo_paint on FLTK 1.4),
+          * so no read-back is needed. Draw in strips to bound the
+          * temporary buffer for large rectangles. */
+         int rw = x2 - x1, rh = y2 - y1;
+         MSG ("FltkViewBase::drawRectangle alpha-rgba rect=%d,%d %dx%d\n",
+              x1, y1, rw, rh);
+         if (rw > 0 && rh > 0) {
             Fl_Color fc = ((FltkColor*)color)->colors[shading];
-            int sr = (fc >> 24) & 0xff;
-            int sg = (fc >> 16) & 0xff;
-            int sb = (fc >> 8) & 0xff;
-            int ia = 255 - alpha;
-            uchar *dst = new uchar[cw * ch * 3];
-            gettimeofday (&stageStart, NULL);
-            fl_read_image (dst, cx0, cy0, cw, ch, 0);
-            gettimeofday (&stageEnd, NULL);
-            readUs = (long long)(stageEnd.tv_sec - stageStart.tv_sec) *
-                     1000000 + (stageEnd.tv_usec - stageStart.tv_usec);
-            gettimeofday (&stageStart, NULL);
-            for (int i = 0; i < cw * ch; i++) {
-               uchar *dp = dst + i * 3;
-               dp[0] = (uchar)((sr * alpha + dp[0] * ia) / 255);
-               dp[1] = (uchar)((sg * alpha + dp[1] * ia) / 255);
-               dp[2] = (uchar)((sb * alpha + dp[2] * ia) / 255);
+            uchar sr = (uchar) ((fc >> 24) & 0xff);
+            uchar sg = (uchar) ((fc >> 16) & 0xff);
+            uchar sb = (uchar) ((fc >> 8) & 0xff);
+            int stripRows = rh < 64 ? rh : 64;
+            uchar *dst = new uchar[rw * stripRows * 4];
+            for (int i = 0; i < rw * stripRows; i++) {
+               dst[i * 4 + 0] = sr;
+               dst[i * 4 + 1] = sg;
+               dst[i * 4 + 2] = sb;
+               dst[i * 4 + 3] = (uchar) alpha;
             }
-            gettimeofday (&stageEnd, NULL);
-            blendUs = (long long)(stageEnd.tv_sec - stageStart.tv_sec) *
-                      1000000 + (stageEnd.tv_usec - stageStart.tv_usec);
-            gettimeofday (&stageStart, NULL);
-            fl_draw_image (dst, cx0, cy0, cw, ch, 3, cw * 3);
-            gettimeofday (&stageEnd, NULL);
-            writeUs = (long long)(stageEnd.tv_sec - stageStart.tv_sec) *
-                      1000000 + (stageEnd.tv_usec - stageStart.tv_usec);
-            MSG ("FltkViewBase::drawRectangle alpha-time read=%lldus "
-                 "blend=%lldus write=%lldus\n", readUs, blendUs, writeUs);
+            for (int yy = 0; yy < rh; yy += stripRows) {
+               int rows = lout::misc::min (rh - yy, stripRows);
+               fl_draw_image (dst, x1, y1 + yy, rw, rows, 4, rw * 4);
+            }
             delete[] dst;
          }
       } else {
@@ -664,6 +641,18 @@ void FltkViewBase::drawArc (core::style::Color *color,
    fl_color(((FltkColor*)color)->colors[shading]);
    int x = translateCanvasXToViewX (centerX) - width / 2;
    int y = translateCanvasYToViewY (centerY) - height / 2;
+
+   if (width <= 0 || height <= 0) {
+      /* DEGENERATE ARC: fl_pie() has no guard against zero sizes and
+       * calls cairo_scale (0, 0), which sets a sticky INVALID_MATRIX
+       * error on the shared cairo context. Every subsequent drawing
+       * operation then silently fails and the window freezes on stale
+       * pixels. Skip the arc entirely. */
+      MSG ("FltkViewBase::drawArc DEGENERATE %dx%d at %d,%d filled=%d "
+           "shading=%d (skipped: fl_pie would poison the cairo context)\n",
+           width, height, x, y, (int) filled, (int) shading);
+      return;
+   }
 
    fl_arc(x, y, width, height, angle1, angle2);
    if (filled) {

@@ -644,7 +644,12 @@ void FltkImgbuf::draw (Fl_Widget *target, int xRoot, int yRoot,
                                              (x + cx0 - rx));
          int srcLd = this->width * bpp;
          uchar *dst = new uchar[cw * ch * 3];
-         fl_read_image(dst, cx0, cy0, cw, ch, 0);
+         uchar *rd = fl_read_image(dst, cx0, cy0, cw, ch, 0);
+         if (rd == NULL) {
+            MSG("FltkImgbuf::draw fl_read_image returned NULL "
+                "(window unmapped/occluded?) rect=%d,%d %dx%d\n",
+                cx0, cy0, cw, ch);
+         }
          for (int row = 0; row < ch; row++) {
             const uchar *sp = src + row * srcLd;
             uchar *dp = dst + row * cw * 3;
