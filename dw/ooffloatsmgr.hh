@@ -71,7 +71,7 @@ private:
       int externalIndex;
       int index; // TODO Needed after SRDOP?
       int yReq, yReal; // relative to container
-      int xReal; // relative to container; -1 = not yet positioned. May
+      int xReal; // relative to container; XREAL_UNSET = not yet positioned. May
                  // differ from the base position (calcFloatX) when several
                  // same-side floats are stacked horizontally.
       int sideSpanningIndex;

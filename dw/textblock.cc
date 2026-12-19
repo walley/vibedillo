@@ -922,6 +922,10 @@ int Textblock::getAvailWidthOfChild (Widget *child, bool forceValue)
           getStyle()->width == core::style::LENGTH_AUTO) {
          core::Extremes extremes;
          getExtremes (&extremes);
+         _MSG_VERBOSE ("Textblock::getAvailWidthOfChild CLAMP this=%s[%s] child=%s[%s] width=%d extremes.maxWidth=%d boxDiff=%d leftInnerPadding=%d\n",
+                       getClassName (), getDebugLabel (),
+                       child->getClassName (), child->getDebugLabel (),
+                       width, extremes.maxWidth, boxDiffWidth (), leftInnerPadding);
          if (width > extremes.maxWidth - boxDiffWidth () - leftInnerPadding)
             width = extremes.maxWidth - boxDiffWidth () - leftInnerPadding;
       }

@@ -36,6 +36,12 @@ namespace dw {
 
 namespace oof {
 
+/* Sentinel for Float::xReal meaning "not yet positioned". It must be a
+ * value that can never occur as a legitimate position: negative margins
+ * can shift a float's generator (and thus the float itself) to negative
+ * x coordinates relative to the container, so -1 cannot be used. */
+#define XREAL_UNSET INT_MIN
+
 OOFFloatsMgr::WidgetInfo::WidgetInfo (OOFFloatsMgr *oofm, Widget *widget)
 {
    this->oofm = oofm;
@@ -52,7 +58,7 @@ OOFFloatsMgr::Float::Float (OOFFloatsMgr *oofm, Widget *widget,
    this->externalIndex = externalIndex;
 
    yReq = yReal = size.width = size.ascent = size.descent = 0;
-   xReal = -1;
+   xReal = XREAL_UNSET;
    dirty = true;
    index = -1;
 
@@ -453,7 +459,7 @@ int OOFFloatsMgr::calcFloatX (Float *vloat)
    // xReal is the actual position, which may differ from the base
    // position calculated below when same-side floats are stacked
    // horizontally.
-   if (vloat->xReal >= 0) {
+   if (vloat->xReal != XREAL_UNSET) {
       DBG_OBJ_LEAVE_VAL ("%d (xReal)", vloat->xReal);
       return vloat->xReal;
    }
@@ -803,18 +809,19 @@ Widget *OOFFloatsMgr::getFloatWidgetAtPoint (SortedFloatsVector *list, int x,
  *        stacked beside previous same-side floats which vertically
  *        overlap it.
  *
- * "y" is given relative to the container. vloat->xReal must be -1 when
- * calling this method, so that calcFloatX() returns the base position.
+ * "y" is given relative to the container. vloat->xReal must be
+ * XREAL_UNSET when calling this method, so that calcFloatX() returns
+ * the base position.
  */
 int OOFFloatsMgr::calcStackedX (Float *vloat, SortedFloatsVector *listSame,
                                 Side side, int y)
 {
-   int x = calcFloatX (vloat); // base position (vloat->xReal == -1)
+   int x = calcFloatX (vloat); // base position (vloat->xReal == XREAL_UNSET)
    int height = vloat->size.ascent + vloat->size.descent;
 
    for (int i = 0; i < vloat->index; i++) {
       Float *other = listSame->get (i);
-      if (other->xReal < 0)
+      if (other->xReal == XREAL_UNSET)
          continue;
       ensureFloatSize (other);
       int otherH = other->size.ascent + other->size.descent;
@@ -861,12 +868,26 @@ void OOFFloatsMgr::tellPosition1 (Widget *widget, int x, int y)
    // generator, the float is moved below the floats it would collide
    // with.
    int yRealNew;
-   vloat->xReal = -1;
+   vloat->xReal = XREAL_UNSET;
    {
       int height = vloat->size.ascent + vloat->size.descent;
       int genLeft = vloat->generator->getGeneratorX (oofmIndex)
          + vloat->generator->getStyle()->boxOffsetX ();
-      int genRight = genLeft + vloat->generator->getMaxGeneratorWidth ();
+      /* genLeft is the generator's content origin. For textblock
+       * generators, getMaxGeneratorWidth() returns the line break
+       * width, which is in the allocation (margin-box) frame, so the
+       * box diff (margins, border, padding) must be subtracted to get
+       * the content width and thus the content right edge. Without
+       * this correction, floats that exactly fill the content width
+       * (e.g. three 33.33% columns in a container with negative
+       * margins, as on linux.com) are wrongly wrapped below each
+       * other. The generic OOFAwareWidget implementation already
+       * returns the content width, so it must not be corrected
+       * again. */
+      int genWidth = vloat->generator->getMaxGeneratorWidth ();
+      if (vloat->generator->instanceOf (Textblock::CLASS_ID))
+         genWidth -= vloat->generator->boxDiffWidth ();
+      int genRight = genLeft + genWidth;
       int yCand = y;
 
       for (int iter = 0; iter <= listSame->size (); iter++) {
@@ -888,6 +909,10 @@ void OOFFloatsMgr::tellPosition1 (Widget *widget, int x, int y)
             ? xCand + vloat->size.width <= genRight
             : xCand >= genLeft;
 
+         _MSG_VERBOSE ("ooffloatsmgr: tellPosition1 float %p side=%s y=%d genLeft=%d genRight=%d xCand=%d w=%d fits=%d bottomMax=%d iter=%d\n",
+                       (void*) vloat->getWidget (), side == LEFT ? "LEFT" : "RIGHT", y,
+                       genLeft, genRight, xCand, vloat->size.width, fits, bottomMax, iter);
+
          if (fits || bottomMax < 0) {
             vloat->yReal = yCand;
             vloat->xReal = xCand;
@@ -896,7 +921,7 @@ void OOFFloatsMgr::tellPosition1 (Widget *widget, int x, int y)
          yCand = bottomMax;
       }
 
-      if (vloat->xReal < 0) {
+      if (vloat->xReal == XREAL_UNSET) {
          // Safety net; should not happen.
          vloat->yReal = yCand;
          vloat->xReal = calcStackedX (vloat, listSame, side, yCand);
@@ -970,7 +995,7 @@ void OOFFloatsMgr::tellPosition1 (Widget *widget, int x, int y)
 
    // The opposite-side test above may have moved the float down;
    // re-calculate the same-side stacking for the final position.
-   vloat->xReal = -1;
+   vloat->xReal = XREAL_UNSET;
    vloat->xReal = calcStackedX (vloat, listSame, side, vloat->yReal);
    DBG_OBJ_SET_NUM_O (vloat->getWidget (), "<Float>.xReal", vloat->xReal);
 
@@ -1298,7 +1323,7 @@ int OOFFloatsMgr::getBorder (Side side, int y, int h, OOFAwareWidget *lastGB,
                break;
 
             case RIGHT:
-               if (vloat->xReal >= 0) {
+               if (vloat->xReal != XREAL_UNSET) {
                   // Stacked position (see tellPosition1()).
                   d = container->getMaxGeneratorWidth ()
                      - vloat->xReal - vloat->size.width;
