@@ -344,12 +344,30 @@ void Textblock::sizeRequestImpl (core::Requisition *requisition, int numPos,
    int newLineBreakWidth = getAvailWidth (true);
    int newFCX, newFCY;
    bool fcDefined = findSizeRequestReference (OOFM_FLOATS, &newFCX, &newFCY);
+
+   _MSG_VERBOSE("Textblock::sizeRequestImpl %s[%s] newLbw=%d oldLbw=%d\n",
+                getClassName (), getDebugLabel (), newLineBreakWidth,
+                lineBreakWidth);
    
    if (newLineBreakWidth != lineBreakWidth ||
        (fcDefined && (newFCX != wrapRefLinesFCX ||
                       newFCY != wrapRefLinesFCY))) {
       lineBreakWidth = newLineBreakWidth;
       wrapRefLines = 0;
+      /* The width available to in-flow child widgets derives from this
+       * textblock's line break width. When it changes, mark the children
+       * so their next size request re-runs sizeRequestImpl() even if the
+       * position parameters passed to them are unchanged (e.g. left
+       * aligned block children) — otherwise they keep stale widths
+       * measured at the old width. (This happened with flex items
+       * re-measured at their final width: the item rewrapped at the new
+       * width, but a block child inside kept its old, wider size and
+       * overflowed the item.) */
+      for (int i = 0; i < words->size (); i++) {
+         Word *word = words->getRef (i);
+         if (word->content.type == core::Content::WIDGET_IN_FLOW)
+            word->content.widget->markNeedsResize ();
+      }
       DBG_OBJ_SET_NUM ("lineBreakWidth", lineBreakWidth);
       DBG_OBJ_SET_NUM ("wrapRefLines", wrapRefLines);
 
@@ -513,6 +531,12 @@ void Textblock::getExtremesSimpl (core::Extremes *extremes)
 
    fillParagraphs ();
 
+   _MSG_VERBOSE("Textblock::getExtremesSimpl %s[%s] pars=%d lastParMin/Max=%d/%d lbw=%d\n",
+        getClassName (), getDebugLabel (), paragraphs->size (),
+        paragraphs->size () > 0 ? paragraphs->getLastRef ()->maxParMin : -1,
+        paragraphs->size () > 0 ? paragraphs->getLastRef ()->maxParMax : -1,
+        lineBreakWidth);
+
    if (paragraphs->size () == 0) {
       /* empty page */
       extremes->minWidth = 0;
@@ -559,7 +583,15 @@ void Textblock::getExtremesSimpl (core::Extremes *extremes)
                  extremes->minWidth, extremes->minWidthIntrinsic,
                  extremes->maxWidth, extremes->maxWidthIntrinsic);
 
+   _MSG_VERBOSE("Textblock::getExtremesSimpl %s[%s] after correctExtremes min=%d max=%d\n",
+        getClassName (), getDebugLabel (),
+        extremes->minWidth, extremes->maxWidth);
+
    correctExtremesByOOF (extremes);
+
+   _MSG_VERBOSE("Textblock::getExtremesSimpl %s[%s] after OOF correction min=%d max=%d\n",
+        getClassName (), getDebugLabel (),
+        extremes->minWidth, extremes->maxWidth);
 
    DBG_OBJ_MSGF ("resize", 0,
                  "finally, after considering OOFM: %d (%d) / %d (%d)",

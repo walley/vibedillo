@@ -487,6 +487,12 @@ public:
    inline bool resizeQueued ()    { return flags & RESIZE_QUEUED; }
    inline bool extremesQueued ()  { return flags & EXTREMES_QUEUED; }
    inline bool needsResize ()     { return flags & NEEDS_RESIZE; }
+   /* Mark this widget so that its next size request re-runs
+    * sizeRequestImpl() even when the position parameters passed to it look
+    * unchanged. Used by containers whose size change invalidates the
+    * child's cached requisition (the child's available width derives from
+    * the container's width). */
+   inline void markNeedsResize ()  { setFlags (NEEDS_RESIZE); }
    inline bool needsAllocate ()   { return flags & NEEDS_ALLOCATE; }
    inline bool allocateQueued ()  { return flags & ALLOCATE_QUEUED; }
    inline bool extremesChanged () { return flags & EXTREMES_CHANGED; }

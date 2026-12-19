@@ -2088,6 +2088,22 @@ Style * StyleEngine::style0 (int i, BrowserWindow *bw) {
    Style *s = computeStyle (i, bw);
    stack->getRef (i)->style = s;
 
+   {
+      DoctreeNode *dn = stack->getRef (i)->doctreeNode;
+      if (dn && s->position == POSITION_ABSOLUTE) {
+         const char *klass = (dn->klass && dn->klass->size () > 0) ?
+                            dn->klass->get (0) : "";
+         _MSG_VERBOSE("StyleEngine::style0 abspos elem=%d class=%s display=%d "
+                      "width=0x%x height=0x%x margin=%d,%d,%d,%d boxSizing=%d "
+                      "overflow=%d\n",
+                      dn->element, klass, (int) s->display,
+                      (int) s->width, (int) s->height,
+                      (int) s->margin.left, (int) s->margin.right,
+                      (int) s->margin.top, (int) s->margin.bottom,
+                      (int) s->boxSizing, (int) s->overflow);
+      }
+   }
+
    /* Compute the :hover variant of the style (only when the document
     * contains :hover rules at all), so that widgets can switch to it
     * when the mouse pointer enters them. */

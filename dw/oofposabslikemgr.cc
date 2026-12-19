@@ -362,10 +362,20 @@ void OOFPosAbsLikeMgr::calcHPosAndSizeChildOfChild (Child *child, int refWidth,
 
    int width;
    bool widthDefined;
-   /* box-sizing: border-box -> specified width includes padding/border */
-   int boxAdd =
-      child->widget->getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
-      0 : child->widget->boxDiffWidth ();
+   /* The allocation is the margin box. box-sizing: border-box means the
+    * specified width covers content + padding + border, but NOT margins,
+    * so for border-box only padding/border must be subtracted from
+    * boxDiffWidth() — margins (and extra space) still have to be added.
+    * (Previously 0 was added for border-box, dropping the margins, which
+    * made e.g. absolutely positioned 1px boxes with negative margins get
+    * a positive allocation and draw their overflow:hidden content
+    * unclipped.) */
+   int boxAdd = child->widget->boxDiffWidth ();
+   if (child->widget->getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX)
+      boxAdd -= child->widget->getStyle()->padding.left +
+                child->widget->getStyle()->padding.right +
+                child->widget->getStyle()->borderWidth.left +
+                child->widget->getStyle()->borderWidth.right;
    if (style::isAbsLength (child->widget->getStyle()->width)) {
       DBG_OBJ_MSGF ("resize.oofm", 1, "absolute width: %dpx",
                     style::absLengthVal (child->widget->getStyle()->width));
@@ -453,9 +463,15 @@ void OOFPosAbsLikeMgr::calcVPosAndSizeChildOfChild (Child *child, int refHeight,
    int ascent = origChildAscent, descent = origChildDescent;
    bool heightDefined;
 
-   int boxAddH =
-      child->widget->getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
-      0 : child->widget->boxDiffHeight ();
+   int boxAddH = child->widget->boxDiffHeight ();
+   if (child->widget->getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX)
+      /* see calcHPosAndSizeChildOfChild(): only padding/border are
+       * covered by the specified height, margins still have to be added
+       * to reach the margin box. */
+      boxAddH -= child->widget->getStyle()->padding.top +
+                 child->widget->getStyle()->padding.bottom +
+                 child->widget->getStyle()->borderWidth.top +
+                 child->widget->getStyle()->borderWidth.bottom;
    if (style::isAbsLength (child->widget->getStyle()->height)) {
       DBG_OBJ_MSGF ("resize.oofm", 1, "absolute height: %dpx",
                     style::absLengthVal (child->widget->getStyle()->height));

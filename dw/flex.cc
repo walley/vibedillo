@@ -566,6 +566,9 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
             core::Requisition r2;
             core::Widget *ref = c->widget;
             int rx = outer, ry = 0;
+            _MSG_VERBOSE("Flex::calcLayout re-measure item %s[%s] at outer=%d (forRequest=%d)\n",
+                         c->widget->getClassName (), c->widget->getDebugLabel (),
+                         outer, (int) forRequest);
             c->widget->sizeRequest (&r2, 1, &ref, &rx, &ry);
             /* Re-resolve the cross-size property: a definite size
              * (e.g. height:1px) wins over the content height; only auto
@@ -784,6 +787,9 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
             core::Requisition r2;
             core::Widget *ref = c->widget;
             int rx = outer, ry = 0;
+            _MSG_VERBOSE("Flex::calcLayout re-measure item %s[%s] at outer=%d (forRequest=%d)\n",
+                         c->widget->getClassName (), c->widget->getDebugLabel (),
+                         outer, (int) forRequest);
             c->widget->sizeRequest (&r2, 1, &ref, &rx, &ry);
          }
       }

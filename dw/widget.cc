@@ -938,9 +938,14 @@ void Widget::correctExtremes (Extremes *extremes, bool useAdjustmentWidth)
 
       if (width != -1)
          extremes->minWidth = extremes->maxWidth = width;
-      if (minWidth != -1)
+      /* min-width raises the content-based minimum and max-width caps the
+       * content-based maximum; neither may move an extreme in the opposite
+       * direction (overwriting maxWidth with a resolved percentage
+       * max-width inflated max-content sizes up to the containing block
+       * width, e.g. flex items with max-width:100%). */
+      if (minWidth != -1 && extremes->minWidth < minWidth)
          extremes->minWidth = minWidth;
-      if (maxWidth != -1)
+      if (maxWidth != -1 && extremes->maxWidth > maxWidth)
          extremes->maxWidth = maxWidth;
 
       DBG_OBJ_MSG_END ();
@@ -2254,9 +2259,14 @@ void Widget::correctExtremesOfChild (Widget *child, Extremes *extremes,
 
       if (width != -1)
          extremes->minWidth = extremes->maxWidth = width;
-      if (minWidth != -1)
+      /* min-width raises the content-based minimum and max-width caps the
+       * content-based maximum; neither may move an extreme in the opposite
+       * direction (overwriting maxWidth with a resolved percentage
+       * max-width inflated max-content sizes up to the containing block
+       * width, e.g. flex items with max-width:100%). */
+      if (minWidth != -1 && extremes->minWidth < minWidth)
          extremes->minWidth = minWidth;
-      if (maxWidth != -1)
+      if (maxWidth != -1 && extremes->maxWidth > maxWidth)
          extremes->maxWidth = maxWidth;
    } else {
       DBG_OBJ_MSG ("resize", 1, "delegated to (effective) container");
