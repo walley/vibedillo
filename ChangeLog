@@ -6,6 +6,51 @@ Here we list changes that are relatively significant and/or visible to the
 user. For a history of changes in full detail, see our Git repository
 at https://github.com/walley/vibedillo
 
+vibedillo-3.3.4 [Dec 20, 2026]
+
++- Unified Settings class (src/settings.hh, src/settings.cc) holds all
+  settings; about:config and about:settings moved fully into proto_about.cc
+  and read/written via the Settings class
+  Patches: AI (walley)
++- about:settings redesigned: one form with a single Apply button per section,
+  new "Home & Startup" section (home/start_page/new_tab_page/fullwindow_start),
+  light/dark/automatic theme selection; vibedilloc client and the
+  remote-control socket removed
+  Patches: AI (walley)
++- Flexbox fixes: block-level flex containers fill the width and rewrap items
+  on resize, main/cross axis swap for column flex, flex item sizes treated as
+  border boxes, percentage cross sizes as auto in auto-sized containers,
+  flex item sizing with floated content and border-box abspos allocations
+  Patches: AI (walley)
++- CSS grid: fix gap shorthand and repeat(auto-fit/auto-fill) track counts;
+  fix whole-browser freeze on grid repeat(var(--count))
+  Patches: AI (walley)
++- Floats: fix stacking in containers with negative margins (linux.com
+  3-column news); fix aborts on floats with non-textblock generating blocks
+  and on inconsistent widget hierarchy (root.cz crash)
+  Patches: AI (walley)
++- Absolutely/fixedly positioned elements no longer affect their container's
+  size (CSS 2.1): fixes the unbounded relayout feedback loop with percentage
+  offsets like top:100% (huge orange header area on linux.com); floated list
+  items now shrink-to-fit instead of stacking full-width (linux.com header
+  menu renders horizontally)
+  Patches: AI (walley)
++- Fix infinite relayout loop that broke link clicking on heavy pages
+  Patches: AI (walley)
++- Style fixes: translucent backgrounds, rounded corners, SVG currentColor
+  and :hover styles, incl. reversing inline SVG currentColor icons on hover
+  Patches: AI (walley)
++- Stability: fix heap corruption in RGBA image drawing during scroll
+  (idnes.cz), out-of-bounds reads/writes in Html_write_raw, never abort on
+  layout asserts reachable from page CSS
+  Patches: AI (walley)
++- HSTS: remove preload list, add https_first mode
+  Patches: AI (walley)
++- Redraw diagnostic logging (view geometry, scroll state, damage regions)
+  Patches: AI (walley)
++- Zero-warning build with -Wall -W -pedantic
+  Patches: AI (walley)
+
 vibedillo-3.3.3 [Nov 30, 2026]
 
 +- proto_about module: New module for about: protocol implementation

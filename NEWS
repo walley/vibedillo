@@ -2,6 +2,34 @@
 NEWS
 ----
 
+Dec 2026:
+
+  **vibedillo 3.3.4** - Settings, layout and stability release:
+
+  - Unified Settings class (src/settings.hh/cc) holds all settings;
+    about:config and about:settings fully moved into proto_about.cc
+  - about:settings redesigned: single Apply button per section, new
+    "Home & Startup" section, light/dark/automatic theme selection;
+    vibedilloc client and remote-control socket removed
+  - Flexbox: block-level containers fill width and rewrap on resize,
+    column axis swap fix, border-box item sizes, percentage cross sizes
+    treated as auto
+  - CSS grid: gap shorthand and repeat(auto-fit/auto-fill) fixes,
+    whole-browser freeze on repeat(var(--count)) fixed
+  - Floats: stacking in negative-margin containers fixed (linux.com
+    3-column news), root.cz crash fixes
+  - Absolutely/fixedly positioned elements no longer grow their
+    container (CSS 2.1) - fixes the huge orange header on linux.com
+    (top:100% feedback loop); floated list items shrink-to-fit
+  - Link clicking works again on heavy pages (infinite relayout loop)
+  - Translucent backgrounds, rounded corners, SVG currentColor and
+    :hover styles (icons reverse colors on hover)
+  - Stability: RGBA image heap corruption during scroll (idnes.cz),
+    Html_write_raw out-of-bounds access, no more aborts on layout
+    asserts reachable from page CSS
+  - HSTS: preload list removed, https_first mode added
+  - Zero-warning build with -Wall -W -pedantic
+
 Nov 2026:
 
   **Vibedillo fork** - This project is now a fork of Dillo 3.x, renamed to
