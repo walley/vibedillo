@@ -354,18 +354,18 @@ void Textblock::sizeRequestImpl (core::Requisition *requisition, int numPos,
                       newFCY != wrapRefLinesFCY))) {
       lineBreakWidth = newLineBreakWidth;
       wrapRefLines = 0;
-      /* The width available to in-flow child widgets derives from this
-       * textblock's line break width. When it changes, mark the children
-       * so their next size request re-runs sizeRequestImpl() even if the
-       * position parameters passed to them are unchanged (e.g. left
-       * aligned block children) — otherwise they keep stale widths
-       * measured at the old width. (This happened with flex items
-       * re-measured at their final width: the item rewrapped at the new
-       * width, but a block child inside kept its old, wider size and
-       * overflowed the item.) */
+      /* Re-measure in-flow children whose cached width overflows the new
+       * line break width (they keep stale sizes otherwise, e.g. block
+       * children inside flex items re-measured at their final width).
+       * Children that still fit are left alone so that width
+       * oscillations cannot sustain a resize feedback loop (marking
+       * every child on every width change kept root.cz's sticky
+       * sidebar oscillating forever, starving the network loop so
+       * that clicking links never loaded the new page). */
       for (int i = 0; i < words->size (); i++) {
          Word *word = words->getRef (i);
-         if (word->content.type == core::Content::WIDGET_IN_FLOW)
+         if (word->content.type == core::Content::WIDGET_IN_FLOW &&
+             word->size.width > newLineBreakWidth)
             word->content.widget->markNeedsResize ();
       }
       DBG_OBJ_SET_NUM ("lineBreakWidth", lineBreakWidth);
