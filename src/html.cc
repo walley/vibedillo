@@ -5944,7 +5944,8 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
          Html_process_space(html, buf + token_start, buf_index - token_start);
          token_start = buf_index;
 
-      } else if (buf[buf_index] == '<' && (ch = buf[buf_index + 1]) &&
+      } else if (buf[buf_index] == '<' && buf_index + 1 < bufsize &&
+                 (ch = buf[buf_index + 1]) &&
                  (dIsalpha(ch) || strchr("/!?", ch)) ) {
          /* Tag */
          if (buf_index + 3 < bufsize && !strncmp(buf + buf_index, "<!--", 4)) {
@@ -5976,6 +5977,10 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
                      break;
                   buf_index++;
                }
+               if (buf_index >= bufsize)
+                  /* Tag continues past the end of the buffer: wait for
+                   * more data instead of reading past the buffer. */
+                  break;
                if ((ch = buf[buf_index]) == '>') {
                   break;
                } else if (ch == 34 || ch == 39) {
@@ -5992,16 +5997,18 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
                         break;
                      buf_index++;
                   }
-                  if (buf[buf_index] == quote) {
-                     /* Found closing quote - do not increment here,
-                      * the main loop's buf_index++ will advance past it */
-                     continue;
-                  } else {
-                     /* Should not reach here - we only break on closing quote now.
-                      * If we hit end of buffer, it's an unclosed quote. */
-                     BUG_MSG("Attribute lacks closing quote.");
+                  if (buf_index >= bufsize) {
+                     /* Unclosed quote at the end of the buffer: the tag
+                      * continues in the next chunk, so wait for more data
+                      * instead of reading past the buffer. (At EOF the
+                      * incomplete tag is simply dropped below.) */
+                     if (Eof)
+                        BUG_MSG("Attribute lacks closing quote.");
                      break;
                   }
+                  /* Found closing quote - do not increment here,
+                   * the main loop's buf_index++ will advance past it */
+                  continue;
                }
             }
             if (buf_index < bufsize) {
@@ -6017,18 +6024,32 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
 
          while (++buf_index < bufsize) {
             buf_index += strcspn(buf + buf_index, " <\n\r\t\f\v");
-            if (buf[buf_index] == '<' && (ch = buf[buf_index + 1]) &&
+            if (buf_index >= bufsize)
+               break;   /* word continues past the end of the buffer */
+            if (buf[buf_index] == '<' && buf_index + 1 < bufsize &&
+                (ch = buf[buf_index + 1]) &&
                 !dIsalpha(ch) && !strchr("/!?", ch))
                continue;
             break;
          }
          if (buf_index < bufsize || Eof) {
             /* successfully found end of token */
-            ch = buf[buf_index];
-            buf[buf_index] = 0;
-            Html_process_word(html, buf + token_start,
-                              buf_index - token_start);
-            buf[buf_index] = ch;
+            if (buf_index < bufsize) {
+               ch = buf[buf_index];
+               buf[buf_index] = 0;
+               Html_process_word(html, buf + token_start,
+                                 buf_index - token_start);
+               buf[buf_index] = ch;
+            } else {
+               /* The word runs to the very end of the buffer at EOF.
+                * a_Html_parse_entities() scans with strcspn() and needs a
+                * NUL terminator, so work on a bounded copy instead of
+                * writing past the end of the buffer. */
+               char *word = dStrndup(buf + token_start,
+                                     buf_index - token_start);
+               Html_process_word(html, word, buf_index - token_start);
+               dFree(word);
+            }
             token_start = buf_index;
          }
       }
