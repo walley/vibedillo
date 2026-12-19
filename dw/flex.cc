@@ -206,9 +206,13 @@ int Flex::resolveLen (core::style::Length l, int base, bool *isAuto)
  * width for column). Percentages against an indefinite container cross
  * size count as auto: only *definite* sizes override the content size
  * (CSS Flexbox §9.8). */
-int Flex::resolveCrossLen (core::style::Length l, int crossSize, bool *isAuto)
+int Flex::resolveCrossLen (core::style::Length l, int crossSize,
+                           bool crossDefinite, bool *isAuto)
 {
-   if (core::style::isPerLength (l) && crossSize <= 0) {
+   /* A percentage cross size resolves only against a DEFINITE container
+    * cross size (CSS Flexbox §9.8); against an indefinite
+    * (content-derived) one it computes to auto. */
+   if (core::style::isPerLength (l) && !crossDefinite) {
       if (isAuto)
          *isAuto = true;
       return 0;
@@ -253,6 +257,23 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
 
    int mainSize = row ? contentWidth : contentHeight;   /* -1 = unknown */
    int crossSize = row ? contentHeight : contentWidth;
+
+   /* Whether the container's cross size is definite, and the base for
+    * resolving item percentages against it. For row direction the cross
+    * size is the height: it is definite only when the container's own
+    * style sets an absolute height — a content-derived (auto) height
+    * stays indefinite even once allocated, so item percentage heights
+    * compute to auto instead of resolving against the allocated pixels
+    * (they used to, making e.g. height:50% items size to half the
+    * content height and skip stretching). For column direction the cross
+    * size is the width, which block-level containers always receive from
+    * the available width, so the previous crossSize > 0 heuristic stays. */
+   bool crossDefinite = row
+      ? (st && core::style::isAbsLength (st->height))
+      : (crossSize > 0);
+   int crossBase = crossSize;
+   if (row && crossDefinite && crossBase < 0)
+      crossBase = core::style::absLengthVal (st->height);
 
    int gapMain = resolveLen (row ? st->gapColumn : st->gapRow,
                              mainSize > 0 ? mainSize : 0, NULL);
@@ -374,8 +395,10 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
 
       /* hypothetical cross size: cross size property, else content */
       int specCross = row ?
-         resolveCrossLen (c->st->height, crossSize, &c->autoCross) :
-         resolveCrossLen (c->st->width, crossSize, &c->autoCross);
+         resolveCrossLen (c->st->height, crossBase, crossDefinite,
+                          &c->autoCross) :
+         resolveCrossLen (c->st->width, crossBase, crossDefinite,
+                          &c->autoCross);
       c->hypCross = c->autoCross ? (row ? req.ascent + req.descent
                                          : req.width - crossMargins)
                                  : specCross;
@@ -547,8 +570,8 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
             /* Re-resolve the cross-size property: a definite size
              * (e.g. height:1px) wins over the content height; only auto
              * cross sizes follow the re-measured content. */
-            int specCross = resolveCrossLen (c->st->height, crossSize,
-                                             &c->autoCross);
+            int specCross = resolveCrossLen (c->st->height, crossBase,
+                                             crossDefinite, &c->autoCross);
             c->hypCross = c->autoCross ? r2.ascent + r2.descent : specCross;
             c->reqAscent = r2.ascent;
             c->reqDescent = r2.descent;
