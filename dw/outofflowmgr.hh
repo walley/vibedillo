@@ -70,6 +70,18 @@ public:
                              int *oofMaxWidth) = 0;
 
    /**
+    * \brief Whether children managed by this manager may grow the
+    *        container's requisition and extremes.
+    *
+    * Per CSS 2.1, absolutely and fixedly positioned elements are out of
+    * flow and must not affect the size of their containing block;
+    * OOFPosAbsLikeMgr (used for absolute and fixed positioning) therefore
+    * returns false. The default is true (floats, relatively positioned
+    * elements).
+    */
+   virtual bool affectsContainerSize () { return true; }
+
+   /**
     * Get the left border for the vertical position of *y*, for a height
     * of *h", based on floats; relative to the *container*.
     *

@@ -57,6 +57,16 @@ public:
    void getExtremes (core::Extremes *containerExtr,
                      int *oofMinWidth, int *oofMaxWidth);
 
+   /* Absolutely and fixedly positioned elements are out of flow: per
+    * CSS 2.1 they must not affect the size of their containing block.
+    * (Previously their extents grew the container requisition, which
+    * combined with percentage offsets like "top: 100%" into an
+    * unbounded feedback loop: the container grew to contain the child,
+    * the child was re-placed at 100% of the new height, etc. — e.g.
+    * the linux.com header search dropdown, visibility:hidden but still
+    * inflating the orange header menu wrap into a huge area.) */
+   bool affectsContainerSize () { return false; }
+
    int getAvailWidthOfChild (core::Widget *child, bool forceValue);
    int getAvailHeightOfChild (core::Widget *child, bool forceValue);
 };

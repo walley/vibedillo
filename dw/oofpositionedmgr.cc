@@ -101,11 +101,18 @@ void OOFPositionedMgr::sizeAllocateEnd (OOFAwareWidget *caller)
    if (caller == container) {
       sizeAllocateChildren ();
 
-      bool extremesChanged = !allChildrenConsideredForExtremes ();
-      if (extremesChanged || doChildrenExceedContainer () ||
-          !allChildrenConsideredForSize ())
-         container->oofSizeChanged (extremesChanged);
-      
+      /* Managers whose children must not affect the container size
+       * (absolutely/fixedly positioned elements) must not trigger a
+       * container re-layout either: a child placed at e.g. top:100%
+       * always exceeds the container requisition, which would otherwise
+       * re-trigger layout forever. */
+      if (affectsContainerSize ()) {
+         bool extremesChanged = !allChildrenConsideredForExtremes ();
+         if (extremesChanged || doChildrenExceedContainer () ||
+             !allChildrenConsideredForSize ())
+            container->oofSizeChanged (extremesChanged);
+      }
+
       containerAllocationState = WAS_ALLOCATED;
    }
 

@@ -258,6 +258,15 @@ void OOFAwareWidget::correctRequisitionByOOF (Requisition *requisition,
          outOfFlowMgr[i]->getSize (requisition, &oofWidth, &oofHeight);
          DBG_OBJ_MSGF ("resize", 1, "result: %d * %d", oofWidth, oofHeight);
 
+         /* Out-of-flow children that must not affect the container size
+          * (absolutely/fixedly positioned elements, per CSS 2.1) report
+          * their extents for positioning purposes only; ignore them here
+          * so they cannot grow the container (which, with percentage
+          * offsets like top:100%, would feed back into an unbounded
+          * growth loop). */
+         if (!outOfFlowMgr[i]->affectsContainerSize ())
+            oofWidth = oofHeight = 0;
+
          if (oofWidth > requisition->width) {
             if (outOfFlowMgr[i]->containerMustAdjustExtraSpace () &&
                 adjustExtraSpaceWhenCorrectingRequisitionByOOF ()) {
@@ -323,6 +332,11 @@ void OOFAwareWidget::correctExtremesByOOF (Extremes *extremes)
          outOfFlowMgr[i]->getExtremes (extremes, &oofMinWidth, &oofMaxWidth);
          DBG_OBJ_MSGF ("resize", 1, "result: %d / %d",
                        oofMinWidth, oofMaxWidth);
+
+         /* See sizeRequestImpl(): out-of-flow children that must not
+          * affect the container size (absolute/fixed) are ignored. */
+         if (!outOfFlowMgr[i]->affectsContainerSize ())
+            oofMinWidth = oofMaxWidth = 0;
 
          extremes->minWidth = max (extremes->minWidth, oofMinWidth);
          extremes->minWidthIntrinsic = max (extremes->minWidthIntrinsic,

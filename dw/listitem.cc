@@ -42,7 +42,19 @@ ListItem::~ListItem()
 
 bool ListItem::usesMaxGeneratorWidth ()
 {
-   return true;
+   /* List items count as blocks here (unlike Textblock::usesMaxGeneratorWidth(),
+    * which only checks for DISPLAY_BLOCK): in-flow list items fill the
+    * available width, but out-of-flow ones (floats, absolutely or fixedly
+    * positioned) must shrink to fit. The previous unconditional "return true"
+    * clamped floated list items up to the full line break width, so floated
+    * <li>s (e.g. the linux.com header menu) stacked vertically at full width
+    * instead of side by side, inflating their container's background into a
+    * huge area. */
+   if (getParent () == NULL)
+      return true; // toplevel
+   return !testWidgetFloat (this) &&
+      !testWidgetAbsolutelyPositioned (this) &&
+      !testWidgetFixedlyPositioned (this);
 }
 
 void ListItem::initWithWidget (core::Widget *widget,
