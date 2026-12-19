@@ -4721,14 +4721,19 @@ static void Html_grid_parse_size(DilloHtml *html, const char **pp,
    }
 }
 
-/* Parse one item of a track list (line name, repeat(), minmax(), size). */
+/* Parse one item of a track list (line name, repeat(), minmax(), size).
+ * autoWidth > 0 enables repeat(auto-fit/auto-fill, ...): the repetition
+ * count is computed from autoWidth (estimated available width of the
+ * grid container) and gapPx (track gap), instead of a fixed count. */
 static void Html_grid_parse_track(DilloHtml *html, const char **pp,
                                   lout::misc::SimpleVector<GridTrack> *tracks,
-                                  lout::misc::SimpleVector<GridLineName> *names);
+                                  lout::misc::SimpleVector<GridLineName> *names,
+                                  int autoWidth, int gapPx);
 
 static void Html_grid_parse_tracks(DilloHtml *html, const char *str,
    lout::misc::SimpleVector<GridTrack> *tracks,
-   lout::misc::SimpleVector<GridLineName> *names)
+   lout::misc::SimpleVector<GridLineName> *names,
+   int autoWidth, int gapPx)
 {
    const char *p = str;
    if (!p)
@@ -4739,7 +4744,7 @@ static void Html_grid_parse_tracks(DilloHtml *html, const char *str,
       if (!*p)
          break;
       const char *before = p;
-      Html_grid_parse_track(html, &p, tracks, names);
+      Html_grid_parse_track(html, &p, tracks, names, autoWidth, gapPx);
       if (p == before && *p)   /* guarantee progress */
          p++;
    }
@@ -4747,7 +4752,8 @@ static void Html_grid_parse_tracks(DilloHtml *html, const char *str,
 
 static void Html_grid_parse_track(DilloHtml *html, const char **pp,
    lout::misc::SimpleVector<GridTrack> *tracks,
-   lout::misc::SimpleVector<GridLineName> *names)
+   lout::misc::SimpleVector<GridLineName> *names,
+   int autoWidth, int gapPx)
 {
    const char *p = *pp;
    char word[64];
@@ -4780,9 +4786,14 @@ static void Html_grid_parse_track(DilloHtml *html, const char **pp,
       if (*p == '(') {
          char num[16];
          p = Html_grid_word(p + 1, num, sizeof(num));
-         int n = atoi(num);
-         if (n < 1) n = 1;
-         if (n > 1000) n = 1000;
+         bool autoRepeat = (dStrAsciiCasecmp(num, "auto-fit") == 0 ||
+                            dStrAsciiCasecmp(num, "auto-fill") == 0);
+         int n = 0;
+         if (!autoRepeat) {
+            n = atoi(num);
+            if (n < 1) n = 1;
+            if (n > 1000) n = 1000;
+         }
          while (*p == ' ' || *p == ',')
             p++;
          lout::misc::SimpleVector<GridTrack> inner(4);
@@ -4793,7 +4804,7 @@ static void Html_grid_parse_track(DilloHtml *html, const char **pp,
                break;
             const char *before_p = p;
             int before = tracks->size();
-            Html_grid_parse_track(html, &p, tracks, names);
+            Html_grid_parse_track(html, &p, tracks, names, autoWidth, gapPx);
             /* Guarantee progress (like the outer track loop does):
              * an unparseable construct (e.g. an unresolved var() inside
              * repeat(), as on github.com) must not spin forever here --
@@ -4809,6 +4820,41 @@ static void Html_grid_parse_track(DilloHtml *html, const char **pp,
          }
          if (*p == ')')
             p++;
+         if (autoRepeat) {
+            /* Compute how many repetitions fit into the available
+             * width: n = floor((W + gap) / (unit + gap)), where unit
+             * is the sum of the inner tracks' minimum sizes (the
+             * repeat unit). Tracks whose minimum cannot be resolved
+             * at parse time (percentages, content-based sizing) make
+             * the count unreliable, so fall back to a single
+             * repetition. */
+            int unit = 0;
+            bool resolvable = true;
+            for (int j = 0; j < inner.size(); j++) {
+               GridTrack *t = inner.getRef(j);
+               Length l = (t->minLen != LENGTH_AUTO) ? t->minLen : t->maxLen;
+               if (l == LENGTH_AUTO) {
+                  resolvable = false;
+                  break;
+               }
+               if (isAbsLength(l))
+                  unit += absLengthVal(l);
+               else if (isPerLength(l)) {
+                  resolvable = false;
+                  break;
+               } else
+                  unit += multiplyWithRelLength(html->style()->font->size, l);
+            }
+            if (resolvable && unit > 0 && autoWidth > 0) {
+               n = (autoWidth + gapPx) / (unit + gapPx);
+               if (n < 1) n = 1;
+               if (n > 1000) n = 1000;
+            } else {
+               n = 1;
+            }
+            _MSG ("grid: repeat(%s, ...) unit=%d width=%d gap=%d -> n=%d\n",
+                  num, unit, autoWidth, gapPx, n);
+         }
          for (int k = 0; k < n; k++)
             for (int j = 0; j < inner.size(); j++) {
                tracks->increase();
@@ -5061,10 +5107,17 @@ static void Html_display_grid_container(DilloHtml *html)
    st->grid_num_cols = st->grid_num_rows = 0;
    st->grid_auto_row = st->grid_auto_col = 0;
 
+   /* Column tracks may use repeat(auto-fit/auto-fill, ...): pass the
+    * estimated available width and the column gap so the repetition
+    * count can be computed. Row tracks keep the fixed-count behavior
+    * (the container height is indefinite at parse time). */
+   int autoWidth = html->styleEngine->estimateAvailWidth ();
    Html_grid_parse_tracks(html, html->style()->gridTemplateColumns,
-                          st->grid_col_tracks, st->grid_col_names);
+                          st->grid_col_tracks, st->grid_col_names,
+                          autoWidth, colGapPx);
    Html_grid_parse_tracks(html, html->style()->gridTemplateRows,
-                          st->grid_row_tracks, st->grid_row_names);
+                          st->grid_row_tracks, st->grid_row_names,
+                          0, rowGapPx);
    st->grid_num_cols = st->grid_col_tracks->size();
    st->grid_num_rows = st->grid_row_tracks->size();
    st->grid_occupied->setSize(st->grid_num_cols * st->grid_num_rows, 0);

@@ -108,6 +108,16 @@ class StyleEngine {
    void setAttr (const char *name, const char *value);
       void setStyle (const char *style);
       void endElement (int tag);
+
+      /* Estimate the content width available to the current element,
+       * for parse-time decisions that depend on the containing block
+       * width (e.g. how many tracks repeat(auto-fit, minmax(X, 1fr))
+       * produces). Walks the style stack from the viewport width,
+       * subtracting horizontally resolvable margins and padding of
+       * every ancestor box and applying resolvable max-width caps.
+       * Approximation: percentage lengths cannot be resolved at parse
+       * time and are ignored. */
+      int estimateAvailWidth ();
       void setPseudoLink ();
       void setPseudoVisited ();
       inline void setNonCssHint(CssPropertyName name, CssValueType type,

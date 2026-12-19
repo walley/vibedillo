@@ -1070,24 +1070,35 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             break;
          }
          case CSS_PROPERTY_COLUMN_GAP:
+            /* "column-gap" applies to flex AND grid containers;
+             * "grid-column-gap" is its legacy alias. Keep both attr
+             * families in sync (the grid container reads
+             * gridColumnGap, flex reads gapColumn). */
             if (p->type == CSS_TYPE_ENUM) /* "normal" */
-               attrs->gapColumn = createAbsLength (0);
-            else
+               attrs->gapColumn = attrs->gridColumnGap = createAbsLength (0);
+            else {
                computeLength (&attrs->gapColumn, p->value.lenVal, attrs->font);
+               attrs->gridColumnGap = attrs->gapColumn;
+            }
             break;
          case CSS_PROPERTY_ROW_GAP:
             if (p->type == CSS_TYPE_ENUM) /* "normal" */
-               attrs->gapRow = createAbsLength (0);
-            else
+               attrs->gapRow = attrs->gridRowGap = createAbsLength (0);
+            else {
                computeLength (&attrs->gapRow, p->value.lenVal, attrs->font);
+               attrs->gridRowGap = attrs->gapRow;
+            }
             break;
          case CSS_PROPERTY_GAP:
-            /* single value sets both row and column gap */
+            /* shorthand: single value sets both row and column gap,
+             * for flex and grid containers alike */
             if (p->type == CSS_TYPE_ENUM) { /* "normal" */
                attrs->gapRow = attrs->gapColumn = createAbsLength (0);
+               attrs->gridRowGap = attrs->gridColumnGap = attrs->gapRow;
             } else {
                computeLength (&attrs->gapRow, p->value.lenVal, attrs->font);
                attrs->gapColumn = attrs->gapRow;
+               attrs->gridRowGap = attrs->gridColumnGap = attrs->gapRow;
             }
             break;
          case CSS_PROPERTY_FLEX: {
@@ -1228,13 +1239,17 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             attrs->gridColumn = dStrdup (p->value.strVal);
             break;
          case CSS_PROPERTY_GRID_COLUMN_GAP:
+            /* legacy alias of "column-gap": keep both attr families
+             * in sync */
             computeLength (&attrs->gridColumnGap, p->value.lenVal, attrs->font);
+            attrs->gapColumn = attrs->gridColumnGap;
             break;
          case CSS_PROPERTY_GRID_ROW:
             attrs->gridRow = dStrdup (p->value.strVal);
             break;
          case CSS_PROPERTY_GRID_ROW_GAP:
             computeLength (&attrs->gridRowGap, p->value.lenVal, attrs->font);
+            attrs->gapRow = attrs->gridRowGap;
             break;
          case CSS_PROPERTY_GRID_TEMPLATE_COLUMNS:
             attrs->gridTemplateColumns = dStrdup (p->value.strVal);
@@ -2185,6 +2200,48 @@ Style * StyleEngine::wordStyle0 (BrowserWindow *bw) {
    }
 
    return stack->getRef (stack->size () - 1)->wordStyle;
+}
+
+/**
+ * \brief Estimate the content width available to the current element.
+ *
+ * Used for parse-time decisions that depend on the containing block
+ * width, e.g. how many tracks repeat(auto-fit, minmax(X, 1fr))
+ * produces. Walks the style stack from the viewport width, subtracting
+ * horizontally resolvable margins and padding of every box (including
+ * the current element) and applying resolvable max-width caps.
+ *
+ * Approximation: percentage lengths cannot be resolved at parse time
+ * and are ignored; font-relative lengths are resolved against each
+ * element's own font size.
+ */
+int StyleEngine::estimateAvailWidth ()
+{
+   /* margin/padding are plain pixel ints (dw::core::style::Box), already
+    * resolved when the style was computed. */
+   int w = layout->getWidthViewport ();
+   for (int i = 1; i < stack->size (); i++) {
+      Style *s = stack->getRef (i)->style;
+      if (!s)
+         continue;
+      w -= s->margin.left + s->margin.right;
+      w -= s->padding.left + s->padding.right;
+      /* max-width caps the content width (content-box) */
+      if (s->maxWidth != LENGTH_AUTO && isAbsLength (s->maxWidth)) {
+         int mw = absLengthVal (s->maxWidth);
+         if (w > mw)
+            w = mw;
+      }
+      if (w < 0)
+         w = 0;
+      _MSG_VERBOSE ("StyleEngine::estimateAvailWidth: level %d w=%d "
+                    "(margin %d/%d padding %d/%d)\n", i, w,
+                    s->margin.left, s->margin.right,
+                    s->padding.left, s->padding.right);
+   }
+   _MSG ("StyleEngine::estimateAvailWidth: %d (viewport %d)\n",
+         w, layout->getWidthViewport ());
+   return w;
 }
 
 /**
