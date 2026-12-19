@@ -202,6 +202,20 @@ int Flex::resolveLen (core::style::Length l, int base, bool *isAuto)
    return 0;
 }
 
+/* Resolve an item's cross-size property (height for row direction,
+ * width for column). Percentages against an indefinite container cross
+ * size count as auto: only *definite* sizes override the content size
+ * (CSS Flexbox §9.8). */
+int Flex::resolveCrossLen (core::style::Length l, int crossSize, bool *isAuto)
+{
+   if (core::style::isPerLength (l) && crossSize <= 0) {
+      if (isAuto)
+         *isAuto = true;
+      return 0;
+   }
+   return resolveLen (l, crossSize > 0 ? crossSize : 0, isAuto);
+}
+
 /* ------------------------------------------------------------------ */
 /* Layout                                                              */
 /* ------------------------------------------------------------------ */
@@ -215,6 +229,7 @@ struct FlexCtx {
    int baseMain;             /* hypothetical main size (border box) */
    int minMain, maxMain;     /* main size limits (border box) */
    int hypCross;             /* hypothetical cross size (border box) */
+   bool autoCross;           /* cross-size property computes to auto */
    int main, cross;          /* final sizes (border box) */
    int reqAscent, reqDescent;/* content requisition height parts */
    bool frozen;
@@ -358,13 +373,12 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
                                c->maxMain);
 
       /* hypothetical cross size: cross size property, else content */
-      bool autoCross = false;
       int specCross = row ?
-         resolveLen (c->st->height, crossSize > 0 ? crossSize : 0, &autoCross) :
-         resolveLen (c->st->width, crossSize > 0 ? crossSize : 0, &autoCross);
-      c->hypCross = autoCross ? (row ? req.ascent + req.descent
-                                      : req.width - crossMargins)
-                              : specCross;
+         resolveCrossLen (c->st->height, crossSize, &c->autoCross) :
+         resolveCrossLen (c->st->width, crossSize, &c->autoCross);
+      c->hypCross = c->autoCross ? (row ? req.ascent + req.descent
+                                         : req.width - crossMargins)
+                                 : specCross;
 
       /* For column direction the cross axis is horizontal: clamp the
        * item's border-box width to the container's content width minus
@@ -530,7 +544,12 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
             core::Widget *ref = c->widget;
             int rx = outer, ry = 0;
             c->widget->sizeRequest (&r2, 1, &ref, &rx, &ry);
-            c->hypCross = r2.ascent + r2.descent;
+            /* Re-resolve the cross-size property: a definite size
+             * (e.g. height:1px) wins over the content height; only auto
+             * cross sizes follow the re-measured content. */
+            int specCross = resolveCrossLen (c->st->height, crossSize,
+                                             &c->autoCross);
+            c->hypCross = c->autoCross ? r2.ascent + r2.descent : specCross;
             c->reqAscent = r2.ascent;
             c->reqDescent = r2.descent;
          }
@@ -699,10 +718,18 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
          int cross = c->hypCross;
          switch (align) {
          case FLEX_ALIGN_STRETCH:
-            cross = lc - crossMargins;
-            if (cross < 0)
-               cross = 0;
-            cp = 0;
+            /* CSS Flexbox §8.3: stretch only applies when the item's
+             * cross-size property computes to auto; a definite cross
+             * size (e.g. height:1px) is kept. */
+            if (!c->autoCross) {
+               cross = c->hypCross;
+               cp = 0;
+            } else {
+               cross = lc - crossMargins;
+               if (cross < 0)
+                  cross = 0;
+               cp = 0;
+            }
             break;
          case FLEX_ALIGN_END:
             cp = lc - oc;

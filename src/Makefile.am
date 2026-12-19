@@ -174,5 +174,5 @@ commit.h:
 	echo "" > commit.h
 endif # GIT_AVAILABLE
 
-dist_sysconf_DATA = domainrc keysrc hsts_preload
+dist_sysconf_DATA = domainrc keysrc
 EXTRA_DIST = chg srch

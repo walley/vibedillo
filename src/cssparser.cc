@@ -47,6 +47,11 @@ static const char *const Css_background_attachment_enum_vals[] = {
    "scroll", "fixed", NULL
 };
 
+/* Order must match CssBackgroundClip in css.hh. */
+static const char *const Css_background_clip_enum_vals[] = {
+   "border-box", "padding-box", "content-box", "text", NULL
+};
+
 static const char *const Css_background_repeat_enum_vals[] = {
    "repeat", "repeat-x", "repeat-y", "no-repeat", NULL
 };
@@ -208,6 +213,8 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
     Css_align_self_enum_vals},
    {"background-attachment", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_background_attachment_enum_vals},
+   {"background-clip", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
+    Css_background_clip_enum_vals},
    {"background-color", {CSS_TYPE_ENUM, CSS_TYPE_COLOR, CSS_TYPE_UNUSED},
     Css_border_color_enum_vals},
    {"background-image", {CSS_TYPE_URI, CSS_TYPE_UNUSED}, NULL},

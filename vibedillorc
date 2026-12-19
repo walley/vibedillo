@@ -255,6 +255,12 @@ search_url="mj Mojeek https://www.mojeek.com/search?q=%s"
 # if they only support HTTP.
 #http_force_https=NO
 
+# If enabled (the default), addresses typed without a scheme are
+# loaded over HTTPS: "example.com" becomes "https://example.com".
+# A URL with an explicit "http://" scheme is still fetched over
+# plain HTTP on port 80.
+#https_first=YES
+
 # Set the proxy information for http/https.
 # Note that the http_proxy environment variable overrides this setting.
 # WARNING: FTP and downloads plugins use wget. To use a proxy with them,

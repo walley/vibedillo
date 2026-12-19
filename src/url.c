@@ -374,6 +374,7 @@ DilloUrl* a_Url_new(const char *url_str, const char *base_url)
    char *p, *str1 = NULL, *str2 = NULL;
    Dstr *SolvedUrl;
    int i, n_ic, n_ic_spc;
+   bool_t no_scheme = FALSE;
 
    if (!url_str)
       return NULL;
@@ -410,8 +411,10 @@ DilloUrl* a_Url_new(const char *url_str, const char *base_url)
       base_url = "http:";
       if (urlstr[0] != '/') {
          p = strpbrk(urlstr, "/#?:");
-         if (!p || *p != ':')
+         if (!p || *p != ':') {
             urlstr = str2 = dStrconcat("//", urlstr, NULL);
+            no_scheme = TRUE;
+         }
       } else if (urlstr[1] != '/')
          urlstr = str2 = dStrconcat("/", urlstr, NULL);
    }
@@ -443,6 +446,12 @@ DilloUrl* a_Url_new(const char *url_str, const char *base_url)
          switch_to_https = TRUE;
       } else if (prefs.http_force_https) {
          _MSG("url: Force HTTPS transformation for %s.\n", url->url_string->str);
+         switch_to_https = TRUE;
+      } else if (no_scheme && prefs.https_first) {
+         /* HTTPS-first: an address entered without a scheme ("walley.com")
+          * is tried over HTTPS. An explicitly entered "http://walley.org"
+          * URL is fetched over plain HTTP on port 80. */
+         _MSG("url: HTTPS-first transformation for %s.\n", url->url_string->str);
          switch_to_https = TRUE;
       }
    }

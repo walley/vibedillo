@@ -481,6 +481,7 @@ Dstr *About_config(void)
    ADD_INT(http_max_conns, "Max concurrent connections");
    ADD_BOOL(http_strict_transport_security, "Strict transport security (HSTS)");
    ADD_BOOL(http_force_https, "Force HTTPS");
+   ADD_BOOL(https_first, "HTTPS-first (upgrade scheme-less URLs)");
    ADD_STRING(http_referer, "Referer policy");
    ADD_STRING(no_proxy, "No-proxy hosts");
 
@@ -654,6 +655,14 @@ static Dstr *about_settings_page_section(const char *section)
          "<input class=\"text\" type=\"text\" name=\"no_proxy\" value=\"");
       about_html_escape(s, np);
       dStr_append(s, "\"></td></tr>\n");
+      /* hidden false + checkbox yes: when checked both are sent and
+       * the later (yes) wins; when unchecked only false is sent */
+      dStr_sprintfa(s,
+         "<tr><td>HTTPS-first:</td><td>"
+         "<input type=\"hidden\" name=\"https_first\" value=\"false\">"
+         "<input type=\"checkbox\" name=\"https_first\" value=\"yes\"%s>"
+         "</td></tr>\n",
+         cur->https_first ? " checked" : "");
    } else {
       const char *home_url = cur->home ? URL_STR(cur->home) : "";
       const char *start_url = cur->start_page ? URL_STR(cur->start_page) : "";
@@ -779,6 +788,10 @@ Dstr *About_settings_apply(const DilloUrl *url)
                   dFree(prefs.color_scheme);
                   prefs.color_scheme = dStrdup(dvalue);
                   about_settings_update_color_scheme();
+               } else if (strcmp(dname, "https_first") == 0) {
+                  /* mirror into the legacy store (already parsed
+                   * by Settings::setValue into Settings::data) */
+                  prefs.https_first = Settings::data.https_first;
                }
                changed++;
                _MSG("About_settings_apply: %s=%s applied via Settings\n",

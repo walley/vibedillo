@@ -119,7 +119,7 @@ StyleEngine::~StyleEngine () {
 
 void StyleEngine::stackPush () {
    static const Node emptyNode = {
-      NULL, NULL, NULL, NULL, NULL, NULL, false, false, NULL, NULL
+      NULL, NULL, NULL, NULL, NULL, NULL, false, false, false, NULL, NULL
    };
 
    stack->setSize (stack->size () + 1, emptyNode);
@@ -264,6 +264,15 @@ void StyleEngine::inheritBackgroundColor () {
    stack->getRef (stack->size () - 1)->inheritBackgroundColor = true;
 }
 
+/* \brief Mark the current element as blockified into a flex item box.
+ *
+ * The box widget paints the element's background and border itself, so
+ * word styles derived from this element (and attrs of its children) must
+ * not repeat them (CSS Flexbox §4 blockification). */
+void StyleEngine::setFlexItemBlockified () {
+   stack->getRef (stack->size () - 1)->flexItemBlockified = true;
+}
+
 dw::core::style::Color *StyleEngine::backgroundColor () {
    for (int i = 1; i < stack->size (); i++) {
       Node *n = stack->getRef (i);
@@ -329,11 +338,14 @@ void StyleEngine::endElement (int element) {
 
 void StyleEngine::preprocessAttrs (dw::core::style::StyleAttrs *attrs) {
    /* workaround for styling of inline elements; only for inline parents
-    * (block parents draw their own background via the widget box) */
+    * (block parents draw their own background via the widget box).
+    * Parents blockified into flex item boxes also draw their own
+    * background via the widget box, so skip them here as well. */
    if (stack->size () >= 2 &&
        stack->getRef (stack->size () - 2)->style &&
        stack->getRef (stack->size () - 2)->style->display == DISPLAY_INLINE &&
-       stack->getRef (stack->size () - 2)->inheritBackgroundColor) {
+       stack->getRef (stack->size () - 2)->inheritBackgroundColor &&
+       !stack->getRef (stack->size () - 2)->flexItemBlockified) {
       attrs->backgroundColor =
          stack->getRef (stack->size () - 2)->style->backgroundColor;
       attrs->backgroundImage =
@@ -1662,6 +1674,136 @@ Style * StyleEngine::backgroundStyle (BrowserWindow *bw) {
  * \brief Resolve CSS var() references in a property list using custom
  *        properties collected from the element stack.
  */
+
+/* Substitute var() references embedded anywhere in 'in' (e.g. inside a
+ * gradient string) using the custom property map built by
+ * resolveCssVariables(). Returns a newly allocated string (caller must
+ * dFree()); unresolvable references are kept as-is. */
+static char *resolveEmbeddedVars (const char *in,
+                  lout::misc::SimpleVector<Dstr *> *varNames,
+                  lout::misc::SimpleVector<Dstr *> *varValues)
+{
+   Dstr *out = dStr_new ("");
+   const char *p = in;
+
+   while (*p) {
+      const char *vp = strstr (p, "var(");
+      if (!vp) {
+         dStr_append (out, p);
+         break;
+      }
+      dStr_append_l (out, p, vp - p);
+      const char *end = strchr (vp + 4, ')');
+      if (!end) {
+         dStr_append (out, vp);
+         break;
+      }
+      const char *comma = NULL;
+      for (const char *c = vp + 4; c < end; c++) {
+         if (*c == ',') { comma = c; break; }
+      }
+      const char *nameStart = vp + 4;
+      const char *nameEnd = comma ? comma : end;
+      int nameLen = nameEnd - nameStart;
+      while (nameLen > 0 &&
+             (nameStart[nameLen-1] == ' ' || nameStart[nameLen-1] == '\t'))
+         nameLen--;
+      while (nameLen > 0 && (*nameStart == ' ' || *nameStart == '\t')) {
+         nameStart++;
+         nameLen--;
+      }
+      const char *resolved = NULL;
+      if (nameLen > 0 && nameLen < 256) {
+         char nameBuf[256];
+         memcpy (nameBuf, nameStart, nameLen);
+         nameBuf[nameLen] = '\0';
+         for (int k = 0; k < varNames->size (); k++) {
+            if (strcmp (varNames->get (k)->str, nameBuf) == 0) {
+               resolved = varValues->get (k)->str;
+               break;
+            }
+         }
+      }
+      if (resolved) {
+         dStr_append (out, resolved);
+      } else if (comma) {
+         /* Fallback value after the comma. */
+         const char *fb = comma + 1;
+         while (fb < end && (*fb == ' ' || *fb == '\t'))
+            fb++;
+         dStr_append_l (out, fb, end - fb);
+      } else {
+         /* Unresolvable reference: keep it as-is. */
+         dStr_append_l (out, vp, end - vp + 1);
+      }
+      p = end + 1;
+   }
+   char *ret = dStrdup (out->str);
+   dStr_free (out, true);
+   return ret;
+}
+
+/* Extract a solid color from a gradient string: the first non-transparent,
+ * parseable color stop (the segment before the first comma is treated as
+ * the gradient direction and skipped). Returns true and sets *col on
+ * success. */
+static bool extractGradientColor (const char *gradient, int32_t *col)
+{
+   const char *lp = strchr (gradient, '(');
+   if (!lp)
+      return false;
+   const char *comma = strchr (lp + 1, ',');
+   if (!comma)
+      return false;
+   const char *p2 = comma + 1;
+   while (*p2) {
+      while (*p2 == ' ' || *p2 == '\t')
+         p2++;
+      if (!*p2 || *p2 == ')')
+         break;
+      const char *endStop = strchr (p2, ',');
+      const char *closeParen = strchr (p2, ')');
+      if (!endStop || (closeParen && closeParen < endStop))
+         endStop = closeParen;
+      if (!endStop)
+         endStop = p2 + strlen (p2);
+      int len = endStop - p2;
+      while (len > 0 && (p2[len-1] == ' ' || p2[len-1] == '\t'))
+         len--;
+      if (len > 0 && len < 256) {
+         char colorBuf[256];
+         memcpy (colorBuf, p2, len);
+         colorBuf[len] = '\0';
+         if (dStrAsciiCasecmp (colorBuf, "transparent") != 0) {
+            int err = 1;
+            int32_t c = a_Color_parse (colorBuf, -1, &err);
+            if (c != -1) {
+               *col = c;
+               return true;
+            }
+         }
+      }
+      p2 = endStop + 1;
+   }
+   return false;
+}
+
+/* True when the property list sets background-clip: text. Dillo cannot
+ * clip backgrounds to the text glyphs, so a gradient on such an element
+ * must NOT be flattened to a solid background color (that would paint a
+ * solid box behind the text and typically make it unreadable). */
+static bool propsHaveBackgroundClipText (CssPropertyList *props)
+{
+   for (int j = 0; j < props->size (); j++) {
+      CssProperty *p = props->getRef (j);
+      if (p->name == CSS_PROPERTY_BACKGROUND_CLIP &&
+          p->type == CSS_TYPE_ENUM &&
+          p->value.intVal == CSS_BACKGROUND_CLIP_TEXT)
+         return true;
+   }
+   return false;
+}
+
 void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
    /* Build the complete variable map: inherited from parent + current */
    Dstr *allVars = dStr_new("");
@@ -1725,6 +1867,7 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
    dStr_free(allVars, true);
 
    /* Now resolve var() references */
+   bool clipText = propsHaveBackgroundClipText (props);
    for (int j = 0; j < props->size (); j++) {
       CssProperty *p = props->getRef (j);
       if (p->type == CSS_TYPE_VAR && p->value.strVal) {
@@ -1773,43 +1916,19 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
 
                   if (resolved) {
                      /* Handle linear-gradient on background-color:
-                      * extract a solid color from the gradient stops. */
+                      * extract a solid color from the gradient stops.
+                      * Skipped for background-clip: text (see
+                      * propsHaveBackgroundClipText). */
                      if (p->name == CSS_PROPERTY_BACKGROUND_COLOR &&
                          strstr(resolved, "gradient(")) {
-                        bool gradientResolved = false;
-                        const char *lp = strchr(resolved, '(');
-                        if (lp) {
-                           const char *comma = strchr(lp + 1, ',');
-                           if (comma) {
-                              const char *p2 = comma + 1;
-                              while (*p2 && !gradientResolved) {
-                                 while (*p2 == ' ' || *p2 == '\t') p2++;
-                                 if (!*p2 || *p2 == ')') break;
-                                 const char *endStop = strchr(p2, ',');
-                                 const char *closeParen = strchr(p2, ')');
-                                 if (!endStop || (closeParen && closeParen < endStop))
-                                    endStop = closeParen;
-                                 if (!endStop) endStop = p2 + strlen(p2);
-                                 int len = endStop - p2;
-                                 while (len > 0 && (p2[len-1] == ' ' || p2[len-1] == '\t'))
-                                    len--;
-                                 if (len > 0 && len < 256) {
-                                    char colorBuf[256];
-                                    memcpy(colorBuf, p2, len);
-                                    colorBuf[len] = '\0';
-                                    if (dStrAsciiCasecmp(colorBuf, "transparent") != 0) {
-                                       int err = 1;
-                                       int32_t col = a_Color_parse(colorBuf, -1, &err);
-                                       if (col != -1) {
-                                          p->type = CSS_TYPE_COLOR;
-                                          p->value.intVal = col;
-                                          gradientResolved = true;
-                                       }
-                                    }
-                                 }
-                                 p2 = endStop + 1;
-                              }
-                           }
+                        if (clipText)
+                           continue; /* leave unresolved: no background */
+                        int32_t col;
+                        if (extractGradientColor (resolved, &col)) {
+                           p->type = CSS_TYPE_COLOR;
+                           p->value.intVal = col;
+                           _MSG("StyleEngine: gradient -> solid color 0x%x\n",
+                                col);
                         }
                         continue; /* gradient handled or skipped */
                      }
@@ -1844,6 +1963,31 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
                   }
                }
             }
+         } else if (p->name == CSS_PROPERTY_BACKGROUND_COLOR &&
+                    strstr (v, "gradient(")) {
+            /* Gradient notation with embedded var() references, e.g.
+             * background: linear-gradient(to right, transparent,
+             * var(--border), transparent). The value does not start with
+             * var(), so the branch above never sees it: resolve the
+             * variables inside the gradient string, then extract a solid
+             * color from the stops (dillo has no real gradient
+             * rendering). */
+            if (clipText)
+               continue; /* leave unresolved: no background */
+            char *resolvedGrad = resolveEmbeddedVars (v, &varNames,
+                                                      &varValues);
+            int32_t col;
+            if (extractGradientColor (resolvedGrad, &col)) {
+               p->type = CSS_TYPE_COLOR;
+               p->value.intVal = col;
+               _MSG("StyleEngine: gradient '%s' -> solid color 0x%x\n",
+                    resolvedGrad, col);
+            } else {
+               _MSG("StyleEngine: gradient '%s' -> no usable color stop\n",
+                    resolvedGrad);
+            }
+            dFree (resolvedGrad);
+            continue;
          }
       }
    }
@@ -1940,11 +2084,13 @@ Style * StyleEngine::computeWordStyle (Style *s) {
     * (e.g. <pre>, or floated / abs-positioned elements blockified by CSS)
     * draw their own background via the widget box; text inside them must
     * remain transparent so the element background shows through, matching
-    * Firefox/Chrome behavior. */
+    * Firefox/Chrome behavior. Inline elements blockified into flex items
+    * (CSS Flexbox §4) draw their own box background as well. */
    bool isInlineBox = s->display == DISPLAY_INLINE &&
       s->vloat == FLOAT_NONE &&
       s->position != POSITION_ABSOLUTE &&
-      s->position != POSITION_FIXED;
+      s->position != POSITION_FIXED &&
+      !stack->getRef (stack->size () - 1)->flexItemBlockified;
    if (isInlineBox &&
        stack->getRef (stack->size() - 1)->inheritBackgroundColor) {
       attrs.backgroundColor = s->backgroundColor;

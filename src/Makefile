@@ -584,7 +584,7 @@ vibedillo_SOURCES = \
 # https://www.gnu.org/software/automake/manual/html_node/Built-Sources-Example.html
 nodist_vibedillo_SOURCES = commit.h
 CLEANFILES = commit.h
-dist_sysconf_DATA = domainrc keysrc hsts_preload
+dist_sysconf_DATA = domainrc keysrc
 EXTRA_DIST = chg srch
 all: all-recursive
 

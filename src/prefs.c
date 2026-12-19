@@ -77,6 +77,7 @@ void a_Prefs_init(void)
    prefs.http_referer = dStrdup(PREFS_HTTP_REFERER);
    prefs.http_strict_transport_security = TRUE;
    prefs.http_force_https = FALSE;
+   prefs.https_first = TRUE;
    prefs.http_user_agent = a_Prefs_expand_template(PREFS_HTTP_USER_AGENT);
    prefs.limit_text_width = FALSE;
    prefs.adjust_min_width = TRUE;

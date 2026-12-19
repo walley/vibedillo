@@ -16,13 +16,6 @@
  * HTTP Strict Transport Security
  */
 
-/* To preload hosts, as of 2015, chromium is the list keeper:
- * https://src.chromium.org/viewvc/chrome/trunk/src/net/http/transport_security_state_static.json
- * although mozilla's is easier to work from (and they trim it based on
- * criteria such as max-age must be at least some number of months)
- * https://mxr.mozilla.org/mozilla-central/source/security/manager/ssl/nsSTSPreloadList.inc?raw=1
- */
-
 #include <time.h>
 #include <errno.h>
 #include <limits.h> /* for INT_MAX */
@@ -305,66 +298,13 @@ bool_t a_Hsts_require_https(const char *host)
    return ret;
 }
 
-static void Hsts_preload(FILE *stream)
-{
-   const int LINE_MAXLEN = 4096;
-   const long ONE_YEAR = 60 * 60 * 24 * 365;
-
-   char *rc, *subdomains;
-   char line[LINE_MAXLEN];
-   char domain[LINE_MAXLEN];
-
-   /* Get all lines in the file */
-   while (!feof(stream)) {
-      line[0] = '\0';
-      rc = fgets(line, LINE_MAXLEN, stream);
-      if (!rc && ferror(stream)) {
-         MSG_WARN("HSTS: Error while reading preload entries: %s\n",
-                  dStrerror(errno));
-         return; /* bail out */
-      }
-
-      /* Remove leading and trailing whitespace */
-      dStrstrip(line);
-
-      if (line[0] != '\0' && line[0] != '#') {
-         int i = 0, j = 0;
-
-         /* Get the domain */
-         while (line[i] != '\0' && !dIsspace(line[i]))
-            domain[j++] = line[i++];
-         domain[j] = '\0';
-
-         /* Skip past whitespace */
-         while (dIsspace(line[i]))
-            i++;
-
-         subdomains = line + i;
-
-         if (dStrAsciiCasecmp(subdomains, "true") == 0)
-            Hsts_set_policy(domain, ONE_YEAR, TRUE);
-         else if (dStrAsciiCasecmp(subdomains, "false") == 0)
-            Hsts_set_policy(domain, ONE_YEAR, FALSE);
-         else {
-            MSG_WARN("HSTS: format of line not recognized. Ignoring '%s'.\n",
-                     line);
-         }
-      }
-   }
-}
-
-void a_Hsts_init(FILE *preload_file)
+void a_Hsts_init(void)
 {
    if (prefs.http_strict_transport_security) {
       struct tm future_tm = {7, 14, 3, 19, 0, 138, 0, 0, 0, 0, 0};
 
       hsts_latest_representable_time = dTimegm(&future_tm);
       domains = dList_new(32);
-
-      if (preload_file) {
-         Hsts_preload(preload_file);
-         fclose(preload_file);
-      }
    }
 }
 

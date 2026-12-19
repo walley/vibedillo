@@ -107,6 +107,7 @@ static SymNode_t symbols[] = {
      &Settings::data.http_strict_transport_security, SETTINGS_BOOL, 0 },
    { "http_force_https", &Settings::data.http_force_https, SETTINGS_BOOL, 0 },
    { "http_user_agent", &Settings::data.http_user_agent, SETTINGS_STRING, 0 },
+   { "https_first", &Settings::data.https_first, SETTINGS_BOOL, 0 },
    { "limit_text_width", &Settings::data.limit_text_width, SETTINGS_BOOL, 0 },
    { "adjust_min_width", &Settings::data.adjust_min_width, SETTINGS_BOOL, 0 },
    { "adjust_table_min_width", &Settings::data.adjust_table_min_width,
@@ -348,6 +349,7 @@ void Settings::initDefaults(DilloPrefs *p)
    data.http_referer = dStrdup(SETTINGS_HTTP_REFERER);
    data.http_strict_transport_security = TRUE;
    data.http_force_https = FALSE;
+   data.https_first = TRUE;
    data.http_user_agent = Settings::expandTemplate(SETTINGS_HTTP_USER_AGENT);
    data.limit_text_width = FALSE;
    data.adjust_min_width = TRUE;

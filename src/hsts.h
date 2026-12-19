@@ -8,7 +8,7 @@
 extern "C" {
 #endif /* __cplusplus */
 
-void  a_Hsts_init(FILE *fp);
+void  a_Hsts_init(void);
 void  a_Hsts_set(const char *header, const DilloUrl *url);
 bool_t a_Hsts_require_https(const char *host);
 void  a_Hsts_freeall( void );

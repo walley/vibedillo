@@ -61,6 +61,7 @@ private:
 
    void calcLayout (int contentWidth, int contentHeight, bool forRequest);
    int resolveLen (core::style::Length l, int base, bool *isAuto);
+   int resolveCrossLen (core::style::Length l, int crossSize, bool *isAuto);
 
    int calcContentMain, calcContentCross;
 

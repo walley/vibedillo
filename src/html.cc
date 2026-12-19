@@ -4990,6 +4990,11 @@ static void Html_display_flex_item(DilloHtml *html)
    if (S_TOP(html)->textblock != cont->textblock)
       return;
 
+   /* The element is blockified into a box that draws its own background
+    * and border via the widget; tell the style engine so that word styles
+    * derived from this element do not paint them again per word. */
+   html->styleEngine->setFlexItemBlockified ();
+
    /* Without a real dw::Flex parent (old fallback), keep the item inline
     * in the parent textblock. */
    if (!cont->flex) {
@@ -5576,6 +5581,16 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                S_TOP(html)->display_none = true;
                break;
             case DISPLAY_INLINE:
+               /* CSS Flexbox §4: every in-flow child of a flex container
+                * is blockified and becomes a flex item — including inline
+                * elements such as <span> (skip void tags like <img>,
+                * whose widget is added directly in content()). */
+               if (flex_parent && Tags[ni].EndTag != 'F') {
+                  _MSG("Html_process_tag: inline <%s> blockified into flex item\n",
+                       Tags[ni].name);
+                  Html_display_flex_item(html);
+                  break;
+               }
                /* CSS 2.1 §9.7: floats and absolutely/fixed positioned
                 * inline elements are blockified (skip void replaced tags
                 * like <img>, whose widget is added directly in content()). */
