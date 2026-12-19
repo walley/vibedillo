@@ -729,8 +729,11 @@ void CssContext::addRule (CssSelector *sel, CssPropertyList *props,
    if (props->size () > 0) {
       CssRule *rule = new CssRule (sel, props, pos);
 
-      if (sel->checksHoverPseudoClass ())
+      if (sel->checksHoverPseudoClass ()) {
          hasHoverRules = true;
+         _MSG ("CssContext::addRule: :hover rule registered (order=%d)\n",
+               (int) order);
+      }
 
       if ((order == CSS_PRIMARY_AUTHOR ||
            order == CSS_PRIMARY_AUTHOR_IMPORTANT) &&

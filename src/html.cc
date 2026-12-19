@@ -397,6 +397,39 @@ bool a_Html_tag_set_valign_attr(DilloHtml *html, const char *tag, int tagsize)
 
 
 /**
+ * Create a widget style derived from a base style (usually the current
+ * element style), with `modify` applied to the copied attributes.
+ *
+ * The CSS :hover variant of the base style (computed by the style
+ * engine when :hover rules match the element) is derived with the same
+ * modification and attached to the result, so that widgets switching
+ * to their hover style on mouse enter/leave (Widget::enterNotifyImpl)
+ * keep working for derived styles. Without this, Style::create(&attrs)
+ * copies silently lose the hoverStyle — it is a Style member and not
+ * part of StyleAttrs — which left e.g. the walley.org project buttons
+ * (<a> with display:inline-flex, derived in Html_display_flex_container)
+ * without their :hover background.
+ *
+ * Returns a new reference.
+ */
+template <typename Modify>
+static Style *Html_derive_style (Style *base, Modify modify)
+{
+   StyleAttrs attrs = *base;
+   modify (&attrs);
+   Style *s = Style::create (&attrs);
+   if (base->hoverStyle) {
+      StyleAttrs hattrs = *(base->hoverStyle);
+      modify (&hattrs);
+      Style *hs = Style::create (&hattrs);
+      if (hs != s)
+         s->setHoverStyle (hs);
+      hs->unref ();
+   }
+   return s;
+}
+
+/**
  * Create and add a new Textblock to the current Textblock. Typically
  * only one of addBreaks and addBreakOpt is true.
  */
@@ -422,9 +455,9 @@ static void Html_add_textblock(DilloHtml *html, bool addBreaks, int breakSpace,
       html->style ()->position == POSITION_ABSOLUTE ||
       html->style ()->position == POSITION_FIXED;
    if (blockify) {
-      StyleAttrs attrs = *(html->style ());
-      attrs.display = DISPLAY_BLOCK;
-      style = Style::create (&attrs);
+      style = Html_derive_style (html->style (), [] (StyleAttrs *a) {
+         a->display = DISPLAY_BLOCK;
+      });
    } else {
       style = html->style ();
       style->ref ();
@@ -485,13 +518,13 @@ static void Html_add_generated_content(DilloHtml *html, const char *pseudo)
 
    Textblock *textblock = new Textblock (prefs.limit_text_width);
    a_Html_set_widget_label (html, textblock);
-   StyleAttrs attrs = *pstyle;
-   attrs.display = DISPLAY_BLOCK;
    /* Keep "width: auto": a block-level generated box fills the
     * containing block, so its border box spans the parent's content
     * width (plus its own borders/margins). */
-   attrs.width = LENGTH_AUTO;
-   Style *style = Style::create (&attrs);
+   Style *style = Html_derive_style (pstyle, [] (StyleAttrs *a) {
+      a->display = DISPLAY_BLOCK;
+      a->width = LENGTH_AUTO;
+   });
    HT2TB(html)->addWidget (textblock, style);
    style->unref ();
    pstyle->unref ();
@@ -3776,10 +3809,20 @@ static void Html_tag_close_svg(DilloHtml *html)
 #ifdef ENABLE_SVG
    dStr_append(html->Stash, "</svg>");
 
+   /* Resolve fill="currentColor" etc. against the CSS 'color' of the
+    * embedding context (the <svg> element inherits it from its parent,
+    * e.g. the link color of an enclosing <a>). At close-tag time
+    * html->style() is still the <svg> element's style (or its parent's,
+    * which carries the same inherited color). */
+   int32_t fg_color = 0;
+   if (html->style () && html->style ()->color)
+      fg_color = html->style ()->color->getColor () & 0xffffff;
+   _MSG("Html_tag_close_svg: currentColor fg=0x%06x\n", fg_color);
+
    int w = 0, h = 0;
    void *imgbuf = a_Svg_rasterize_inline(html->dw->getLayout(),
                                          html->Stash->str, html->Stash->len,
-                                         &w, &h);
+                                         &w, &h, fg_color);
    if (imgbuf && w > 0 && h > 0) {
       dw::Image *dwi = new dw::Image("[SVG]", false);
       a_Html_set_widget_label (html, dwi);
@@ -4899,13 +4942,13 @@ static void Html_display_grid_container(DilloHtml *html)
    dw::Table *table = new dw::Table(prefs.limit_text_width);
    a_Html_set_widget_label (html, table);
 
-   StyleAttrs tattrs = *(html->style());
-   tattrs.display = DISPLAY_BLOCK;
-   tattrs.hBorderSpacing =
-      Html_grid_len_px(html, html->style()->gridColumnGap);
-   tattrs.vBorderSpacing =
-      Html_grid_len_px(html, html->style()->gridRowGap);
-   Style *tstyle = Style::create(&tattrs);
+   int colGapPx = Html_grid_len_px(html, html->style()->gridColumnGap);
+   int rowGapPx = Html_grid_len_px(html, html->style()->gridRowGap);
+   Style *tstyle = Html_derive_style (html->style(), [=] (StyleAttrs *a) {
+      a->display = DISPLAY_BLOCK;
+      a->hBorderSpacing = colGapPx;
+      a->vBorderSpacing = rowGapPx;
+   });
    HT2TB(html)->addWidget(table, tstyle);
    HT2TB(html)->addParbreak(0, html->wordStyle());
    tstyle->unref();
@@ -4957,10 +5000,10 @@ static void Html_display_grid_item(DilloHtml *html)
    Html_grid_item_area(html, cont, html->style(), &col, &cs, &row, &rs);
 
    SimpleTableCell *cell = new SimpleTableCell(prefs.limit_text_width);
-   StyleAttrs cattrs = *(html->style());
-   cattrs.display = DISPLAY_BLOCK;
-   cattrs.margin.setVal(0); /* like table cells: no margins */
-   Style *cstyle = Style::create(&cattrs);
+   Style *cstyle = Html_derive_style (html->style(), [] (StyleAttrs *a) {
+      a->display = DISPLAY_BLOCK;
+      a->margin.setVal(0); /* like table cells: no margins */
+   });
    cell->setStyle(cstyle);
    cstyle->unref();
 
@@ -4982,10 +5025,10 @@ static void Html_grid_ensure_anon_cell(DilloHtml *html)
    Html_grid_item_area(html, st, html->style(), &col, &cs, &row, &rs);
 
    SimpleTableCell *cell = new SimpleTableCell(prefs.limit_text_width);
-   StyleAttrs cattrs = *(html->style());
-   cattrs.display = DISPLAY_BLOCK;
-   cattrs.margin.setVal(0);
-   Style *cstyle = Style::create(&cattrs);
+   Style *cstyle = Html_derive_style (html->style(), [] (StyleAttrs *a) {
+      a->display = DISPLAY_BLOCK;
+      a->margin.setVal(0);
+   });
    cell->setStyle(cstyle);
    cstyle->unref();
 
@@ -5015,9 +5058,9 @@ static void Html_display_flex_item(DilloHtml *html)
    if (!cont->flex) {
       Textblock *textblock = new Textblock (prefs.limit_text_width);
       a_Html_set_widget_label (html, textblock);
-      StyleAttrs attrs = *(html->style ());
-      attrs.display = DISPLAY_INLINE_BLOCK;
-      Style *style = Style::create (&attrs);
+      Style *style = Html_derive_style (html->style (), [] (StyleAttrs *a) {
+         a->display = DISPLAY_INLINE_BLOCK;
+      });
       HT2TB(html)->addWidget (textblock, style);
       HT2TB(html)->addBreakOption (html->style (), false);
       S_TOP(html)->textblock = html->dw = textblock;
@@ -5032,13 +5075,13 @@ static void Html_display_flex_item(DilloHtml *html)
     * align-self) is read by dw::Flex from the widget's style. */
    Textblock *textblock = new Textblock (prefs.limit_text_width);
    a_Html_set_widget_label (html, textblock);
-   StyleAttrs attrs = *(html->style ());
-   attrs.display = DISPLAY_BLOCK;
    /* CSS flex items cannot float. Keeping FLOAT_LEFT/RIGHT here would
     * make Flex::add() treat the item as out-of-flow, leaving the flex
     * container empty and collapsing its height. */
-   attrs.vloat = FLOAT_NONE;
-   Style *style = Style::create (&attrs);
+   Style *style = Html_derive_style (html->style (), [] (StyleAttrs *a) {
+      a->display = DISPLAY_BLOCK;
+      a->vloat = FLOAT_NONE;
+   });
 
    {
       Style *firstLine = html->styleEngine->firstLineStyle (html->bw);
@@ -5079,23 +5122,23 @@ static void Html_display_flex_container(DilloHtml *html, bool inlineFlex)
    dw::Flex *flex = new dw::Flex ();
    a_Html_set_widget_label (html, flex);
 
-   StyleAttrs fattrs = *(html->style ());
-   _MSG("Html_display_flex_container %s: %s width=0x%x dir=%d wrap=%d justify=%d alignItems=%d alignContent=%d gap=%d/%d\n",
-        S_TOP(html)->tag_idx >= 0 ? Tags[S_TOP(html)->tag_idx].name : "?",
-        flex->getDebugLabel (), (int) fattrs.width, fattrs.flexDirection,
-        fattrs.flexWrap, fattrs.justifyContent, fattrs.alignItems,
-        fattrs.alignContent, (int) fattrs.gapRow, (int) fattrs.gapColumn);
    /* A flex container nested directly inside another flex container is
     * itself a blockified flex item and is added straight to the parent
     * dw::Flex (without an intermediate wrapper Textblock, which would
     * duplicate its border/padding/margin/background). */
-   if (flex_parent) {
-      fattrs.display = DISPLAY_BLOCK;
-      fattrs.vloat = FLOAT_NONE;
-   } else {
-      fattrs.display = inlineFlex ? DISPLAY_INLINE_BLOCK : DISPLAY_BLOCK;
-   }
-   Style *fstyle = Style::create (&fattrs);
+   Style *fstyle = Html_derive_style (html->style (), [=] (StyleAttrs *a) {
+      if (flex_parent) {
+         a->display = DISPLAY_BLOCK;
+         a->vloat = FLOAT_NONE;
+      } else {
+         a->display = inlineFlex ? DISPLAY_INLINE_BLOCK : DISPLAY_BLOCK;
+      }
+   });
+   _MSG("Html_display_flex_container %s: %s width=0x%x dir=%d wrap=%d justify=%d alignItems=%d alignContent=%d gap=%d/%d\n",
+        S_TOP(html)->tag_idx >= 0 ? Tags[S_TOP(html)->tag_idx].name : "?",
+        flex->getDebugLabel (), (int) fstyle->width, fstyle->flexDirection,
+        fstyle->flexWrap, fstyle->justifyContent, fstyle->alignItems,
+        fstyle->alignContent, (int) fstyle->gapRow, (int) fstyle->gapColumn);
 
    if (flex_parent) {
       flex->setStyle (fstyle);
@@ -5132,15 +5175,15 @@ static void Html_flex_ensure_anon_item(DilloHtml *html, int contIdx)
 
    Textblock *textblock = new Textblock (prefs.limit_text_width);
    textblock->setDebugLabel ("(anon flex item)");
-   StyleAttrs attrs = *(html->style ());
    /* Anonymous flex items only inherit inheritable CSS properties;
     * non-inherited box properties (border, border-radius, padding,
     * background, sizing, positioning, etc.) belong on the flex
     * container and must not be duplicated here. */
-   attrs.resetValues ();
-   attrs.display = DISPLAY_BLOCK;
-   attrs.zIndex = Z_INDEX_AUTO;
-   Style *style = Style::create (&attrs);
+   Style *style = Html_derive_style (html->style (), [] (StyleAttrs *a) {
+      a->resetValues ();
+      a->display = DISPLAY_BLOCK;
+      a->zIndex = Z_INDEX_AUTO;
+   });
    textblock->setStyle (style);
    style->unref ();
    ((dw::Flex*)cont->flex)->add (textblock);
@@ -5209,9 +5252,9 @@ static void Html_display_css_table(DilloHtml *html)
    dw::Table *table = new dw::Table(prefs.limit_text_width);
    a_Html_set_widget_label (html, table);
 
-   StyleAttrs tattrs = *(html->style());
-   tattrs.display = DISPLAY_BLOCK;
-   Style *tstyle = Style::create(&tattrs);
+   Style *tstyle = Html_derive_style (html->style(), [] (StyleAttrs *a) {
+      a->display = DISPLAY_BLOCK;
+   });
    table->setStyle(tstyle);
    tstyle->unref();
 
@@ -5257,9 +5300,9 @@ static void Html_display_css_table_row(DilloHtml *html)
    HT2TB(html)->addParbreak(0, html->wordStyle());
    table = new dw::Table(prefs.limit_text_width);
    a_Html_set_widget_label (html, table);
-   StyleAttrs tattrs = *(html->style());
-   tattrs.display = DISPLAY_BLOCK;
-   Style *tstyle = Style::create(&tattrs);
+   Style *tstyle = Html_derive_style (html->style(), [] (StyleAttrs *a) {
+      a->display = DISPLAY_BLOCK;
+   });
    HT2TB(html)->addWidget(table, tstyle);
    HT2TB(html)->addParbreak(0, html->wordStyle());
    tstyle->unref();
@@ -5298,9 +5341,9 @@ static void Html_display_css_table_cell(DilloHtml *html)
       HT2TB(html)->addParbreak(0, html->wordStyle());
       table = new dw::Table(prefs.limit_text_width);
       a_Html_set_widget_label (html, table);
-      StyleAttrs tattrs = *(html->style());
-      tattrs.display = DISPLAY_BLOCK;
-      Style *tstyle = Style::create(&tattrs);
+      Style *tstyle = Html_derive_style (html->style(), [] (StyleAttrs *a) {
+         a->display = DISPLAY_BLOCK;
+      });
       HT2TB(html)->addWidget(table, tstyle);
       HT2TB(html)->addParbreak(0, html->wordStyle());
       tstyle->unref();
@@ -5328,33 +5371,36 @@ static void Html_display_css_table_cell(DilloHtml *html)
    }
 
    SimpleTableCell *cell = new SimpleTableCell(prefs.limit_text_width);
-   StyleAttrs cattrs = *(html->style());
-   cattrs.display = DISPLAY_BLOCK;
-   cattrs.margin.setVal(0); /* table cells have no margins */
+   bool collapse = html->style()->borderCollapse == BORDER_MODEL_COLLAPSE;
+   int collapseBw = collapse ? html->style()->borderWidth.top : 0;
 
    /* Phase 4: border-collapse: collapse — mimic collapsing model by
     * zeroing left/top cell borders and border-spacing, putting the
     * border on right/bottom and on the table itself. */
-   if (cattrs.borderCollapse == BORDER_MODEL_COLLAPSE) {
-      int bw = cattrs.borderWidth.top;
-      cattrs.borderWidth.left = 0;
-      cattrs.borderWidth.top = 0;
-      cattrs.borderWidth.right = bw;
-      cattrs.borderWidth.bottom = bw;
-      cattrs.hBorderSpacing = 0;
-      cattrs.vBorderSpacing = 0;
-
+   if (collapse) {
       /* Also set the table style to collapsing model */
-      StyleAttrs tattrs = *(table->getStyle());
-      tattrs.hBorderSpacing = 0;
-      tattrs.vBorderSpacing = 0;
-      tattrs.padding.setVal(0);
-      Style *tstyle = Style::create(&tattrs);
+      Style *tstyle = Html_derive_style (table->getStyle(),
+                                        [] (StyleAttrs *a) {
+         a->hBorderSpacing = 0;
+         a->vBorderSpacing = 0;
+         a->padding.setVal(0);
+      });
       table->setStyle(tstyle);
       tstyle->unref();
    }
 
-   Style *cstyle = Style::create(&cattrs);
+   Style *cstyle = Html_derive_style (html->style(), [=] (StyleAttrs *a) {
+      a->display = DISPLAY_BLOCK;
+      a->margin.setVal(0); /* table cells have no margins */
+      if (collapse) {
+         a->borderWidth.left = 0;
+         a->borderWidth.top = 0;
+         a->borderWidth.right = collapseBw;
+         a->borderWidth.bottom = collapseBw;
+         a->hBorderSpacing = 0;
+         a->vBorderSpacing = 0;
+      }
+   });
    cell->setStyle(cstyle);
    cstyle->unref();
 
@@ -5383,10 +5429,10 @@ static void Html_display_css_table_caption(DilloHtml *html)
    table->addRow(NULL);
 
    SimpleTableCell *cell = new SimpleTableCell(prefs.limit_text_width);
-   StyleAttrs cattrs = *(html->style());
-   cattrs.display = DISPLAY_BLOCK;
-   cattrs.margin.setVal(0);
-   Style *cstyle = Style::create(&cattrs);
+   Style *cstyle = Html_derive_style (html->style(), [] (StyleAttrs *a) {
+      a->display = DISPLAY_BLOCK;
+      a->margin.setVal(0);
+   });
    cell->setStyle(cstyle);
    cstyle->unref();
 
@@ -5640,9 +5686,10 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                {
                   dw::Table *table = new dw::Table(prefs.limit_text_width);
                   a_Html_set_widget_label (html, table);
-                  StyleAttrs tattrs = *(html->style());
-                  tattrs.display = DISPLAY_INLINE_BLOCK;
-                  Style *tstyle = Style::create(&tattrs);
+                  Style *tstyle = Html_derive_style (html->style(),
+                     [] (StyleAttrs *a) {
+                        a->display = DISPLAY_INLINE_BLOCK;
+                     });
                   HT2TB(html)->addWidget(table, tstyle);
                   HT2TB(html)->addBreakOption(html->style(), false);
                   tstyle->unref();

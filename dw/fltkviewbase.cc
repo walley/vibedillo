@@ -22,10 +22,12 @@
 #include "fltkviewport.hh"
 
 #include <FL/Fl.H>
+#include <FL/Fl_RGB_Image.H>
 #include <FL/fl_draw.H>
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <sys/time.h>
 #include "../lout/msg.h"
 #include "../lout/misc.hh"
@@ -590,14 +592,22 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
       }
       if (alpha < 255) {
          /* Draw a translucent rectangle without reading destination
-          * pixels back. The previous implementation called
+          * pixels back. The original implementation called
           * fl_read_image() + fl_draw_image() inside draw(): reading
           * the window/offscreen back via XGetImage during a draw
           * (notably on the scroll/DRAW_PLAIN path) broke subsequent
           * repainting, leaving the window showing stale pixels.
-          * An RGBA image is blended over the destination by the
-          * FLTK graphics driver itself (cairo_paint on FLTK 1.4),
-          * so no read-back is needed. Draw in strips to bound the
+          *
+          * An intermediate implementation used fl_draw_image() with
+          * D=4 (RGBA), but on FLTK 1.4.3/X11 that path draws the RGB
+          * channels opaquely and drops alpha entirely (verified with a
+          * minimal test program: an RGBA strip with alpha=36 over a red
+          * background renders solid blue instead of blended).
+          *
+          * Fl_RGB_Image with 4 bytes per pixel (RGBA) DOES alpha-blend
+          * through the graphics driver, both directly on the window and
+          * into an fl_begin_offscreen() pixmap (also verified
+          * empirically), so use it. Draw in strips to bound the
           * temporary buffer for large rectangles. */
          int rw = x2 - x1, rh = y2 - y1;
          MSG ("FltkViewBase::drawRectangle alpha-rgba rect=%d,%d %dx%d\n",
@@ -617,7 +627,8 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
             }
             for (int yy = 0; yy < rh; yy += stripRows) {
                int rows = lout::misc::min (rh - yy, stripRows);
-               fl_draw_image (dst, x1, y1 + yy, rw, rows, 4, rw * 4);
+               Fl_RGB_Image strip (dst, rw, rows, 4);
+               strip.draw (x1, y1 + yy);
             }
             delete[] dst;
          }
@@ -654,6 +665,78 @@ void FltkViewBase::drawArc (core::style::Color *color,
       MSG ("FltkViewBase::drawArc DEGENERATE %dx%d at %d,%d filled=%d "
            "shading=%d (skipped: fl_pie would poison the cairo context)\n",
            width, height, x, y, (int) filled, (int) shading);
+      return;
+   }
+
+   int alpha = ((FltkColor*)color)->alpha;
+   if (filled && alpha < 255) {
+      /* fl_pie() draws through fl_color(), which carries no alpha
+       * component, so a translucent fill would come out fully opaque
+       * (this rendered the border-radius corners of e.g. the walley.org
+       * project buttons as solid light-blue squares). Rasterize the pie
+       * slice into an RGBA buffer instead and blend it via Fl_RGB_Image,
+       * the same mechanism drawRectangle() uses. 2x2 supersampling
+       * gives the slice reasonably smooth edges. FLTK angles: 0 = 3
+       * o'clock, 90 = 12 o'clock, growing counterclockwise (screen y
+       * grows downwards, hence the flipped dy below). */
+      if (alpha == 0) {
+         MSG ("FltkViewBase::drawArc alpha-pie rect=%d,%d %dx%d "
+              "skipped=transparent\n", x, y, width, height);
+         return;
+      }
+      Fl_Color fc = ((FltkColor*)color)->colors[shading];
+      uchar sr = (uchar) ((fc >> 24) & 0xff);
+      uchar sg = (uchar) ((fc >> 16) & 0xff);
+      uchar sb = (uchar) ((fc >> 8) & 0xff);
+      double cx = width / 2.0, cy = height / 2.0; /* relative to image */
+      double rx = width / 2.0, ry = height / 2.0;
+      double span = angle2 - angle1;
+      if (span < 0)
+         span += 360;
+      bool full = span >= 360;
+      MSG ("FltkViewBase::drawArc alpha-pie rect=%d,%d %dx%d angles=%d..%d "
+           "alpha=%d\n", x, y, width, height, angle1, angle2, alpha);
+      uchar *buf = new uchar[width * height * 4];
+      int covered = 0;
+      for (int py = 0; py < height; py++) {
+         for (int px = 0; px < width; px++) {
+            int inside = 0;
+            for (int sy = 0; sy < 2; sy++) {
+               for (int sx = 0; sx < 2; sx++) {
+                  double dx = px + (sx + 0.5) / 2.0 - cx;
+                  double dy = cy - (py + (sy + 0.5) / 2.0); /* y up */
+                  double nx = dx / rx, ny = dy / ry;
+                  double r2 = nx * nx + ny * ny;
+                  if (r2 > 1.0)
+                     continue;
+                  if (full || r2 < 1e-9) {
+                     inside++;
+                     continue;
+                  }
+                  double ang = atan2 (ny, nx) * 180.0 / 3.14159265358979323846;
+                  double rel = ang - angle1;
+                  while (rel < 0)
+                     rel += 360;
+                  while (rel >= 360)
+                     rel -= 360;
+                  if (rel <= span)
+                     inside++;
+               }
+            }
+            uchar *p = &buf[(py * width + px) * 4];
+            p[0] = sr;
+            p[1] = sg;
+            p[2] = sb;
+            p[3] = (uchar) (alpha * inside / 4);
+            if (inside > 0)
+               covered++;
+         }
+      }
+      Fl_RGB_Image pie (buf, width, height, 4);
+      pie.draw (x, y);
+      delete[] buf;
+      MSG ("FltkViewBase::drawArc alpha-pie drawn rect=%d,%d %dx%d "
+           "covered=%d/%d\n", x, y, width, height, covered, width * height);
       return;
    }
 

@@ -168,9 +168,12 @@ void *a_Svg_new(DilloImage *Image, DilloUrl *url, int version)
 /*
  * Rasterize an inline SVG string to an Imgbuf (RGB type).
  * Used for <svg> elements embedded in HTML.
+ * fg_color (0xRRGGBB) is the CSS 'color' of the embedding context and
+ * resolves fill="currentColor" / stroke="currentColor".
  */
 void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
-                             int *out_width, int *out_height)
+                             int *out_width, int *out_height,
+                             int32_t fg_color)
 {
    static NSVGrasterizer *rasterizer = NULL;
    NSVGimage *nimg;
@@ -190,7 +193,13 @@ void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
       return NULL;
 
    str = dStrndup(svg_data, len);
-   nimg = nsvgParse(str, "px", 96, NSVG_RGB(0, 0, 0));
+   /* Use the context foreground as the current color, transformed to
+    * nanosvg color format (same as Svg_write() does for <img>). */
+   unsigned fg_r = (fg_color >> 16) & 0xff;
+   unsigned fg_g = (fg_color >>  8) & 0xff;
+   unsigned fg_b = (fg_color >>  0) & 0xff;
+   unsigned curcolor = NSVG_RGB(fg_r, fg_g, fg_b);
+   nimg = nsvgParse(str, "px", 96, curcolor);
    dFree(str);
 
    if (!nimg) {
@@ -276,7 +285,8 @@ void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
 void *a_Svg_new() { return 0; }
 void a_Svg_callback() { return; }
 void *a_Svg_rasterize_inline(void *layout, const char *svg_data, int len,
-                             int *out_width, int *out_height)
+                             int *out_width, int *out_height,
+                             int32_t fg_color)
 { return NULL; }
 
 #endif /* ENABLE_SVG */

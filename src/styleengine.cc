@@ -2081,10 +2081,16 @@ Style * StyleEngine::style0 (int i, BrowserWindow *bw) {
       dn->hovered = true;
       Style *hs = computeStyle (i, bw);
       dn->hovered = false;
-      if (hs != s)
+      if (hs != s) {
+         _MSG ("StyleEngine::style0: hover variant differs, setting "
+               "hoverStyle (elem=%d)\n",
+               dn ? dn->element : -1);
          s->setHoverStyle (hs);
-      else
+      } else {
+         _MSG_VERBOSE ("StyleEngine::style0: hover variant identical "
+                       "(elem=%d)\n", dn ? dn->element : -1);
          hs->unref ();
+      }
    }
 
    return stack->getRef (i)->style;
