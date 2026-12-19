@@ -232,9 +232,12 @@ void FltkViewport::draw ()
 
    core::Widget *dbgTop =
       getLayout () ? getLayout ()->getTopWidget () : NULL;
-   _MSG("FltkViewport::draw d=%d top=%s[%s] => ",
+   _MSG("FltkViewport::draw d=%d top=%s[%s] view=%d,%d %dx%d scroll=%d,%d "
+        "canvas=%dx%d => ",
         d, dbgTop ? dbgTop->getClassName () : "-",
-        dbgTop ? dbgTop->getDebugLabel () : "");
+        dbgTop ? dbgTop->getDebugLabel () : "",
+        x (), y (), w (), h (), scrollX, scrollY,
+        canvasWidth, canvasHeight);
    // scrollbars
    if (draw || draw_vs)
       draw_child (*vscrollbar);

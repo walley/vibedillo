@@ -156,7 +156,9 @@ void FltkViewBase::draw (const core::Rectangle *rect,
    if (X > x () + w () || Y > y () + h ()) {
       gettimeofday (&drawEnd, NULL);
       MSG ("FltkViewBase::draw(area) end skipped=outside view "
-           "elapsed=%lldus\n",
+           "area=%d,%d view=%d,%d %dx%d canvas=%d,%d %dx%d elapsed=%lldus\n",
+           X, Y, x (), y (), w (), h (), rect->x, rect->y,
+           rect->width, rect->height,
            (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
            (drawEnd.tv_usec - drawStart.tv_usec));
       return;
@@ -173,7 +175,8 @@ void FltkViewBase::draw (const core::Rectangle *rect,
    if (r.isEmpty ()) {
       gettimeofday (&drawEnd, NULL);
       MSG ("FltkViewBase::draw(area) end skipped=empty clip "
-           "view=%d,%d %dx%d elapsed=%lldus\n", X, Y, W, H,
+           "view=%d,%d %dx%d canvas=%d,%d %dx%d elapsed=%lldus\n", X, Y, W, H,
+           r.x, r.y, r.width, r.height,
            (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
            (drawEnd.tv_usec - drawStart.tv_usec));
       return;
