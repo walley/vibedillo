@@ -1170,6 +1170,18 @@ Widget *Layout::getWidgetAtPoint (int x, int y)
    } else
       widget = NULL;
 
+   /* CSS visibility:hidden/collapse: hidden widgets are not hit-test
+    * targets. Walk up to the nearest visible ancestor, so clicks on
+    * hidden content act like clicks on the box behind it. (A child
+    * that overrides with visibility:visible keeps its own events,
+    * per CSS 2.1.) */
+   while (widget && widget->getStyle () &&
+          widget->getStyle ()->visibility != style::VISIBILITY_VISIBLE) {
+      _MSG_VERBOSE ("Layout::getWidgetAtPoint: skipping hidden %s[%s]\n",
+                    widget->getClassName (), widget->getDebugLabel ());
+      widget = widget->getParent ();
+   }
+
    DBG_OBJ_MSGF ("events", 0, "=> %p", widget);
    DBG_OBJ_LEAVE ();
    return widget;

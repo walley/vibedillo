@@ -424,6 +424,16 @@ enum WhiteSpace {
    WHITE_SPACE_PRE_LINE
 };
 
+/* CSS 2.1 visibility. Indices must match Css_visibility_enum_vals[]
+ * in src/cssparser.cc ("visible", "hidden", "collapse").
+ * "collapse" is treated like "hidden" for painting; removing the
+ * layout space for table rows/columns is not implemented yet. */
+enum Visibility {
+   VISIBILITY_VISIBLE,
+   VISIBILITY_HIDDEN,
+   VISIBILITY_COLLAPSE
+};
+
 enum FloatType {
    FLOAT_NONE,
    FLOAT_LEFT,
@@ -658,6 +668,9 @@ public:
 
    DisplayType display;
    WhiteSpace whiteSpace;
+   /* CSS visibility (inherited property: NOT reset by resetValues(),
+    * so the parent's computed value carries over via the attrs copy). */
+   Visibility visibility;
    ListStylePosition listStylePosition;
    ListStyleType listStyleType;
    Cursor cursor;

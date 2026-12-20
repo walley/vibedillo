@@ -68,6 +68,7 @@ void StyleAttrs::initValues ()
    listStylePosition = LIST_STYLE_POSITION_OUTSIDE;
    listStyleType = LIST_STYLE_TYPE_DISC;
    valign = VALIGN_BASELINE;
+   visibility = VISIBILITY_VISIBLE;
    backgroundColor = NULL;
    backgroundImage = NULL;
    backgroundRepeat = BACKGROUND_REPEAT;
@@ -254,6 +255,7 @@ bool StyleAttrs::equals (object::Object *other) {
        borderStyle.left == otherAttrs->borderStyle.left &&
        display == otherAttrs->display &&
        whiteSpace == otherAttrs->whiteSpace &&
+       visibility == otherAttrs->visibility &&
        listStylePosition == otherAttrs->listStylePosition &&
        listStyleType == otherAttrs->listStyleType &&
        cursor == otherAttrs->cursor &&
@@ -347,6 +349,7 @@ int StyleAttrs::hashValue () {
       borderStyle.left +
       display +
       whiteSpace +
+      visibility +
       listStylePosition +
       listStyleType +
       cursor +
@@ -490,6 +493,7 @@ void Style::copyAttrs (StyleAttrs *attrs)
    borderStyle = attrs->borderStyle;
    display = attrs->display;
    whiteSpace = attrs->whiteSpace;
+   visibility = attrs->visibility;
    listStylePosition = attrs->listStylePosition;
    listStyleType = attrs->listStyleType;
    cursor = attrs->cursor;
@@ -1366,6 +1370,14 @@ void drawBorder (View *view, Layout *layout, Rectangle *area,
                  int x, int y, int width, int height,
                  Style *style, bool inverse)
 {
+   /* CSS visibility:hidden/collapse: the box border is not painted
+    * (layout space is kept). Children may override with
+    * visibility:visible and paint themselves. */
+   if (style->visibility != VISIBILITY_VISIBLE) {
+      _MSG_VERBOSE ("style::drawBorder skipped (visibility=%d)\n",
+                    (int) style->visibility);
+      return;
+   }
    /** \todo a lot! */
    int xb1, yb1, xb2, yb2;
 
@@ -1509,6 +1521,13 @@ void drawBackground (View *view, Layout *layout, Rectangle *area,
                      int xRef, int yRef, int widthRef, int heightRef,
                      Style *style, Color *bgColor, bool inverse, bool atTop)
 {
+   /* CSS visibility:hidden/collapse: the background is not painted
+    * (layout space is kept). */
+   if (style->visibility != VISIBILITY_VISIBLE) {
+      _MSG_VERBOSE ("style::drawBackground skipped (visibility=%d)\n",
+                    (int) style->visibility);
+      return;
+   }
    bool hasBgColor = bgColor != NULL &&
       // The test for background colors is rather simple, since only the color
       // has to be compared, ...

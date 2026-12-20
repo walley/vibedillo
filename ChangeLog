@@ -48,6 +48,15 @@ vibedillo-3.3.4 [Dec 20, 2026]
   Patches: AI (walley)
 +- Redraw diagnostic logging (view geometry, scroll state, damage regions)
   Patches: AI (walley)
++- CSS visibility: full rendering support. "visibility: hidden" (and
+  "collapse", treated as hidden) now skips painting (text, backgrounds,
+  borders, images, list markers, form controls) and hit-testing
+  (link clicks, hover, tooltips) while keeping the layout space;
+  children may override with "visibility: visible" per CSS 2.1.
+  Fixes e.g. the linux.com header search dropdown rendering visibly.
+  "collapse" removing layout space for table rows/columns is not
+  implemented yet.
+  Patches: AI (walley)
 +- Fix CSS ": inherit" handling in StyleEngine::apply(): the second
   property loop did not skip CSS_TYPE_INHERIT entries, so they fell
   into the property switch with intVal=0, reading the value union as

@@ -446,6 +446,7 @@ FltkResource::FltkResource (FltkPlatform *platform)
    style = NULL;
 
    enabled = true;
+   displayedFlag = true;
 }
 
 /**
@@ -486,6 +487,7 @@ void FltkResource::attachView (FltkView *view)
       view->addFltkWidget (widget, &allocation);
       if (style)
          setWidgetStyle (widget, style);
+      updateWidgetVisibility ();
       if (! enabled)
          widget->deactivate ();
    }
@@ -514,6 +516,13 @@ void FltkResource::sizeAllocate (core::Allocation *allocation)
 void FltkResource::draw (core::View *view, core::Rectangle *area,
                          core::DrawingContext *context)
 {
+   /* CSS visibility:hidden/collapse: form controls are not painted
+    * (the FLTK widget itself is hidden via updateWidgetVisibility(),
+    * this guards the dw-driven draw_child path too). */
+   if (style &&
+       style->visibility != core::style::VISIBILITY_VISIBLE)
+      return;
+
    FltkView *fltkView = (FltkView*)view;
    if (fltkView->usesFltkWidgets () && this->view == fltkView) {
       fltkView->drawFltkWidget (widget, area);
@@ -529,6 +538,7 @@ void FltkResource::setStyle (core::style::Style *style)
    style->ref ();
 
    setWidgetStyle (widget, style);
+   updateWidgetVisibility ();
 }
 
 void FltkResource::setWidgetStyle (Fl_Widget *widget,
@@ -555,24 +565,44 @@ void FltkResource::setWidgetStyle (Fl_Widget *widget,
    }
 }
 
+/* Show/hide the FLTK widget according to the "displayed" flag (used
+ * for input type=hidden, which collapses layout via sizeRequest) and
+ * the CSS visibility of the current style (visibility:hidden keeps
+ * the layout space but must not paint or receive events). */
+void FltkResource::updateWidgetVisibility ()
+{
+   if (!widget)
+      return;
+
+   bool vis = displayedFlag &&
+      (!style || style->visibility == core::style::VISIBILITY_VISIBLE);
+
+   _MSG_VERBOSE ("FltkResource::updateWidgetVisibility: %s "
+                 "(displayedFlag=%d visibility=%d)\n",
+                 vis ? "show" : "hide",
+                 (int) displayedFlag,
+                 style ? (int) style->visibility : -1);
+
+   if (vis)
+      widget->show ();
+   else
+      widget->hide ();
+}
+
 void FltkResource::setDisplayed(bool displayed)
 {
-   if (displayed)
-      widget->show();
-   else
-      widget->hide();
+   displayedFlag = displayed;
+   updateWidgetVisibility ();
 }
 
 bool FltkResource::displayed()
 {
-   bool ret = false;
-
-   if (widget) {
-      // visible() is not the same thing as being show()n exactly, but
-      // show()/hide() set it appropriately for our purposes.
-      ret = widget->visible();
-   }
-   return ret;
+   /* NB: deliberately NOT widget->visible(): a CSS visibility:hidden
+    * control is hidden (not painted, no events) but still occupies
+    * its layout space, so sizeRequest must keep seeing it as
+    * displayed. Only setDisplayed() (input type=hidden) clears the
+    * flag. */
+   return displayedFlag;
 }
 
 bool FltkResource::isEnabled ()

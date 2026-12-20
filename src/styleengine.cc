@@ -1367,14 +1367,18 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             attrs->valign = (VAlignType) p->value.intVal;
             break;
          case CSS_PROPERTY_VISIBILITY:
-            /* Parsed (visible/hidden/collapse, indices match
-             * Css_visibility_enum_vals[] in cssparser.cc) but not yet
-             * applied: no rendering effect. When implemented, "hidden"
-             * must skip painting and hit-testing while keeping the
-             * layout space, and "collapse" must additionally remove
-             * the space for table rows/columns. INHERIT entries never
-             * reach here (skipped at the top of this loop). */
-            _MSG_VERBOSE ("StyleEngine::apply visibility=%d (parsed, not yet applied)\n",
+            /* CSS 2.1 visibility: visible/hidden/collapse (indices match
+             * Css_visibility_enum_vals[] in cssparser.cc and
+             * dw::core::style::Visibility). Inherited property: attrs
+             * already carries the parent's computed value, and
+             * resetValues() does not reset it, so only an explicit
+             * value (or "inherit", handled by the loop skip) changes
+             * it. "hidden"/"collapse" skip painting and hit-testing
+             * while keeping layout space; "collapse" removing the
+             * space for table rows/columns is not implemented yet.
+             * Children may override with visibility:visible. */
+            attrs->visibility = (Visibility) p->value.intVal;
+            _MSG_VERBOSE ("StyleEngine::apply visibility=%d\n",
                           p->value.intVal);
             break;
          case CSS_PROPERTY_WHITE_SPACE:

@@ -188,6 +188,11 @@ class FltkResource: public lout::object::Object
 {
 private:
    bool enabled;
+   /* Set by setDisplayed() (input type=hidden). Deliberately separate
+    * from the FLTK widget's visible() flag: CSS visibility:hidden
+    * hides the widget (no painting, no events) but keeps the layout
+    * space, so displayed() must not consult widget->visible(). */
+   bool displayedFlag;
 
 protected:
    FltkView *view;
@@ -205,6 +210,7 @@ protected:
    virtual void setWidgetDebugLabel (const char *label) {}
 
    virtual void setWidgetStyle (Fl_Widget *widget, core::style::Style *style);
+   void updateWidgetVisibility ();
    void setDisplayed (bool displayed);
    bool displayed();
 public:

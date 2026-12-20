@@ -62,6 +62,10 @@ void Bullet::draw (core::View *view, core::Rectangle *area,
    int x, y, l;
    bool filled = true;
 
+   /* CSS visibility:hidden/collapse: the list marker is not painted. */
+   if (getStyle ()->visibility != core::style::VISIBILITY_VISIBLE)
+      return;
+
    l = lout::misc::min (allocation.width, allocation.ascent);
    x = allocation.x;
    y = allocation.y + allocation.ascent - getStyle()->font->xHeight;

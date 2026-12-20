@@ -465,6 +465,15 @@ void Image::draw (core::View *view, core::Rectangle *area,
    int dx, dy;
    core::Rectangle content, intersection;
 
+   /* CSS visibility:hidden/collapse: the image (and its alt text) is
+    * not painted; layout space is kept. */
+   if (getStyle ()->visibility != core::style::VISIBILITY_VISIBLE) {
+      _MSG_VERBOSE ("Image::draw skipped (visibility=%d) %s[%s]\n",
+                    (int) getStyle ()->visibility,
+                    getClassName (), getDebugLabel ());
+      return;
+   }
+
    _MSG("Image::draw %s[%s] area(%d %d %d %d)\n",
         getClassName (), getDebugLabel (),
         area->x, area->y, area->width, area->height);
