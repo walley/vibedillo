@@ -161,6 +161,10 @@ static const char *const Css_vertical_align_vals[] = {
    "text-bottom", NULL
 };
 
+static const char *const Css_visibility_enum_vals[] = {
+   "visible", "hidden", "collapse", NULL
+};
+
 static const char *const Css_white_space_vals[] = {
    "normal", "pre", "nowrap", "pre-wrap", "pre-line", NULL
 };
@@ -351,7 +355,7 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"top", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
    {"unicode-bidi", {CSS_TYPE_UNUSED}, NULL},
    {"vertical-align",{CSS_TYPE_ENUM, CSS_TYPE_UNUSED},Css_vertical_align_vals},
-   {"visibility", {CSS_TYPE_UNUSED}, NULL},
+   {"visibility", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_visibility_enum_vals},
    {"white-space", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_white_space_vals},
    {"width", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
    {"word-spacing", {CSS_TYPE_ENUM, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED},

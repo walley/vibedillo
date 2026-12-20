@@ -307,6 +307,16 @@ typedef enum {
    CSS_BACKGROUND_CLIP_TEXT
 } CssBackgroundClip;
 
+/* Indices must match Css_visibility_enum_vals[] in cssparser.cc.
+ * Parsed since vibedillo 3.3.4, but not yet applied to the style attrs
+ * (no rendering effect); see CSS_PROPERTY_VISIBILITY in
+ * StyleEngine::apply(). */
+typedef enum {
+   CSS_VISIBILITY_VISIBLE,
+   CSS_VISIBILITY_HIDDEN,
+   CSS_VISIBILITY_COLLAPSE
+} CssVisibility;
+
 typedef struct {
    CssLength sizeX;
    CssLength sizeY;

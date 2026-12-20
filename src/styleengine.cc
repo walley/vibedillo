@@ -1345,6 +1345,19 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_VERTICAL_ALIGN:
             attrs->valign = (VAlignType) p->value.intVal;
             break;
+         case CSS_PROPERTY_VISIBILITY:
+            /* Parsed (visible/hidden/collapse, indices match
+             * Css_visibility_enum_vals[] in cssparser.cc) but not yet
+             * applied: no rendering effect. When implemented, "hidden"
+             * must skip painting and hit-testing while keeping the
+             * layout space, and "collapse" must additionally remove
+             * the space for table rows/columns. */
+            if (p->type == CSS_TYPE_INHERIT)
+               break; /* TODO: second loop does not skip INHERIT entries
+                       * (pre-existing bug, affects all properties) */
+            _MSG_VERBOSE ("StyleEngine::apply visibility=%d (parsed, not yet applied)\n",
+                          p->value.intVal);
+            break;
          case CSS_PROPERTY_WHITE_SPACE:
             attrs->whiteSpace = (WhiteSpace) p->value.intVal;
             break;
