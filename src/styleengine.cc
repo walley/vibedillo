@@ -710,6 +710,16 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             case CSS_PROPERTY_MIN_HEIGHT: attrs->minHeight = parentStyle->minHeight; break;
             case CSS_PROPERTY_MAX_HEIGHT: attrs->maxHeight = parentStyle->maxHeight; break;
             case CSS_PROPERTY_BOX_SIZING: attrs->boxSizing = parentStyle->boxSizing; break;
+            /* Non-inherited properties seen with ": inherit" in
+             * real-world CSS (e.g. linux.com): take the parent's
+             * computed value per CSS 2.1. Plain enum copies only -
+             * refcounted members (colors, images, fonts) must not be
+             * copied here without taking a reference. Other
+             * non-inherited properties keep their resetValues()
+             * default, which is still safer than the union garbage
+             * they would get in the second loop. */
+            case CSS_PROPERTY_DISPLAY: attrs->display = parentStyle->display; break;
+            case CSS_PROPERTY_VERTICAL_ALIGN: attrs->valign = parentStyle->valign; break;
             default: break; /* inherited props: already in attrs */
             }
          }
@@ -882,6 +892,17 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
 
    for (int j = 0; j < props->size (); j++) {
       CssProperty *p = props->getRef (j);
+
+      /* 'inherit' entries were already handled in the first loop
+       * (parent's computed value copied for the non-inherited
+       * properties listed there; inherited properties already carry
+       * the parent's value in attrs from the cascade copy). They must
+       * not reach the switch below: p->value was only set as
+       * intVal=0, so reading the union as lenVal/strVal yields
+       * uninitialized memory (e.g. "color: inherit" forced black,
+       * "display: inherit" forced DISPLAY_BLOCK=0). */
+      if (p->type == CSS_TYPE_INHERIT)
+         continue;
 
              /* Skip unresolved CSS variables and custom property definitions,
         * except border-radius multi-value strings */
@@ -1351,10 +1372,8 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
              * applied: no rendering effect. When implemented, "hidden"
              * must skip painting and hit-testing while keeping the
              * layout space, and "collapse" must additionally remove
-             * the space for table rows/columns. */
-            if (p->type == CSS_TYPE_INHERIT)
-               break; /* TODO: second loop does not skip INHERIT entries
-                       * (pre-existing bug, affects all properties) */
+             * the space for table rows/columns. INHERIT entries never
+             * reach here (skipped at the top of this loop). */
             _MSG_VERBOSE ("StyleEngine::apply visibility=%d (parsed, not yet applied)\n",
                           p->value.intVal);
             break;

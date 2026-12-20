@@ -48,6 +48,17 @@ vibedillo-3.3.4 [Dec 20, 2026]
   Patches: AI (walley)
 +- Redraw diagnostic logging (view geometry, scroll state, damage regions)
   Patches: AI (walley)
++- Fix CSS ": inherit" handling in StyleEngine::apply(): the second
+  property loop did not skip CSS_TYPE_INHERIT entries, so they fell
+  into the property switch with intVal=0, reading the value union as
+  the wrong type (uninitialized memory). Visible effects included
+  "color: inherit" forcing black, "display: inherit" forcing
+  DISPLAY_BLOCK and "width: inherit" producing garbage lengths
+  (slashdot header overlap). INHERIT entries are now skipped in the
+  second loop; the first loop additionally copies the parent's
+  computed display and vertical-align (non-inherited properties seen
+  with ": inherit" in real-world CSS).
+  Patches: AI (walley)
 +- Zero-warning build with -Wall -W -pedantic
   Patches: AI (walley)
 
