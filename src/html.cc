@@ -36,6 +36,7 @@
 #include "menu.hh"
 #include "prefs.h"
 #include "capi.h"
+#include "proto_data.hh"
 #include "html.hh"
 #include "html_common.hh"
 #include "form.hh"
@@ -3548,46 +3549,19 @@ static void Html_css_load_callback(int Op, CacheClient_t *Client)
  */
 static char *Html_data_url_content(const DilloUrl *url, int *len)
 {
-   const char *str = URL_STR(url);
-   const char *comma, *p;
-   bool base64 = false;
-   char *raw, *decoded = NULL;
+   char *mime = NULL;
+   unsigned char *data = NULL;
+   size_t size = 0;
 
-   if (dStrAsciiCasecmp(URL_SCHEME(url), "data"))
+   if (dStrAsciiCasecmp(URL_SCHEME(url), "data") ||
+       !proto_data_decode_url(URL_STR(url), &mime, &data, &size)) {
+      dFree(mime);
+      dFree(data);
       return NULL;
-   p = str + 5; /* skip "data:" */
-   comma = strchr(p, ',');
-   if (!comma)
-      return NULL;
-   if (dStriAsciiStr(p, ";base64") && dStriAsciiStr(p, ";base64") < comma)
-      base64 = true;
-   raw = dStrndup(comma + 1, strlen(comma + 1));
-
-   if (base64) {
-      /* decode base64 */
-      static const signed char b64tab[256] = { -1 };
-      (void)b64tab;
-      int vals[256];
-      for (int i = 0; i < 256; i++) vals[i] = -1;
-      const char *hex = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-      for (int i = 0; hex[i]; i++) vals[(unsigned char)hex[i]] = i;
-      int olen = 0, acc = 0, nbits = 0;
-      decoded = dNew(char, strlen(raw) + 1);
-      for (char *q = raw; *q; q++) {
-         if (*q == '=') break;
-         int v = vals[(unsigned char)*q];
-         if (v < 0) continue;
-         acc = (acc << 6) | v; nbits += 6;
-         if (nbits >= 8) { nbits -= 8; decoded[olen++] = (acc >> nbits) & 0xff; }
-      }
-      decoded[olen] = 0;
-      *len = olen;
-   } else {
-      decoded = a_Url_decode_hex_str(raw);
-      *len = strlen(decoded);
    }
-   dFree(raw);
-   return decoded;
+   dFree(mime);
+   *len = (int)size;
+   return (char *)data;
 }
 
 /**
