@@ -35,6 +35,21 @@ Dec 2026:
     forced black, display:inherit forced block, width:inherit gave
     garbage lengths); parent computed values now used correctly
   - Zero-warning build with -Wall -W -pedantic
+  - CSS selectors: compound attribute selectors ([a][b]) and numeric
+    attribute values fixed, :is()/:where()/:not() selector lists added
+  - CSS logical properties (margin-inline, padding-block, inset, ...)
+    mapped to physical properties; nested var() fallbacks and var()
+    inside calc() resolved
+  - CSS at-rules: @layer/@supports parsed leniently (contents applied,
+    conditions not evaluated), nested at-rules inside @media fixed,
+    empty at-rule blocks no longer eat the following rule;
+    aspect-ratio and clip-path accepted (parse-only)
+  - CSS custom properties (--*) now merge across rules instead of
+    overwriting each other, and var() lookups follow cascade order -
+    fixes github.com theme variables resolving to nothing
+  - HTML: rel=stylesheet links in the document body are loaded
+    (github.com module stylesheets); github.com now renders its
+    server-rendered page like browsers with JavaScript disabled
 
 Nov 2026:
 

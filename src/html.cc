@@ -3668,22 +3668,27 @@ static void Html_tag_open_link(DilloHtml *html, const char *tag, int tagsize)
    /* When viewing suspicious HTML email, don't load LINK */
    dReturn_if (URL_FLAGS(html->base_url) & URL_SpamSafe);
 
-   /* Ignore LINK outside HEAD */
-   if (!(html->InFlags & IN_HEAD)) {
+   /* Remote stylesheets enabled? */
+   dReturn_if_fail (prefs.load_stylesheets);
+
+   /* CSS stylesheet link? */
+   bool isStylesheet = false;
+   if ((attrbuf = a_Html_get_attr(html, tag, tagsize, "rel")) &&
+       dStriAsciiStr(attrbuf, "stylesheet")) /* rel is a token list */
+      isStylesheet = true;
+
+   /* Ignore LINK outside HEAD - except stylesheets: HTML5 allows
+    * rel=stylesheet in the body (github.com puts module stylesheets
+    * inside <react-partial> elements there), and link with itemprop
+    * may appear in the body per the HTML 5.1 draft. */
+   if (!(html->InFlags & IN_HEAD) && !isStylesheet) {
       if (!((html->DocType == DT_HTML && html->DocTypeVersion >= 5.0f) &&
             a_Html_get_attr(html, tag, tagsize, "itemprop"))) {
-         /* With the HTML 5.1 draft spec, link with itemprop may appear
-          * in the body.
-          */
          BUG_MSG("This <link> element must be inside the HEAD section.");
       }
       return;
    }
-   /* Remote stylesheets enabled? */
-   dReturn_if_fail (prefs.load_stylesheets);
-   /* CSS stylesheet link */
-   if (!(attrbuf = a_Html_get_attr(html, tag, tagsize, "rel")) ||
-       !dStriAsciiStr(attrbuf, "stylesheet")) /* rel is a token list */
+   if (!isStylesheet)
       return;
 
    /* IMPLIED attributes? */
@@ -3697,9 +3702,18 @@ static void Html_tag_open_link(DilloHtml *html, const char *tag, int tagsize)
        !(url = a_Html_url_new(html, attrbuf, NULL, 0)))
       return;
 
-   _MSG("  Html_tag_open_link(): addCssUrl %s\n", URL_STR(url));
-
-   html->addCssUrl(url, html->cssSheetCounter++);
+   if (html->InFlags & IN_HEAD) {
+      _MSG("  Html_tag_open_link(): addCssUrl %s\n", URL_STR(url));
+      html->addCssUrl(url, html->cssSheetCounter++);
+   } else {
+      /* Stylesheet link in the body: HEAD was already closed, so load
+       * it right away. The pending-stylesheet counter makes the UI
+       * repush the document once it arrives, and the re-parse then
+       * picks it up from the cache like a HEAD stylesheet. */
+      _MSG("  Html_tag_open_link(): body stylesheet, loading now %s\n",
+           URL_STR(url));
+      a_Html_load_stylesheet(html, url, html->cssSheetCounter++);
+   }
    a_Url_free(url);
 }
 

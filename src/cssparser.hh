@@ -48,6 +48,9 @@ class CssParser {
                             CssPropertyList * importantProps);
       bool parseSimpleSelector(CssSimpleSelector *selector);
       bool parseAttributeSelector(CssSimpleSelector *selector);
+      /* Parse the argument of :is()/:where()/:not(); the current token
+       * must be '('. kind: 0=:is, 1=:where, 2=:not. */
+      bool parsePseudoClassSelectorList(CssSimpleSelector *selector, int kind);
       char *parseUrl();
       void parseImport(DilloHtml *html);
       void parseMedia(DilloHtml *html);
@@ -58,6 +61,10 @@ class CssParser {
                          float *px);
       CssSelector *parseSelector();
       void parseRuleset();
+      /* Lenient parsing of @layer/@supports: the prelude is skipped and
+       * block contents are parsed as normal rules, applying
+       * unconditionally (no layer ordering / supports evaluation). */
+      void parseLenientBlock(DilloHtml *html);
       void ignoreBlock();
       void ignoreStatement();
 

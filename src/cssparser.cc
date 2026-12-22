@@ -215,6 +215,7 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
     Css_align_items_enum_vals},
    {"align-self", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_align_self_enum_vals},
+   {"aspect-ratio", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"background-attachment", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_background_attachment_enum_vals},
    {"background-clip", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
@@ -255,11 +256,13 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
     Css_border_style_enum_vals},
    {"border-top-width", {CSS_TYPE_ENUM, CSS_TYPE_LENGTH, CSS_TYPE_UNUSED},
     Css_border_width_enum_vals},
+   {"block-size", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
    {"bottom", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
    {"box-sizing", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_box_sizing_enum_vals},
    {"caption-side", {CSS_TYPE_UNUSED}, NULL},
    {"clear", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_clear_enum_vals},
    {"clip", {CSS_TYPE_UNUSED}, NULL},
+   {"clip-path", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"color", {CSS_TYPE_COLOR, CSS_TYPE_UNUSED}, NULL},
    {"column-gap", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_gap_enum_vals},
@@ -300,6 +303,16 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"grid-template-columns", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"grid-template-rows", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"height", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
+   /* Logical properties (mapped to physical ones in StyleEngine::apply(),
+    * assuming LTR writing mode). */
+   {"inline-size", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
+   {"inset", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"inset-block", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"inset-block-end", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"inset-block-start", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"inset-inline", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"inset-inline-end", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"inset-inline-start", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
    {"justify-content", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_justify_content_enum_vals},
    {"left", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
@@ -313,7 +326,19 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
     Css_list_style_position_enum_vals},
    {"list-style-type", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_list_style_type_enum_vals},
+   {"margin-block",
+    {CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
+   {"margin-block-end",
+    {CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
+   {"margin-block-start",
+    {CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
    {"margin-bottom",
+    {CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
+   {"margin-inline",
+    {CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
+   {"margin-inline-end",
+    {CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
+   {"margin-inline-start",
     {CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
    {"margin-left",
     {CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
@@ -323,11 +348,19 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
     {CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
    {"marker-offset", {CSS_TYPE_UNUSED}, NULL},
    {"marks", {CSS_TYPE_UNUSED}, NULL},
+   {"max-block-size", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED},
+    NULL},
    {"max-height", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED},
+    NULL},
+   {"max-inline-size", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED},
     NULL},
    {"max-width", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED},
     NULL},
+   {"min-block-size", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED},
+    NULL},
    {"min-height", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED},
+    NULL},
+   {"min-inline-size", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED},
     NULL},
    {"min-width", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED},
     NULL},
@@ -336,7 +369,13 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"outline-style", {CSS_TYPE_UNUSED}, NULL},
    {"outline-width", {CSS_TYPE_UNUSED}, NULL},
    {"overflow", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_overflow_enum_vals},
+   {"padding-block", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"padding-block-end", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"padding-block-start", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
    {"padding-bottom", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"padding-inline", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"padding-inline-end", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"padding-inline-start", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
    {"padding-left", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
    {"padding-right", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
    {"padding-top", {CSS_TYPE_LENGTH, CSS_TYPE_UNUSED}, NULL},
@@ -2234,7 +2273,10 @@ bool CssParser::parseAttributeSelector (CssSimpleSelector *selector)
       }
 
       nextToken ();
-      if (ttype == CSS_TK_SYMBOL || ttype == CSS_TK_STRING) {
+      /* Accept symbols, strings AND numeric values: [data-x=1],
+       * [tabindex=0] etc. are common in real-world CSS (github.com). */
+      if (ttype == CSS_TK_SYMBOL || ttype == CSS_TK_STRING ||
+          ttype == CSS_TK_DECINT || ttype == CSS_TK_FLOAT) {
          value = dStrdup (tval);
          nextToken ();
       } else {
@@ -2252,6 +2294,52 @@ bool CssParser::parseAttributeSelector (CssSimpleSelector *selector)
    selector->setAttribute (name, op, value);
    dFree (name);
    dFree (value);
+   return true;
+}
+
+/**
+ * \brief Parse the selector-list argument of :is()/:where()/:not().
+ *        The current token must be '('. On return, the token after
+ *        ')' is current. Only simple selectors (no combinators) are
+ *        supported inside; anything else fails and the whole rule is
+ *        dropped, as before.
+ *        kind: 0 = :is(), 1 = :where(), 2 = :not().
+ */
+bool CssParser::parsePseudoClassSelectorList (CssSimpleSelector *selector,
+                                               int kind)
+{
+   int maxSpec = 0;
+
+   nextToken (); // consume '('
+   while (true) {
+      CssSimpleSelector *inner = new CssSimpleSelector ();
+      if (! parseSimpleSelector (inner)) {
+         delete inner;
+         return false;
+      }
+      int spec = inner->specificity ();
+      if (spec > maxSpec)
+         maxSpec = spec;
+
+      if (ttype == CSS_TK_CHAR && tval[0] == ',') {
+         nextToken ();
+         selector->addPseudoListSelector (inner, kind == 2);
+      } else if (ttype == CSS_TK_CHAR && tval[0] == ')') {
+         nextToken (); // consume ')'
+         selector->addPseudoListSelector (inner, kind == 2);
+         break;
+      } else {
+         /* Combinators or anything else inside the parentheses are
+          * not supported. */
+         delete inner;
+         return false;
+      }
+   }
+
+   /* :where() contributes zero specificity; :is()/:not() contribute
+    * the maximum of their arguments. */
+   if (kind != 1)
+      selector->addPseudoListSpecificity (maxSpec);
    return true;
 }
 
@@ -2293,19 +2381,11 @@ bool CssParser::parseSimpleSelector(CssSimpleSelector *selector)
             break;
          case ':':
             selectType = CssSimpleSelector::SELECT_PSEUDO_CLASS;
-            if (selector->getPseudoClass ())
-               // pseudo class has been set already.
-               // As dillo currently only supports a single pseudo class per
-               // simple selector, a selector with more than one pseudo
-               // class will never match.
-               // By returning false, the whole CssRule will be dropped.
-               return false;
-            if (ttype == CSS_TK_SYMBOL && dStrAsciiCasecmp(tval, "first-child") == 0) {
-               fprintf(stderr, "CSS PARSER: :first-child pseudo-class encountered (not yet fully supported)\n");
-               fflush(stderr);
-            }
             /* :hover and :active are supported; matching is based on
-             * dynamic state flags on the DoctreeNode. */
+             * dynamic state flags on the DoctreeNode. The
+             * single-pseudo-class restriction is enforced below, after
+             * the name is known, so that :is()/:where()/:not() can be
+             * combined with a plain pseudo class. */
             break;
          case '[':
             // Attribute selector: [attr], [attr=v], [attr~=v], [attr|=v],
@@ -2325,8 +2405,30 @@ bool CssParser::parseSimpleSelector(CssSimpleSelector *selector)
             return false;
 
          if (ttype == CSS_TK_SYMBOL) {
-            selector->setSelect (selectType, tval);
-            nextToken();
+            if (selectType == CssSimpleSelector::SELECT_PSEUDO_CLASS &&
+                (dStrAsciiCasecmp (tval, "is") == 0 ||
+                 dStrAsciiCasecmp (tval, "where") == 0 ||
+                 dStrAsciiCasecmp (tval, "not") == 0)) {
+               /* :is()/:where()/:not() with a selector-list argument */
+               int kind = dStrAsciiCasecmp (tval, "not") == 0 ? 2 :
+                          dStrAsciiCasecmp (tval, "where") == 0 ? 1 : 0;
+               nextToken (); // consume the pseudo-class name
+               if (ttype != CSS_TK_CHAR || tval[0] != '(')
+                  return false;
+               if (! parsePseudoClassSelectorList (selector, kind))
+                  return false;
+               attrParsed = true; /* continue the compound selector */
+            } else {
+               if (selectType == CssSimpleSelector::SELECT_PSEUDO_CLASS &&
+                   selector->getPseudoClass ())
+                  /* As dillo currently only supports a single plain
+                   * pseudo class per simple selector, a selector with
+                   * more than one will never match. By returning
+                   * false, the whole CssRule will be dropped. */
+                  return false;
+               selector->setSelect (selectType, tval);
+               nextToken();
+            }
          } else {
             return false; // don't accept classes or id's starting with integer
          }
@@ -2846,11 +2948,30 @@ void CssParser::parseMedia(DilloHtml *html)
       nextToken();
       DBG("DEBUG parseMedia: after nextToken, ttype=%d, tval=%s\n", ttype, tval ? tval : "NULL");
       while (ttype != CSS_TK_END) {
-         parseRuleset();
+         /* Check for the block's closing brace BEFORE parsing a
+          * ruleset: parseRuleset() consumes its own '}', so with an
+          * empty block (or right after a nested at-rule) the current
+          * token can already be this block's '}'. Calling
+          * parseRuleset() on it would eat the following ruleset. */
          if (ttype == CSS_TK_CHAR && tval[0] == '}') {
             nextToken();
             break;
          }
+         if (ttype == CSS_TK_CHAR && tval[0] == '@') {
+            /* Nested at-rules (e.g. @supports inside @media). */
+            nextToken();
+            if (ttype == CSS_TK_SYMBOL &&
+                dStrAsciiCasecmp (tval, "media") == 0)
+               parseMedia (html);
+            else if (ttype == CSS_TK_SYMBOL &&
+                     (dStrAsciiCasecmp (tval, "layer") == 0 ||
+                      dStrAsciiCasecmp (tval, "supports") == 0))
+               parseLenientBlock (html);
+            else
+               ignoreStatement ();
+            continue;
+         }
+         parseRuleset();
       }
    } else {
       DBG("DEBUG parseMedia: ignoring block\n");
@@ -2901,6 +3022,54 @@ void CssParser::ignoreStatement()
    }
 }
 
+void CssParser::parseLenientBlock(DilloHtml *html)
+{
+   /* Skip the prelude (layer name list / supports condition) up to
+    * '{' or ';'. Statement form (@layer a, b;) ends at ';'. Block
+    * form: parse the contents as normal rules, applying them
+    * unconditionally - layer ordering and supports conditions are
+    * not evaluated (lenient). */
+   nextToken (); // consume the at-rule name
+   while (ttype != CSS_TK_END) {
+      if (ttype == CSS_TK_CHAR && tval[0] == ';') {
+         nextToken ();
+         return;
+      }
+      if (ttype == CSS_TK_CHAR && tval[0] == '{') {
+         nextToken ();
+         while (ttype != CSS_TK_END) {
+            /* Check for the block's closing brace BEFORE parsing a
+             * ruleset: parseRuleset() consumes its own '}', so after a
+             * nested at-rule (or an empty block) the current token can
+             * already be this block's '}'. Calling parseRuleset() on it
+             * would make it consume the brace and then eat the following
+             * ruleset's declarations as error recovery. */
+            if (ttype == CSS_TK_CHAR && tval[0] == '}') {
+               nextToken ();
+               return;
+            }
+            if (ttype == CSS_TK_CHAR && tval[0] == '@') {
+               /* Nested at-rules (e.g. @media inside @layer). */
+               nextToken ();
+               if (ttype == CSS_TK_SYMBOL &&
+                   dStrAsciiCasecmp (tval, "media") == 0)
+                  parseMedia (html);
+               else if (ttype == CSS_TK_SYMBOL &&
+                        (dStrAsciiCasecmp (tval, "layer") == 0 ||
+                         dStrAsciiCasecmp (tval, "supports") == 0))
+                  parseLenientBlock (html);
+               else
+                  ignoreStatement ();
+               continue;
+            }
+            parseRuleset ();
+         }
+         return;
+      }
+      nextToken ();
+   }
+}
+
 void CssParser::parse(DilloHtml *html, const DilloUrl *baseUrl,
                       CssContext *context,
                       const char *buf,
@@ -2927,6 +3096,9 @@ void CssParser::parse(DilloHtml *html, const DilloUrl *baseUrl,
                parser.parseImport(html);
             } else if (dStrAsciiCasecmp(parser.tval, "media") == 0) {
                parser.parseMedia(html);
+            } else if (dStrAsciiCasecmp(parser.tval, "layer") == 0 ||
+                       dStrAsciiCasecmp(parser.tval, "supports") == 0) {
+               parser.parseLenientBlock(html);
             } else {
                parser.ignoreStatement();
             }

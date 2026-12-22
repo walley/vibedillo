@@ -95,6 +95,26 @@ void CssPropertyList::apply (CssPropertyList *props) {
            getRef (i)->type == CSS_TYPE_VAR))
          value.strVal = dStrdup(value.strVal);
 
+      if (getRef (i)->name == CSS_PROPERTY_CUSTOM &&
+          getRef (i)->type == CSS_TYPE_STRING) {
+         /* Custom properties (--*) from different rules must all
+          * survive the cascade: they share the single
+          * CSS_PROPERTY_CUSTOM name, but each --name cascades
+          * independently (CSS Custom Properties spec). Appending a
+          * separate entry instead of overwriting lets
+          * StyleEngine::resolveCssVariables() merge all of them; its
+          * var() lookup prefers the LAST occurrence, so rules applied
+          * later (higher specificity / later in order, inline styles,
+          * !important) win, matching the cascade order of normal
+          * properties. */
+         props->increase ();
+         CssProperty *np = props->getRef (props->size () - 1);
+         np->name = CSS_PROPERTY_CUSTOM;
+         np->type = CSS_TYPE_STRING;
+         np->value = value;
+         continue;
+      }
+
       props->set ((CssPropertyName) getRef (i)->name,
                   (CssValueType) getRef (i)->type,
                   value);
@@ -265,9 +285,7 @@ CssSimpleSelector::CssSimpleSelector () {
    element = ELEMENT_ANY;
    id = NULL;
    pseudo = NULL;
-   attrName = NULL;
-   attrOp = ATTR_OP_NONE;
-   attrValue = NULL;
+   pseudoListSpec = 0;
 }
 
 CssSimpleSelector::~CssSimpleSelector () {
@@ -275,8 +293,14 @@ CssSimpleSelector::~CssSimpleSelector () {
       dFree (klass.get (i));
    dFree (id);
    dFree (pseudo);
-   dFree (attrName);
-   dFree (attrValue);
+   for (int i = 0; i < attrNames.size (); i++) {
+      dFree (attrNames.get (i));
+      dFree (attrValues.get (i));
+   }
+   for (int i = 0; i < pseudoListAny.size (); i++)
+      delete pseudoListAny.get (i);
+   for (int i = 0; i < pseudoListNot.size (); i++)
+      delete pseudoListNot.get (i);
 }
 
 void CssSimpleSelector::setSelect (SelectType t, const char *v) {
@@ -300,9 +324,30 @@ void CssSimpleSelector::setSelect (SelectType t, const char *v) {
 
 void CssSimpleSelector::setAttribute (const char *name, int op,
                                       const char *value) {
-   attrName = dStrdup (name);
-   attrOp = op;
-   attrValue = value ? dStrdup (value) : NULL;
+   /* Append: a simple selector may have several attribute selectors,
+    * all of which must match (CSS 2.1 compound selectors). */
+   attrNames.increase ();
+   attrNames.set (attrNames.size () - 1, dStrdup (name));
+   attrOps.increase ();
+   attrOps.set (attrOps.size () - 1, op);
+   attrValues.increase ();
+   attrValues.set (attrValues.size () - 1, value ? dStrdup (value) : NULL);
+}
+
+void CssSimpleSelector::addPseudoListSelector (CssSimpleSelector *s,
+                                                bool negate) {
+   if (negate) {
+      pseudoListNot.increase ();
+      pseudoListNot.set (pseudoListNot.size () - 1, s);
+   } else {
+      pseudoListAny.increase ();
+      pseudoListAny.set (pseudoListAny.size () - 1, s);
+   }
+}
+
+void CssSimpleSelector::addPseudoListSpecificity (int spec) {
+   if (spec > pseudoListSpec)
+      pseudoListSpec = spec;
 }
 
 /**
@@ -345,9 +390,14 @@ bool CssSimpleSelector::match (const DoctreeNode *n) {
          return false;
    }
 
-   if (attrName != NULL) {
-      // Only "class" and "id" are stored in the DoctreeNode; other
-      // attributes cannot be matched (yet).
+   /* Attribute selectors: ALL of them must match (compound selectors
+    * like [data-a=b][data-c=d]). "class" and "id" are matched against
+    * the dedicated DoctreeNode fields, other attributes against the
+    * stored attrs list. */
+   for (int a = 0; a < attrNames.size (); a++) {
+      const char *attrName = attrNames.get (a);
+      int attrOp = attrOps.get (a);
+      const char *attrValue = attrValues.get (a);
       const char *attrVal = NULL;
       char *classStr = NULL;
       if (dStrAsciiCasecmp (attrName, "class") == 0) {
@@ -446,6 +496,24 @@ bool CssSimpleSelector::match (const DoctreeNode *n) {
          return false;
    }
 
+   /* :is()/:where(): at least one alternative must match.
+    * :not(): no alternative may match. */
+   if (pseudoListAny.size () > 0) {
+      bool any = false;
+      for (int i = 0; i < pseudoListAny.size (); i++) {
+         if (pseudoListAny.get (i)->match (n)) {
+            any = true;
+            break;
+         }
+      }
+      if (! any)
+         return false;
+   }
+   for (int i = 0; i < pseudoListNot.size (); i++) {
+      if (pseudoListNot.get (i)->match (n))
+         return false;
+   }
+
    return true;
 }
 
@@ -460,8 +528,13 @@ int CssSimpleSelector::specificity () {
    if (id)
       spec += 1 << 20;
    spec += klass.size() << 10;
-   if (pseudo || attrName)
+   if (pseudo)
       spec += 1 << 10;
+   /* Each attribute selector counts as class-level specificity. */
+   spec += attrNames.size () << 10;
+   /* :is()/:not() contribute the maximum specificity of their
+    * arguments; :where() contributes zero (handled at parse time). */
+   spec += pseudoListSpec;
    if (element != ELEMENT_ANY)
       spec += 1;
 
@@ -474,6 +547,9 @@ void CssSimpleSelector::print () {
    fprintf (stderr, "class ");
    for (int i = 0; i < klass.size (); i++)
       fprintf (stderr, ".%s", klass.get (i));
+   for (int i = 0; i < attrNames.size (); i++)
+      fprintf (stderr, "[%s=%s]", attrNames.get (i),
+               attrValues.get (i) ? attrValues.get (i) : "");
 }
 
 CssRule::CssRule (CssSelector *selector, CssPropertyList *props, int pos) {

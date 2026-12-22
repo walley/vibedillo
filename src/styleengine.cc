@@ -1324,6 +1324,48 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_MARGIN_TOP:
             computeValue (&attrs->margin.top, p->value.lenVal, attrs->font);
             break;
+         /* Logical properties (CSS Logical Properties L1), mapped to
+          * physical sides assuming LTR writing mode. Two-value forms
+          * (e.g. "margin-inline: 10px 20px") are not supported; the
+          * first value is applied to both sides. */
+         case CSS_PROPERTY_MARGIN_INLINE:
+            if (CSS_LENGTH_TYPE (p->value.lenVal) == CSS_LENGTH_TYPE_AUTO) {
+               attrs->margin.left = attrs->margin.right = 0;
+               attrs->marginLeftAuto = attrs->marginRightAuto = true;
+            } else {
+               computeValue (&attrs->margin.left, p->value.lenVal, attrs->font);
+               computeValue (&attrs->margin.right, p->value.lenVal, attrs->font);
+               attrs->marginLeftAuto = attrs->marginRightAuto = false;
+            }
+            break;
+         case CSS_PROPERTY_MARGIN_INLINE_START:
+            if (CSS_LENGTH_TYPE (p->value.lenVal) == CSS_LENGTH_TYPE_AUTO) {
+               attrs->margin.left = 0;
+               attrs->marginLeftAuto = true;
+            } else {
+               computeValue (&attrs->margin.left, p->value.lenVal, attrs->font);
+               attrs->marginLeftAuto = false;
+            }
+            break;
+         case CSS_PROPERTY_MARGIN_INLINE_END:
+            if (CSS_LENGTH_TYPE (p->value.lenVal) == CSS_LENGTH_TYPE_AUTO) {
+               attrs->margin.right = 0;
+               attrs->marginRightAuto = true;
+            } else {
+               computeValue (&attrs->margin.right, p->value.lenVal, attrs->font);
+               attrs->marginRightAuto = false;
+            }
+            break;
+         case CSS_PROPERTY_MARGIN_BLOCK:
+            computeValue (&attrs->margin.top, p->value.lenVal, attrs->font);
+            computeValue (&attrs->margin.bottom, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MARGIN_BLOCK_START:
+            computeValue (&attrs->margin.top, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MARGIN_BLOCK_END:
+            computeValue (&attrs->margin.bottom, p->value.lenVal, attrs->font);
+            break;
          case CSS_PROPERTY_OVERFLOW:
             attrs->overflow = (Overflow) p->value.intVal;
             break;
@@ -1342,11 +1384,59 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_PADDING_RIGHT:
             computeValue (&attrs->padding.right, p->value.lenVal, attrs->font);
             break;
+         /* Logical padding properties (LTR mapping). */
+         case CSS_PROPERTY_PADDING_INLINE:
+            computeValue (&attrs->padding.left, p->value.lenVal, attrs->font);
+            computeValue (&attrs->padding.right, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_INLINE_START:
+            computeValue (&attrs->padding.left, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_INLINE_END:
+            computeValue (&attrs->padding.right, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_BLOCK:
+            computeValue (&attrs->padding.top, p->value.lenVal, attrs->font);
+            computeValue (&attrs->padding.bottom, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_BLOCK_START:
+            computeValue (&attrs->padding.top, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_BLOCK_END:
+            computeValue (&attrs->padding.bottom, p->value.lenVal, attrs->font);
+            break;
          case CSS_PROPERTY_POSITION:
             attrs->position = (Position) p->value.intVal;
             break;
          case CSS_PROPERTY_RIGHT:
             computeLength (&attrs->right, p->value.lenVal, attrs->font);
+            break;
+         /* Logical inset properties (LTR mapping). */
+         case CSS_PROPERTY_INSET:
+            computeLength (&attrs->top, p->value.lenVal, attrs->font);
+            computeLength (&attrs->right, p->value.lenVal, attrs->font);
+            computeLength (&attrs->bottom, p->value.lenVal, attrs->font);
+            computeLength (&attrs->left, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_INLINE:
+            computeLength (&attrs->left, p->value.lenVal, attrs->font);
+            computeLength (&attrs->right, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_INLINE_START:
+            computeLength (&attrs->left, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_INLINE_END:
+            computeLength (&attrs->right, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_BLOCK:
+            computeLength (&attrs->top, p->value.lenVal, attrs->font);
+            computeLength (&attrs->bottom, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_BLOCK_START:
+            computeLength (&attrs->top, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_BLOCK_END:
+            computeLength (&attrs->bottom, p->value.lenVal, attrs->font);
             break;
          case CSS_PROPERTY_TEXT_ALIGN:
             attrs->textAlign = (TextAlignType) p->value.intVal;
@@ -1390,6 +1480,13 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_HEIGHT:
             computeLength (&attrs->height, p->value.lenVal, attrs->font);
             break;
+         /* Logical size properties (LTR mapping). */
+         case CSS_PROPERTY_INLINE_SIZE:
+            computeLength (&attrs->width, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_BLOCK_SIZE:
+            computeLength (&attrs->height, p->value.lenVal, attrs->font);
+            break;
          case CSS_PROPERTY_WORD_SPACING:
             if (p->type == CSS_TYPE_ENUM) {
                if (p->value.intVal == CSS_WORD_SPACING_NORMAL) {
@@ -1415,6 +1512,19 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             computeLength (&attrs->minHeight, p->value.lenVal, attrs->font);
             break;
          case CSS_PROPERTY_MAX_HEIGHT:
+            computeLength (&attrs->maxHeight, p->value.lenVal, attrs->font);
+            break;
+         /* Logical min/max size properties (LTR mapping). */
+         case CSS_PROPERTY_MIN_INLINE_SIZE:
+            computeLength (&attrs->minWidth, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MAX_INLINE_SIZE:
+            computeLength (&attrs->maxWidth, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MIN_BLOCK_SIZE:
+            computeLength (&attrs->minHeight, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MAX_BLOCK_SIZE:
             computeLength (&attrs->maxHeight, p->value.lenVal, attrs->font);
             break;
          case CSS_PROPERTY_Z_INDEX:
@@ -1726,6 +1836,88 @@ Style * StyleEngine::backgroundStyle (BrowserWindow *bw) {
  *        properties collected from the element stack.
  */
 
+/* Resolve a var() reference to its final value, recursively: both the
+ * fallback ("var(--a, var(--b, #fff))", the Primer rename pattern used
+ * thousands of times on github.com) and looked-up custom property
+ * values that themselves reference other variables
+ * ("--x: var(--y)") are resolved. Returns a newly allocated string
+ * (caller must dFree()), or NULL when unresolvable. Depth-limited
+ * against circular definitions. */
+static char *resolveVarRecursive (const char *v,
+                  lout::misc::SimpleVector<Dstr *> *varNames,
+                  lout::misc::SimpleVector<Dstr *> *varValues,
+                  int depth)
+{
+   if (depth > 8)
+      return NULL;
+   if (strncmp (v, "var(", 4) != 0)
+      return dStrdup (v); /* plain value, nothing to resolve */
+
+   const char *start = v + 4;
+   const char *end = strrchr (v, ')');
+   if (!end || end <= start)
+      return NULL;
+
+   /* First top-level comma separates the name from the fallback. */
+   const char *comma = NULL;
+   int parenDepth = 0;
+   for (const char *c = start; c < end; c++) {
+      if (*c == '(')
+         parenDepth++;
+      else if (*c == ')')
+         parenDepth--;
+      else if (*c == ',' && parenDepth == 0) {
+         comma = c;
+         break;
+      }
+   }
+
+   const char *nameEnd = comma ? comma : end;
+   int nameLen = nameEnd - start;
+   while (nameLen > 0 && (start[nameLen-1] == ' ' || start[nameLen-1] == '\t'))
+      nameLen--;
+   while (nameLen > 0 && (*start == ' ' || *start == '\t')) {
+      start++;
+      nameLen--;
+   }
+   if (nameLen <= 0 || nameLen >= 256)
+      return NULL;
+   char nameBuf[256];
+   memcpy (nameBuf, start, nameLen);
+   nameBuf[nameLen] = '\0';
+
+   /* Search from the END: custom property entries are appended in
+    * cascade order (ascending specificity, then source order; inline
+    * styles and !important come last), so the LAST occurrence of a
+    * name is the winning declaration. */
+   for (int k = varNames->size () - 1; k >= 0; k--) {
+      if (strcmp (varNames->get (k)->str, nameBuf) == 0) {
+         /* Found: the value itself may reference further variables. */
+         return resolveVarRecursive (varValues->get (k)->str,
+                                     varNames, varValues, depth + 1);
+      }
+   }
+
+   if (comma) {
+      const char *fb = comma + 1;
+      while (fb < end && (*fb == ' ' || *fb == '\t'))
+         fb++;
+      int fbLen = end - fb;
+      while (fbLen > 0 && (fb[fbLen-1] == ' ' || fb[fbLen-1] == '\t'))
+         fbLen--;
+      if (fbLen > 0) {
+         char *fbStr = (char *) dMalloc (fbLen + 1);
+         memcpy (fbStr, fb, fbLen);
+         fbStr[fbLen] = '\0';
+         char *ret = resolveVarRecursive (fbStr, varNames, varValues,
+                                          depth + 1);
+         dFree (fbStr);
+         return ret;
+      }
+   }
+   return NULL;
+}
+
 /* Substitute var() references embedded anywhere in 'in' (e.g. inside a
  * gradient string) using the custom property map built by
  * resolveCssVariables(). Returns a newly allocated string (caller must
@@ -1768,7 +1960,9 @@ static char *resolveEmbeddedVars (const char *in,
          char nameBuf[256];
          memcpy (nameBuf, nameStart, nameLen);
          nameBuf[nameLen] = '\0';
-         for (int k = 0; k < varNames->size (); k++) {
+         /* Last occurrence wins: entries are appended in cascade
+          * order (see resolveVarRecursive). */
+         for (int k = varNames->size () - 1; k >= 0; k--) {
             if (strcmp (varNames->get (k)->str, nameBuf) == 0) {
                resolved = varValues->get (k)->str;
                break;
@@ -1856,6 +2050,13 @@ static bool propsHaveBackgroundClipText (CssPropertyList *props)
 }
 
 void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
+   /* Free the resolved strings of the previous element; its apply()
+    * has already consumed them (see resolvedVarStrings in
+    * styleengine.hh). */
+   for (int k = 0; k < resolvedVarStrings.size (); k++)
+      dFree (resolvedVarStrings.get (k));
+   resolvedVarStrings.setSize (0);
+
    /* Build the complete variable map: inherited from parent + current */
    Dstr *allVars = dStr_new("");
 
@@ -1898,6 +2099,14 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
       while (*pt) {
          const char *nl1 = strchr(pt, '\n');
          if (!nl1) break;
+         if (nl1 == pt) {
+            /* Empty line (can appear where an inherited variable
+             * block meets the element's own entries): skip it so the
+             * name/value pairing of the following entries stays
+             * aligned. */
+            pt++;
+            continue;
+         }
          const char *nl2 = strchr(nl1 + 1, '\n');
          if (!nl2) nl2 = pt + strlen(pt);
          int nameLen = nl1 - pt;
@@ -1935,101 +2144,103 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
          _MSG("StyleEngine: grid value '%s' -> '%s'\n",
               p->value.strVal, resolvedGrid);
          p->value.strVal = resolvedGrid;
+         resolvedVarStrings.increase ();
+         resolvedVarStrings.set (resolvedVarStrings.size () - 1,
+                                 resolvedGrid);
+         continue;
+      }
+      if (p->type == CSS_TYPE_VAR && p->value.strVal &&
+          strstr (p->value.strVal, "calc(") &&
+          strstr (p->value.strVal, "var(")) {
+         /* calc() with embedded var() references, e.g.
+          * "calc(var(--base-size-4) * -1)" used all over github.com.
+          * Substitute the variables so evalCalcLength() in apply()
+          * sees a plain expression. Unresolvable references are kept
+          * as-is by resolveEmbeddedVars() and will be rejected by
+          * evalCalcLength() with a warning, as before. */
+         char *resolvedCalc = resolveEmbeddedVars (p->value.strVal,
+                                                   &varNames, &varValues);
+         _MSG("StyleEngine: calc '%s' -> '%s'\n",
+              p->value.strVal, resolvedCalc);
+         p->value.strVal = resolvedCalc;
+         resolvedVarStrings.increase ();
+         resolvedVarStrings.set (resolvedVarStrings.size () - 1,
+                                 resolvedCalc);
          continue;
       }
       if (p->type == CSS_TYPE_VAR && p->value.strVal) {
          const char *v = p->value.strVal;
          if (strncmp(v, "var(", 4) == 0) {
-            const char *start = v + 4;
-            const char *end = strrchr(v, ')');
-            if (end && end > start) {
-               char nameBuf[256];
-               const char *comma = NULL;
-               for (const char *c = start; c < end; c++) {
-                  if (*c == ',') { comma = c; break; }
+            /* Recursively resolve the reference, including nested
+             * fallbacks ("var(--a, var(--b))") and custom properties
+             * whose values reference other variables. */
+            char *resolvedAlloc = resolveVarRecursive (v, &varNames,
+                                                       &varValues, 0);
+            const char *resolved = resolvedAlloc;
+            if (resolved) {
+               /* Handle linear-gradient on background-color:
+                * extract a solid color from the gradient stops.
+                * Skipped for background-clip: text (see
+                * propsHaveBackgroundClipText). */
+               if (p->name == CSS_PROPERTY_BACKGROUND_COLOR &&
+                   strstr(resolved, "gradient(")) {
+                  if (clipText) {
+                     dFree (resolvedAlloc);
+                     continue; /* leave unresolved: no background */
+                  }
+                  int32_t col;
+                  if (extractGradientColor (resolved, &col)) {
+                     p->type = CSS_TYPE_COLOR;
+                     p->value.intVal = col;
+                     _MSG("StyleEngine: gradient -> solid color 0x%x\n",
+                          col);
+                  }
+                  dFree (resolvedAlloc);
+                  continue; /* gradient handled or skipped */
                }
-               const char *nameEnd = comma ? comma : end;
-               int nameLen = nameEnd - start;
-               while (nameLen > 0 && (start[nameLen-1] == ' ' || start[nameLen-1] == '\t'))
-                  nameLen--;
-               while (nameLen > 0 && (start[0] == ' ' || start[0] == '\t')) {
-                  start++; nameLen--;
-               }
-               if (nameLen > 0 && nameLen < 256) {
-                  memcpy(nameBuf, start, nameLen);
-                  nameBuf[nameLen] = '\0';
-
-                  const char *resolved = NULL;
-                  for (int k = 0; k < varNames.size(); k++) {
-                     if (strcmp(varNames.get(k)->str, nameBuf) == 0) {
-                        resolved = varValues.get(k)->str;
+               CssPropertyName propName = (CssPropertyName) p->name;
+               const char *propStr = CssParser::propertyNameString(propName);
+               if (propStr) {
+                  /* For shorthand marker, use "background" as the property */
+                  Dstr *decl = dStr_new(propStr);
+                  dStr_append(decl, ": ");
+                  dStr_append(decl, resolved);
+                  CssPropertyList tmpProps(true);
+                  CssPropertyList tmpImportant(true);
+                  CssParser::parseDeclarationBlock(baseUrl, decl->str,
+                                                    (int)decl->len, &tmpProps,
+                                                    &tmpImportant);
+                  dStr_free(decl, true);
+                  /* Find and copy the resolved property.
+                   * Note: props does not own its strings (they point
+                   * into the CSS rules), so we must NOT free the old
+                   * value here — just overwrite it. */
+                  for (int k = 0; k < tmpProps.size(); k++) {
+                     CssProperty *tp = tmpProps.getRef(k);
+                     if (tp->name == p->name) {
+                        p->type = tp->type;
+                        p->value = tp->value;
+                        if (tp->type == CSS_TYPE_STRING ||
+                            tp->type == CSS_TYPE_SYMBOL ||
+                            tp->type == CSS_TYPE_URI ||
+                            tp->type == CSS_TYPE_GRID_VALUE ||
+                            tp->type == CSS_TYPE_VAR) {
+                           /* The string's ownership moves from
+                            * tmpProps to the resolved-strings list
+                            * (props does not own its strings). */
+                           resolvedVarStrings.increase ();
+                           resolvedVarStrings.set (
+                              resolvedVarStrings.size () - 1,
+                              tp->value.strVal);
+                        }
+                        tp->type = CSS_TYPE_UNUSED; /* prevent double-free */
+                        tp->value.intVal = 0;
                         break;
-                     }
-                  }
-                  if (!resolved && comma) {
-                     const char *fb = comma + 1;
-                     while (*fb == ' ' || *fb == '\t') fb++;
-                     static char fallbackBuf[512];
-                     int fbLen = end - fb;
-                     if (fbLen > 0 && fbLen < 512) {
-                        memcpy(fallbackBuf, fb, fbLen);
-                        fallbackBuf[fbLen] = '\0';
-                        char *e = fallbackBuf + strlen(fallbackBuf);
-                        while (e > fallbackBuf && (e[-1] == ' ' || e[-1] == '\t'))
-                           *--e = '\0';
-                        resolved = fallbackBuf;
-                     }
-                  }
-
-                  if (resolved) {
-                     /* Handle linear-gradient on background-color:
-                      * extract a solid color from the gradient stops.
-                      * Skipped for background-clip: text (see
-                      * propsHaveBackgroundClipText). */
-                     if (p->name == CSS_PROPERTY_BACKGROUND_COLOR &&
-                         strstr(resolved, "gradient(")) {
-                        if (clipText)
-                           continue; /* leave unresolved: no background */
-                        int32_t col;
-                        if (extractGradientColor (resolved, &col)) {
-                           p->type = CSS_TYPE_COLOR;
-                           p->value.intVal = col;
-                           _MSG("StyleEngine: gradient -> solid color 0x%x\n",
-                                col);
-                        }
-                        continue; /* gradient handled or skipped */
-                     }
-                     CssPropertyName propName = (CssPropertyName) p->name;
-                     const char *propStr = CssParser::propertyNameString(propName);
-                     if (propStr) {
-                        /* For shorthand marker, use "background" as the property */
-                        Dstr *decl = dStr_new(propStr);
-                        dStr_append(decl, ": ");
-                        dStr_append(decl, resolved);
-                        CssPropertyList tmpProps(true);
-                        CssPropertyList tmpImportant(true);
-                        CssParser::parseDeclarationBlock(baseUrl, decl->str,
-                                                          (int)decl->len, &tmpProps,
-                                                          &tmpImportant);
-                        dStr_free(decl, true);
-                        /* Find and copy the resolved property.
-                         * Note: props does not own its strings (they point
-                         * into the CSS rules), so we must NOT free the old
-                         * value here — just overwrite it. */
-                        for (int k = 0; k < tmpProps.size(); k++) {
-                           CssProperty *tp = tmpProps.getRef(k);
-                           if (tp->name == p->name) {
-                              p->type = tp->type;
-                              p->value = tp->value;
-                              tp->type = CSS_TYPE_UNUSED; /* prevent double-free */
-                              tp->value.intVal = 0;
-                              break;
-                           }
-                        }
                      }
                   }
                }
             }
+            dFree (resolvedAlloc);
          } else if (p->name == CSS_PROPERTY_BACKGROUND_COLOR &&
                     strstr (v, "gradient(")) {
             /* Gradient notation with embedded var() references, e.g.

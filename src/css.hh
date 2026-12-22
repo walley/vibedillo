@@ -174,6 +174,7 @@ typedef enum {
    CSS_PROPERTY_ALIGN_CONTENT,
    CSS_PROPERTY_ALIGN_ITEMS,
    CSS_PROPERTY_ALIGN_SELF,
+   CSS_PROPERTY_ASPECT_RATIO, /* parsed and stored raw; no layout effect yet */
    CSS_PROPERTY_BACKGROUND_ATTACHMENT,
    CSS_PROPERTY_BACKGROUND_CLIP,
    CSS_PROPERTY_BACKGROUND_COLOR,
@@ -196,11 +197,13 @@ typedef enum {
    CSS_PROPERTY_BORDER_TOP_COLOR,
    CSS_PROPERTY_BORDER_TOP_STYLE,
    CSS_PROPERTY_BORDER_TOP_WIDTH,
+   CSS_PROPERTY_BLOCK_SIZE, /* logical: maps to height (LTR) */
    CSS_PROPERTY_BOTTOM,
    CSS_PROPERTY_BOX_SIZING,
    CSS_PROPERTY_CAPTION_SIDE,
    CSS_PROPERTY_CLEAR,
    CSS_PROPERTY_CLIP,
+   CSS_PROPERTY_CLIP_PATH, /* parsed and stored raw; no clipping effect yet */
    CSS_PROPERTY_COLOR,
    CSS_PROPERTY_COLUMN_GAP,
    CSS_PROPERTY_CONTENT,
@@ -232,6 +235,16 @@ typedef enum {
    CSS_PROPERTY_GRID_TEMPLATE_COLUMNS,
    CSS_PROPERTY_GRID_TEMPLATE_ROWS,
    CSS_PROPERTY_HEIGHT,
+   /* Logical properties (CSS Logical Properties L1); mapped to
+    * physical properties in StyleEngine::apply() assuming LTR. */
+   CSS_PROPERTY_INLINE_SIZE, /* logical: maps to width */
+   CSS_PROPERTY_INSET, /* logical shorthand: top/right/bottom/left */
+   CSS_PROPERTY_INSET_BLOCK, /* top + bottom */
+   CSS_PROPERTY_INSET_BLOCK_END, /* bottom (LTR) */
+   CSS_PROPERTY_INSET_BLOCK_START, /* top (LTR) */
+   CSS_PROPERTY_INSET_INLINE, /* left + right */
+   CSS_PROPERTY_INSET_INLINE_END, /* right (LTR) */
+   CSS_PROPERTY_INSET_INLINE_START, /* left (LTR) */
    CSS_PROPERTY_JUSTIFY_CONTENT,
    CSS_PROPERTY_LEFT,
    CSS_PROPERTY_LETTER_SPACING,
@@ -239,22 +252,38 @@ typedef enum {
    CSS_PROPERTY_LIST_STYLE_IMAGE,
    CSS_PROPERTY_LIST_STYLE_POSITION,
    CSS_PROPERTY_LIST_STYLE_TYPE,
+   CSS_PROPERTY_MARGIN_BLOCK, /* top + bottom */
+   CSS_PROPERTY_MARGIN_BLOCK_END, /* bottom (LTR) */
+   CSS_PROPERTY_MARGIN_BLOCK_START, /* top (LTR) */
    CSS_PROPERTY_MARGIN_BOTTOM,
+   CSS_PROPERTY_MARGIN_INLINE, /* left + right */
+   CSS_PROPERTY_MARGIN_INLINE_END, /* right (LTR) */
+   CSS_PROPERTY_MARGIN_INLINE_START, /* left (LTR) */
    CSS_PROPERTY_MARGIN_LEFT,
    CSS_PROPERTY_MARGIN_RIGHT,
    CSS_PROPERTY_MARGIN_TOP,
    CSS_PROPERTY_MARKER_OFFSET,
    CSS_PROPERTY_MARKS,
+   CSS_PROPERTY_MAX_BLOCK_SIZE, /* logical: maps to max-height */
    CSS_PROPERTY_MAX_HEIGHT,
+   CSS_PROPERTY_MAX_INLINE_SIZE, /* logical: maps to max-width */
    CSS_PROPERTY_MAX_WIDTH,
+   CSS_PROPERTY_MIN_BLOCK_SIZE, /* logical: maps to min-height */
    CSS_PROPERTY_MIN_HEIGHT,
+   CSS_PROPERTY_MIN_INLINE_SIZE, /* logical: maps to min-width */
    CSS_PROPERTY_MIN_WIDTH,
    CSS_PROPERTY_ORDER,
    CSS_PROPERTY_OUTLINE_COLOR,
    CSS_PROPERTY_OUTLINE_STYLE,
    CSS_PROPERTY_OUTLINE_WIDTH,
    CSS_PROPERTY_OVERFLOW,
+   CSS_PROPERTY_PADDING_BLOCK, /* top + bottom */
+   CSS_PROPERTY_PADDING_BLOCK_END, /* bottom (LTR) */
+   CSS_PROPERTY_PADDING_BLOCK_START, /* top (LTR) */
    CSS_PROPERTY_PADDING_BOTTOM,
+   CSS_PROPERTY_PADDING_INLINE, /* left + right */
+   CSS_PROPERTY_PADDING_INLINE_END, /* right (LTR) */
+   CSS_PROPERTY_PADDING_INLINE_START, /* left (LTR) */
    CSS_PROPERTY_PADDING_LEFT,
    CSS_PROPERTY_PADDING_RIGHT,
    CSS_PROPERTY_PADDING_TOP,
@@ -440,13 +469,26 @@ class CssSimpleSelector {
       char *pseudo, *id;
       lout::misc::SimpleVector <char *> klass;
 
-      // Attribute selector ([attr], [attr=v], [attr~=v], [attr|=v],
-      // [attr^=v], [attr$=v], [attr*=v]). Only "class" and "id" can
-      // currently be matched, since only these attributes are stored
-      // in the DoctreeNode.
-      char *attrName;
-      int attrOp;
-      char *attrValue;
+      // Attribute selectors ([attr], [attr=v], [attr~=v], [attr|=v],
+      // [attr^=v], [attr$=v], [attr*=v]). A simple selector may carry
+      // SEVERAL attribute selectors (e.g. [data-a=b][data-c=d], used
+      // heavily by github.com theme files); ALL of them must match.
+      // (Previously only the last one was kept, which made e.g.
+      // [data-color-mode=dark][data-dark-theme=dark] match any element
+      // with data-dark-theme=dark regardless of data-color-mode.)
+      lout::misc::SimpleVector <char *> attrNames;
+      lout::misc::SimpleVector <int> attrOps;
+      lout::misc::SimpleVector <char *> attrValues;
+
+      // :is()/:where()/:not() arguments: lists of alternative simple
+      // selectors. Combinators inside the parentheses are not
+      // supported (the whole rule is dropped then). :is() and :where()
+      // match when ANY alternative matches; :not() matches when NONE
+      // does. pseudoListSpec is the maximum specificity of the :is()/
+      // :not() arguments (:where() contributes zero).
+      lout::misc::SimpleVector <CssSimpleSelector *> pseudoListAny;
+      lout::misc::SimpleVector <CssSimpleSelector *> pseudoListNot;
+      int pseudoListSpec;
 
    public:
       enum {
@@ -478,6 +520,8 @@ class CssSimpleSelector {
       inline void setElement (int e) { element = e; };
       void setSelect (SelectType t, const char *v);
       void setAttribute (const char *name, int op, const char *value);
+      void addPseudoListSelector (CssSimpleSelector *s, bool negate);
+      void addPseudoListSpecificity (int spec);
       inline lout::misc::SimpleVector <char *> *getClass () { return &klass; };
       inline const char *getPseudoClass () { return pseudo; };
       inline const char *getId () { return id; };
