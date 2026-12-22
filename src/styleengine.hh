@@ -96,6 +96,17 @@ class StyleEngine {
                          dw::core::style::Font *font, int percentageBase);
       bool computeLength (dw::core::style::Length *dest, CssLength value,
                           dw::core::style::Font *font);
+      /* Evaluate the inner expression of a calc() function (without the
+       * surrounding "calc(" and ")") into a percentage component
+       * (fraction of the percentage base) and an absolute px component.
+       * Any valid calc() length expression is a linear combination
+       * per * base + abs. Returns false when the expression is not a
+       * valid length calculation. The absolute component is in CSS px
+       * (zoom not yet applied), like parser-produced PX lengths. */
+      bool evalCalcComponents (const char *expr,
+                               dw::core::style::Font *font,
+                               double *perOut, double *absOut);
+      float getZoom () { return zoom; }
 
       StyleEngine (dw::core::Layout *layout,
                    const DilloUrl *pageUrl, const DilloUrl *baseUrl, float zoom);
@@ -118,9 +129,10 @@ class StyleEngine {
       /* Estimate the content width available to the current element,
        * for parse-time decisions that depend on the containing block
        * width (e.g. how many tracks repeat(auto-fit, minmax(X, 1fr))
-       * produces). Walks the style stack from the viewport width,
-       * subtracting horizontally resolvable margins and padding of
-       * every ancestor box and applying resolvable max-width caps.
+       * produces, or the percentage base of a mixed calc() length).
+       * Walks the style stack from the viewport width, subtracting
+       * horizontally resolvable margins and padding of every ancestor
+       * box and applying resolvable width/max-width caps.
        * Approximation: percentage lengths cannot be resolved at parse
        * time and are ignored. */
       int estimateAvailWidth ();

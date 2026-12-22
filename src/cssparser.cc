@@ -1733,8 +1733,13 @@ void CssParser::parseDeclaration(CssPropertyList *props,
          if (ttype == CSS_TK_CHAR && tval[0] == ':') {
             nextToken();
             /* Check for var() or calc() function - store as unresolved
-             * raw string (resolved later by the style engine). */
+             * raw string (resolved later by the style engine).
+             * Skipped for GRID_VALUE properties (grid track lists,
+             * flex/flex-basis, ...): their values are captured raw as a
+             * whole anyway, and a leading calc()/var() must not truncate
+             * the rest of the value (e.g. "calc(50% - 50px) 1fr"). */
             if (ttype == CSS_TK_SYMBOL &&
+                pip->type[0] != CSS_TYPE_GRID_VALUE &&
                 (dStrAsciiCasecmp(tval, "var") == 0 ||
                  dStrAsciiCasecmp(tval, "calc") == 0)) {
                Dstr *rawVal = dStr_new(tval);

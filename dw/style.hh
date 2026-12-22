@@ -579,6 +579,16 @@ struct GridTrack {
    bool minContent; /**< Track is sized to its minimal content. */
    bool maxContent; /**< Track is sized to its maximal content. */
    bool isAuto;     /**< "auto" track. */
+   /* Mixed calc() bounds, e.g. minmax(0, calc(100% - 296px)) as used by
+    * github.com's .Layout grid. A dw Length cannot represent
+    * "percentage + absolute", so when minCalc/maxCalc is set the
+    * corresponding bound is minCalcAbs/maxCalcAbs pixels plus
+    * minCalcPer/maxCalcPer times the grid container width, resolved at
+    * layout time by Table::resolveGridTrackBound(). minLen/maxLen stay
+    * LENGTH_AUTO in that case. */
+   bool minCalc, maxCalc;
+   double minCalcPer, maxCalcPer;
+   int minCalcAbs, maxCalcAbs;
 };
 
 /** \brief A named grid line, e.g. "[main]" before a track. */
