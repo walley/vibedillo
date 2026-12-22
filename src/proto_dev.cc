@@ -63,7 +63,7 @@ void send_html_text(Dsh *sh, const char *url, int data_size)
                      "  a { color: black; text-decoration:none; }\n"
                      "</style>\n"
                      "</head>\n"
-                     "<body id=\"dillo_vs\">\n<table cellspacing='0' cellpadding='0'>\n", url);
+                     "<body id=\"vibedillo_vs\">\n<table cellspacing='0' cellpadding='0'>\n", url);
 
    while (bytes_read < data_size &&
           (token = a_Dpip_dsh_read_token2(sh, 1, &token_size))) {
