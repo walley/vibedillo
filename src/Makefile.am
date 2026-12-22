@@ -114,6 +114,7 @@ vibedillo_SOURCES = \
 	plain.cc \
 	proto_about.cc \
 	proto_dev.cc \
+	proto_dev.hh \
 	html.cc \
 	html.hh \
 	html_charrefs.h \
