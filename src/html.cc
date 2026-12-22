@@ -564,6 +564,7 @@ DilloHtml::DilloHtml(BrowserWindow *p_bw, const DilloUrl *url,
    a_Misc_parse_content_type(content_type, NULL, NULL, &charset);
 
    stop_parser = false;
+   templateDepth = 0;
 
    CurrOfs = OldOfs = 0;
    OldLine = 1;
