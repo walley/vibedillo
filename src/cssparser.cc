@@ -2295,6 +2295,52 @@ bool CssParser::parseAttributeSelector (CssSimpleSelector *selector)
    return true;
 }
 
+/**
+ * \brief Parse the selector-list argument of :is()/:where()/:not().
+ *        The current token must be '('. On return, the token after
+ *        ')' is current. Only simple selectors (no combinators) are
+ *        supported inside; anything else fails and the whole rule is
+ *        dropped, as before.
+ *        kind: 0 = :is(), 1 = :where(), 2 = :not().
+ */
+bool CssParser::parsePseudoClassSelectorList (CssSimpleSelector *selector,
+                                               int kind)
+{
+   int maxSpec = 0;
+
+   nextToken (); // consume '('
+   while (true) {
+      CssSimpleSelector *inner = new CssSimpleSelector ();
+      if (! parseSimpleSelector (inner)) {
+         delete inner;
+         return false;
+      }
+      int spec = inner->specificity ();
+      if (spec > maxSpec)
+         maxSpec = spec;
+
+      if (ttype == CSS_TK_CHAR && tval[0] == ',') {
+         nextToken ();
+         selector->addPseudoListSelector (inner, kind == 2);
+      } else if (ttype == CSS_TK_CHAR && tval[0] == ')') {
+         nextToken (); // consume ')'
+         selector->addPseudoListSelector (inner, kind == 2);
+         break;
+      } else {
+         /* Combinators or anything else inside the parentheses are
+          * not supported. */
+         delete inner;
+         return false;
+      }
+   }
+
+   /* :where() contributes zero specificity; :is()/:not() contribute
+    * the maximum of their arguments. */
+   if (kind != 1)
+      selector->addPseudoListSpecificity (maxSpec);
+   return true;
+}
+
 bool CssParser::parseSimpleSelector(CssSimpleSelector *selector)
 {
    CssSimpleSelector::SelectType selectType;
@@ -2333,19 +2379,11 @@ bool CssParser::parseSimpleSelector(CssSimpleSelector *selector)
             break;
          case ':':
             selectType = CssSimpleSelector::SELECT_PSEUDO_CLASS;
-            if (selector->getPseudoClass ())
-               // pseudo class has been set already.
-               // As dillo currently only supports a single pseudo class per
-               // simple selector, a selector with more than one pseudo
-               // class will never match.
-               // By returning false, the whole CssRule will be dropped.
-               return false;
-            if (ttype == CSS_TK_SYMBOL && dStrAsciiCasecmp(tval, "first-child") == 0) {
-               fprintf(stderr, "CSS PARSER: :first-child pseudo-class encountered (not yet fully supported)\n");
-               fflush(stderr);
-            }
             /* :hover and :active are supported; matching is based on
-             * dynamic state flags on the DoctreeNode. */
+             * dynamic state flags on the DoctreeNode. The
+             * single-pseudo-class restriction is enforced below, after
+             * the name is known, so that :is()/:where()/:not() can be
+             * combined with a plain pseudo class. */
             break;
          case '[':
             // Attribute selector: [attr], [attr=v], [attr~=v], [attr|=v],
@@ -2365,8 +2403,30 @@ bool CssParser::parseSimpleSelector(CssSimpleSelector *selector)
             return false;
 
          if (ttype == CSS_TK_SYMBOL) {
-            selector->setSelect (selectType, tval);
-            nextToken();
+            if (selectType == CssSimpleSelector::SELECT_PSEUDO_CLASS &&
+                (dStrAsciiCasecmp (tval, "is") == 0 ||
+                 dStrAsciiCasecmp (tval, "where") == 0 ||
+                 dStrAsciiCasecmp (tval, "not") == 0)) {
+               /* :is()/:where()/:not() with a selector-list argument */
+               int kind = dStrAsciiCasecmp (tval, "not") == 0 ? 2 :
+                          dStrAsciiCasecmp (tval, "where") == 0 ? 1 : 0;
+               nextToken (); // consume the pseudo-class name
+               if (ttype != CSS_TK_CHAR || tval[0] != '(')
+                  return false;
+               if (! parsePseudoClassSelectorList (selector, kind))
+                  return false;
+               attrParsed = true; /* continue the compound selector */
+            } else {
+               if (selectType == CssSimpleSelector::SELECT_PSEUDO_CLASS &&
+                   selector->getPseudoClass ())
+                  /* As dillo currently only supports a single plain
+                   * pseudo class per simple selector, a selector with
+                   * more than one will never match. By returning
+                   * false, the whole CssRule will be dropped. */
+                  return false;
+               selector->setSelect (selectType, tval);
+               nextToken();
+            }
          } else {
             return false; // don't accept classes or id's starting with integer
          }

@@ -478,6 +478,16 @@ class CssSimpleSelector {
       lout::misc::SimpleVector <int> attrOps;
       lout::misc::SimpleVector <char *> attrValues;
 
+      // :is()/:where()/:not() arguments: lists of alternative simple
+      // selectors. Combinators inside the parentheses are not
+      // supported (the whole rule is dropped then). :is() and :where()
+      // match when ANY alternative matches; :not() matches when NONE
+      // does. pseudoListSpec is the maximum specificity of the :is()/
+      // :not() arguments (:where() contributes zero).
+      lout::misc::SimpleVector <CssSimpleSelector *> pseudoListAny;
+      lout::misc::SimpleVector <CssSimpleSelector *> pseudoListNot;
+      int pseudoListSpec;
+
    public:
       enum {
          ELEMENT_NONE = -1,
@@ -508,6 +518,8 @@ class CssSimpleSelector {
       inline void setElement (int e) { element = e; };
       void setSelect (SelectType t, const char *v);
       void setAttribute (const char *name, int op, const char *value);
+      void addPseudoListSelector (CssSimpleSelector *s, bool negate);
+      void addPseudoListSpecificity (int spec);
       inline lout::misc::SimpleVector <char *> *getClass () { return &klass; };
       inline const char *getPseudoClass () { return pseudo; };
       inline const char *getId () { return id; };
