@@ -23,7 +23,7 @@ extern "C" {
 
 void send_html_text(Dsh *sh, const char *url, int data_size);
 
-/* Generate and inject the HTML source view for a view-source: URL. */
+/* Generate and inject HTML for proto_dev internal URLs. */
 int proto_dev_dispatcher(CacheEntry_t *entry, DilloWeb *web);
 
 #ifdef __cplusplus

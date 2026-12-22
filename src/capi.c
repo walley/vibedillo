@@ -283,7 +283,8 @@ static int Capi_url_uses_dpi(DilloUrl *url, char **server_ptr)
        (dStrnAsciiCasecmp(url_str, "https:", 6) == 0) ||
        (dStrnAsciiCasecmp(url_str, "about:", 6) == 0) ||
        (dStrnAsciiCasecmp(url_str, "file:", 5) == 0) ||
-       (dStrnAsciiCasecmp(url_str, "view-source:", 12) == 0)) {
+       (dStrnAsciiCasecmp(url_str, "view-source:", 12) == 0) ||
+       (dStrnAsciiCasecmp(url_str, "page-info:", 10) == 0)) {
       /* URL doesn't use dpi (server = NULL) */
    } else if (dStrnAsciiCasecmp(url_str, "dpi:/", 5) == 0) {
       /* dpi prefix, get this server's name */
@@ -591,7 +592,8 @@ int a_Capi_open_url(DilloWeb *web, CA_Callback_t Call, void *CbData)
          use_cache = 1;
 
       } else if (!dStrAsciiCasecmp(scheme, "about") ||
-                 !dStrAsciiCasecmp(scheme, "view-source")) {
+                 !dStrAsciiCasecmp(scheme, "view-source") ||
+                 !dStrAsciiCasecmp(scheme, "page-info")) {
          /* internal request */
          use_cache = 1;
 
