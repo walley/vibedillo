@@ -2673,6 +2673,191 @@ bool CssParser::mediaLengthPx (DilloHtml *html, float value,
    }
 }
 
+/* Recursive-descent evaluator for calc() expressions inside media
+ * queries. Media queries don't allow percentages, so every term is
+ * an absolute length or a plain number; units convert to px with the
+ * same basis as mediaLengthPx(). */
+struct MediaCalcParser {
+   const char *cur;
+   int vw, vh;
+   float dpmm, fontPx;
+
+   void skipWs () { while (*cur && dIsspace ((unsigned char) *cur)) cur++; }
+
+   bool unitPx (const char *u, int ulen, double v, float *out) {
+      if (ulen == 2 && dStrnAsciiCasecmp (u, "px", 2) == 0)
+         *out = (float) v;
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "pt", 2) == 0)
+         *out = (float) (v * 96.0 / 72.0);
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "pc", 2) == 0)
+         *out = (float) (v * 16.0);
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "mm", 2) == 0)
+         *out = (float) (v * dpmm);
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "cm", 2) == 0)
+         *out = (float) (v * dpmm * 10);
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "in", 2) == 0)
+         *out = (float) (v * dpmm * 25.4);
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "em", 2) == 0)
+         *out = v * fontPx;
+      else if (ulen == 3 && dStrnAsciiCasecmp (u, "rem", 3) == 0)
+         *out = v * fontPx;
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "ex", 2) == 0)
+         *out = v * fontPx * 0.5f;
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "ch", 2) == 0)
+         *out = v * fontPx * 0.5f;
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "vw", 2) == 0)
+         *out = (float) (v * vw / 100);
+      else if (ulen == 2 && dStrnAsciiCasecmp (u, "vh", 2) == 0)
+         *out = (float) (v * vh / 100);
+      else if (ulen == 4 && dStrnAsciiCasecmp (u, "vmin", 4) == 0)
+         *out = (float) (v * (vw < vh ? vw : vh) / 100);
+      else if (ulen == 4 && dStrnAsciiCasecmp (u, "vmax", 4) == 0)
+         *out = (float) (v * (vw > vh ? vw : vh) / 100);
+      else
+         return false; /* includes '%': not allowed in media queries */
+      return true;
+   }
+
+   bool parseFactor (float &out, bool &isNumber, int depth) {
+      skipWs ();
+      if (depth > 16)
+         return false;
+      if (*cur == '(') {
+         cur++;
+         if (!parseExpr (out, isNumber, depth + 1))
+            return false;
+         skipWs ();
+         if (*cur != ')')
+            return false;
+         cur++;
+         return true;
+      }
+      if (*cur == '-') {
+         cur++;
+         if (!parseFactor (out, isNumber, depth + 1))
+            return false;
+         out = -out;
+         return true;
+      }
+      if (*cur == '+') {
+         cur++;
+         return parseFactor (out, isNumber, depth + 1);
+      }
+      char *endp = NULL;
+      double v = strtod (cur, &endp);
+      if (endp == cur)
+         return false;
+      cur = endp;
+      const char *u = cur;
+      while (*cur && !dIsspace ((unsigned char) *cur) && *cur != '+' &&
+             *cur != '-' && *cur != '*' && *cur != '/' && *cur != ')')
+         cur++;
+      int ulen = (int) (cur - u);
+      if (ulen == 0) {
+         out = (float) v;
+         isNumber = true;
+         return true;
+      }
+      isNumber = false;
+      return unitPx (u, ulen, v, &out);
+   }
+
+   bool parseTerm (float &out, bool &isNumber, int depth) {
+      float lhs;
+      bool lnum;
+      if (!parseFactor (lhs, lnum, depth))
+         return false;
+      for (;;) {
+         skipWs ();
+         char op = *cur;
+         if (op != '*' && op != '/')
+            break;
+         cur++;
+         float rhs;
+         bool rnum;
+         if (!parseFactor (rhs, rnum, depth))
+            return false;
+         if (op == '*') {
+            if (lnum && rnum)
+               lhs *= rhs;
+            else if (lnum) {
+               lhs = rhs * lhs;
+               lnum = false;
+            } else if (rnum)
+               lhs *= rhs;
+            else
+               return false; /* length * length */
+         } else {
+            if (!rnum || rhs == 0.0f)
+               return false; /* divisor must be a nonzero number */
+            lhs /= rhs;
+         }
+      }
+      out = lhs;
+      isNumber = lnum;
+      return true;
+   }
+
+   bool parseExpr (float &out, bool &isNumber, int depth) {
+      float lhs;
+      bool lnum;
+      if (!parseTerm (lhs, lnum, depth))
+         return false;
+      for (;;) {
+         skipWs ();
+         char op = *cur;
+         if (op != '+' && op != '-')
+            break;
+         cur++;
+         float rhs;
+         bool rnum;
+         if (!parseTerm (rhs, rnum, depth))
+            return false;
+         if (lnum != rnum)
+            return false; /* cannot add a number to a length */
+         lhs = op == '+' ? lhs + rhs : lhs - rhs;
+      }
+      out = lhs;
+      isNumber = lnum;
+      return true;
+   }
+};
+
+/**
+ * Evaluate the inner expression of a media-query calc() to pixels.
+ * Returns false on syntax errors, unsupported units or a unitless
+ * result (media features compare lengths).
+ */
+static bool evalMediaCalcPx (DilloHtml *html, const char *expr, float *px)
+{
+   MediaCalcParser p;
+   p.cur = expr;
+   p.vw = 800;
+   p.vh = 600;
+   p.dpmm = 96.0f / 25.4f;
+   if (html && html->bw) {
+      dw::core::Layout *layout = (dw::core::Layout*) html->bw->render_layout;
+      p.vw = layout->getWidthViewport ();
+      p.vh = layout->getHeightViewport ();
+      p.dpmm = layout->dpiX () / 25.4;
+      if (p.vw <= 100) p.vw = 1024;
+      if (p.vh <= 100) p.vh = 768;
+   }
+   p.fontPx = 14 * prefs.font_factor;
+
+   float v;
+   bool isNumber;
+   if (!p.parseExpr (v, isNumber, 0))
+      return false;
+   p.skipWs ();
+   if (*p.cur != '\0')
+      return false;
+   if (isNumber)
+      return false;
+   *px = v;
+   return true;
+}
+
 /**
  * Parse a media query expression "( feature [ : value ] )" (Media Queries
  * Level 3) and evaluate it against the viewport of html. Returns false on
@@ -2697,9 +2882,27 @@ bool CssParser::parseMediaExpression (DilloHtml *html, bool *result)
    nextToken();
 
    valSym[0] = 0;
+   char valCalc[1024];
+   valCalc[0] = 0;
+   int rangeOp = 0; /* 0 none, 1 '>', 2 '>=', 3 '<', 4 '<=', 5 '=' */
    if (ttype == CSS_TK_CHAR && tval[0] == ':') {
       nextToken();
       hasValue = true;
+   } else if (ttype == CSS_TK_CHAR &&
+              (tval[0] == '>' || tval[0] == '<' || tval[0] == '=')) {
+      /* Media Queries Level 4 range syntax: (width >= 1012px),
+       * (width <= 767.98px), (width > 100px), (width = 100px). */
+      char op = tval[0];
+      nextToken();
+      if (op != '=' && ttype == CSS_TK_CHAR && tval[0] == '=') {
+         nextToken();
+         rangeOp = (op == '>') ? 2 : 4;
+      } else {
+         rangeOp = (op == '>') ? 1 : (op == '<') ? 3 : 5;
+      }
+      hasValue = true;
+   }
+   if (hasValue) {
       if (ttype == CSS_TK_DECINT || ttype == CSS_TK_FLOAT) {
          val = atof (tval);
          lentype = CSS_LENGTH_TYPE_NONE;
@@ -2744,7 +2947,36 @@ bool CssParser::parseMediaExpression (DilloHtml *html, bool *result)
       } else if (ttype == CSS_TK_SYMBOL) {
          strncpy (valSym, tval, maxStrLen - 1);
          valSym[maxStrLen - 1] = 0;
-         nextToken();
+         if (dStrAsciiCasecmp(tval, "calc") == 0) {
+            /* Capture the raw source text of the calc() expression
+             * (without the surrounding parens); re-assembling from
+             * tokens would corrupt operators. Same technique as the
+             * calc() capture in parseValue(). */
+            int start = bufptr, depth = 0, i = start;
+            while (i < buflen) {
+               char ch = buf[i];
+               if (ch == '(')
+                  depth++;
+               else if (ch == ')') {
+                  depth--;
+                  if (depth == 0)
+                     break;
+               } else if (ch == ';' || ch == '}')
+                  break; /* malformed; take what we have */
+               i++;
+            }
+            /* inner expression: buf[start+1 .. i-1] */
+            int len = (i < buflen && buf[i] == ')') ? i - start - 1
+                                                     : buflen - start - 1;
+            if (len <= 0 || len >= (int) sizeof(valCalc))
+               return false;
+            memcpy (valCalc, buf + start + 1, len);
+            valCalc[len] = 0;
+            bufptr = (i < buflen) ? i + 1 : buflen;
+            nextToken();
+         } else {
+            nextToken();
+         }
       } else
          return false;
    }
@@ -2765,7 +2997,29 @@ bool CssParser::parseMediaExpression (DilloHtml *html, bool *result)
       if (vh <= 100) vh = 768;
    }
 
-   if (dStrAsciiCasecmp(feature, "width") == 0 ||
+   /* Range syntax evaluation: (width >= X), (height <= Y) etc. */
+   if (rangeOp && (dStrAsciiCasecmp(feature, "width") == 0 ||
+                   dStrAsciiCasecmp(feature, "height") == 0)) {
+      float px = 0;
+      bool ok = false;
+      if (valCalc[0])
+         ok = evalMediaCalcPx (html, valCalc, &px);
+      else if (!valSym[0])
+         ok = hasValue && mediaLengthPx (html, val, lentype, &px);
+      /* keyword values with a range operator are invalid: ok stays false */
+      if (ok) {
+         int v = dStrAsciiCasecmp(feature, "width") == 0 ? vw : vh;
+         switch (rangeOp) {
+            case 1: r = v > px; break;
+            case 2: r = v >= px; break;
+            case 3: r = v < px; break;
+            case 4: r = v <= px; break;
+            case 5: r = v == (int) px; break;
+         }
+         DBG("DEBUG parseMediaExpression: range %s op=%d vw=%d vh=%d px=%f -> %d\n",
+             feature, rangeOp, vw, vh, px, r);
+      }
+   } else if (dStrAsciiCasecmp(feature, "width") == 0 ||
        dStrAsciiCasecmp(feature, "min-width") == 0 ||
        dStrAsciiCasecmp(feature, "max-width") == 0) {
       float px;
