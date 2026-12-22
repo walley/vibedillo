@@ -61,6 +61,10 @@ class CssParser {
                          float *px);
       CssSelector *parseSelector();
       void parseRuleset();
+      /* Lenient parsing of @layer/@supports: the prelude is skipped and
+       * block contents are parsed as normal rules, applying
+       * unconditionally (no layer ordering / supports evaluation). */
+      void parseLenientBlock(DilloHtml *html);
       void ignoreBlock();
       void ignoreStatement();
 

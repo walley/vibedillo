@@ -215,6 +215,7 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
     Css_align_items_enum_vals},
    {"align-self", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_align_self_enum_vals},
+   {"aspect-ratio", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"background-attachment", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_background_attachment_enum_vals},
    {"background-clip", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
@@ -261,6 +262,7 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"caption-side", {CSS_TYPE_UNUSED}, NULL},
    {"clear", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_clear_enum_vals},
    {"clip", {CSS_TYPE_UNUSED}, NULL},
+   {"clip-path", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"color", {CSS_TYPE_COLOR, CSS_TYPE_UNUSED}, NULL},
    {"column-gap", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_gap_enum_vals},
@@ -2946,11 +2948,30 @@ void CssParser::parseMedia(DilloHtml *html)
       nextToken();
       DBG("DEBUG parseMedia: after nextToken, ttype=%d, tval=%s\n", ttype, tval ? tval : "NULL");
       while (ttype != CSS_TK_END) {
-         parseRuleset();
+         /* Check for the block's closing brace BEFORE parsing a
+          * ruleset: parseRuleset() consumes its own '}', so with an
+          * empty block (or right after a nested at-rule) the current
+          * token can already be this block's '}'. Calling
+          * parseRuleset() on it would eat the following ruleset. */
          if (ttype == CSS_TK_CHAR && tval[0] == '}') {
             nextToken();
             break;
          }
+         if (ttype == CSS_TK_CHAR && tval[0] == '@') {
+            /* Nested at-rules (e.g. @supports inside @media). */
+            nextToken();
+            if (ttype == CSS_TK_SYMBOL &&
+                dStrAsciiCasecmp (tval, "media") == 0)
+               parseMedia (html);
+            else if (ttype == CSS_TK_SYMBOL &&
+                     (dStrAsciiCasecmp (tval, "layer") == 0 ||
+                      dStrAsciiCasecmp (tval, "supports") == 0))
+               parseLenientBlock (html);
+            else
+               ignoreStatement ();
+            continue;
+         }
+         parseRuleset();
       }
    } else {
       DBG("DEBUG parseMedia: ignoring block\n");
@@ -3001,6 +3022,54 @@ void CssParser::ignoreStatement()
    }
 }
 
+void CssParser::parseLenientBlock(DilloHtml *html)
+{
+   /* Skip the prelude (layer name list / supports condition) up to
+    * '{' or ';'. Statement form (@layer a, b;) ends at ';'. Block
+    * form: parse the contents as normal rules, applying them
+    * unconditionally - layer ordering and supports conditions are
+    * not evaluated (lenient). */
+   nextToken (); // consume the at-rule name
+   while (ttype != CSS_TK_END) {
+      if (ttype == CSS_TK_CHAR && tval[0] == ';') {
+         nextToken ();
+         return;
+      }
+      if (ttype == CSS_TK_CHAR && tval[0] == '{') {
+         nextToken ();
+         while (ttype != CSS_TK_END) {
+            /* Check for the block's closing brace BEFORE parsing a
+             * ruleset: parseRuleset() consumes its own '}', so after a
+             * nested at-rule (or an empty block) the current token can
+             * already be this block's '}'. Calling parseRuleset() on it
+             * would make it consume the brace and then eat the following
+             * ruleset's declarations as error recovery. */
+            if (ttype == CSS_TK_CHAR && tval[0] == '}') {
+               nextToken ();
+               return;
+            }
+            if (ttype == CSS_TK_CHAR && tval[0] == '@') {
+               /* Nested at-rules (e.g. @media inside @layer). */
+               nextToken ();
+               if (ttype == CSS_TK_SYMBOL &&
+                   dStrAsciiCasecmp (tval, "media") == 0)
+                  parseMedia (html);
+               else if (ttype == CSS_TK_SYMBOL &&
+                        (dStrAsciiCasecmp (tval, "layer") == 0 ||
+                         dStrAsciiCasecmp (tval, "supports") == 0))
+                  parseLenientBlock (html);
+               else
+                  ignoreStatement ();
+               continue;
+            }
+            parseRuleset ();
+         }
+         return;
+      }
+      nextToken ();
+   }
+}
+
 void CssParser::parse(DilloHtml *html, const DilloUrl *baseUrl,
                       CssContext *context,
                       const char *buf,
@@ -3027,6 +3096,9 @@ void CssParser::parse(DilloHtml *html, const DilloUrl *baseUrl,
                parser.parseImport(html);
             } else if (dStrAsciiCasecmp(parser.tval, "media") == 0) {
                parser.parseMedia(html);
+            } else if (dStrAsciiCasecmp(parser.tval, "layer") == 0 ||
+                       dStrAsciiCasecmp(parser.tval, "supports") == 0) {
+               parser.parseLenientBlock(html);
             } else {
                parser.ignoreStatement();
             }
