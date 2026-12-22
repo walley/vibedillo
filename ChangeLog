@@ -70,6 +70,40 @@ vibedillo-3.3.4 [Dec 20, 2026]
   Patches: AI (walley)
 +- Zero-warning build with -Wall -W -pedantic
   Patches: AI (walley)
++- CSS selectors: fix compound attribute selectors ([data-a][data-b])
+  overwriting each other and accept numeric attribute values
+  ([data-column=2]); add :is(), :where() and :not() selector lists
+  Patches: AI (walley)
++- CSS logical properties (margin-inline/block, padding-inline/block,
+  inset, border-*-inline/block, ...) mapped to their physical
+  equivalents (LTR); resolve nested var() fallbacks
+  ("var(--a, var(--b, #fff))", the Primer rename pattern used
+  thousands of times on github.com) and var() references inside
+  calc() expressions
+  Patches: AI (walley)
++- CSS at-rules: parse @layer and @supports leniently (prelude
+  skipped, block contents applied unconditionally, statement form
+  consumed); handle nested at-rules inside @media and @layer;
+  fix empty/nested at-rule blocks eating the following ruleset
+  (parseRuleset consumes its own '}', so the block-closing brace
+  must be checked before parsing a ruleset); accept aspect-ratio
+  and clip-path as parse-only properties
+  Patches: AI (walley)
++- CSS custom properties: merge --* declarations across matching
+  rules instead of letting each rule's block overwrite the previous
+  one (all custom properties share the CSS_PROPERTY_CUSTOM name);
+  var() lookups now prefer the last occurrence in cascade order and
+  the merged variable string parser no longer misaligns name/value
+  pairs at inheritance junctions. Fixes github.com theme variables
+  (--bgColor-default etc.) resolving to nothing, which dropped the
+  page background to the browser default
+  Patches: AI (walley)
++- HTML: load rel=stylesheet links found in the document body
+  (HTML5 allows them; github.com puts module stylesheets inside
+  <react-partial> elements there). Together with the CSS fixes
+  above, github.com now renders its server-rendered page (header,
+  hero, signup button) like browsers with JavaScript disabled
+  Patches: AI (walley)
 
 vibedillo-3.3.3 [Nov 30, 2026]
 
