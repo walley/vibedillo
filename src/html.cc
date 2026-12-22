@@ -6109,6 +6109,35 @@ static void Html_callback(int Op, CacheClient_t *Client)
 }
 
 /**
+ * Check whether a complete tag token is <template...> or </template...>.
+ * Returns 1 for an open tag, 2 for a close tag, 0 otherwise.
+ * The token includes the leading '<' and the trailing '>'.
+ */
+static int Html_is_template_tag(const char *tag, int tagsize)
+{
+   int i = 1, close = 0;
+   char c;
+
+   if (tagsize < 2 || tag[0] != '<')
+      return 0;
+   if (tag[i] == '/') {
+      close = 1;
+      i++;
+   }
+   if (i + 8 > tagsize)
+      return 0;
+   if (dStrnAsciiCasecmp(tag + i, "template", 8) != 0)
+      return 0;
+   i += 8;
+   if (i >= tagsize)
+      return close ? 2 : 1;
+   c = tag[i];
+   if (c == '>' || c == '/' || dIsspace(c))
+      return close ? 2 : 1;
+   return 0;
+}
+
+/**
  * Here's where we parse the html and put it into the Textblock structure.
  * Return value: number of bytes parsed
  */
@@ -6151,7 +6180,8 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
       if (dIsspace(buf[buf_index])) {
          /* whitespace: group all available whitespace */
          while (++buf_index < bufsize && dIsspace(buf[buf_index])) ;
-         Html_process_space(html, buf + token_start, buf_index - token_start);
+         if (html->templateDepth == 0)
+            Html_process_space(html, buf + token_start, buf_index - token_start);
          token_start = buf_index;
 
       } else if (buf[buf_index] == '<' && buf_index + 1 < bufsize &&
@@ -6223,8 +6253,25 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
             }
             if (buf_index < bufsize) {
                buf_index++;
-               Html_process_tag(html, buf + token_start,
-                                buf_index - token_start);
+               /* <template> content is inert per HTML5: never dispatch
+                * it to the tag/word handlers. Only track nested
+                * <template> opens and </template> closes so the depth
+                * stays correct; everything else inside is skipped. */
+               int tt = Html_is_template_tag(buf + token_start,
+                                             buf_index - token_start);
+               if (tt == 1) {
+                  html->templateDepth++;
+                  _MSG("Html_write_raw: enter <template>, depth=%d\n",
+                       html->templateDepth);
+               } else if (tt == 2) {
+                  if (html->templateDepth > 0)
+                     html->templateDepth--;
+                  _MSG("Html_write_raw: leave </template>, depth=%d\n",
+                       html->templateDepth);
+               } else if (html->templateDepth == 0) {
+                  Html_process_tag(html, buf + token_start,
+                                   buf_index - token_start);
+               }
                token_start = buf_index;
             }
          }
@@ -6244,7 +6291,9 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
          }
          if (buf_index < bufsize || Eof) {
             /* successfully found end of token */
-            if (buf_index < bufsize) {
+            if (html->templateDepth > 0) {
+               /* inside <template>: skip the word */
+            } else if (buf_index < bufsize) {
                ch = buf[buf_index];
                buf[buf_index] = 0;
                Html_process_word(html, buf + token_start,
