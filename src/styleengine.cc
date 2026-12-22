@@ -1324,6 +1324,48 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_MARGIN_TOP:
             computeValue (&attrs->margin.top, p->value.lenVal, attrs->font);
             break;
+         /* Logical properties (CSS Logical Properties L1), mapped to
+          * physical sides assuming LTR writing mode. Two-value forms
+          * (e.g. "margin-inline: 10px 20px") are not supported; the
+          * first value is applied to both sides. */
+         case CSS_PROPERTY_MARGIN_INLINE:
+            if (CSS_LENGTH_TYPE (p->value.lenVal) == CSS_LENGTH_TYPE_AUTO) {
+               attrs->margin.left = attrs->margin.right = 0;
+               attrs->marginLeftAuto = attrs->marginRightAuto = true;
+            } else {
+               computeValue (&attrs->margin.left, p->value.lenVal, attrs->font);
+               computeValue (&attrs->margin.right, p->value.lenVal, attrs->font);
+               attrs->marginLeftAuto = attrs->marginRightAuto = false;
+            }
+            break;
+         case CSS_PROPERTY_MARGIN_INLINE_START:
+            if (CSS_LENGTH_TYPE (p->value.lenVal) == CSS_LENGTH_TYPE_AUTO) {
+               attrs->margin.left = 0;
+               attrs->marginLeftAuto = true;
+            } else {
+               computeValue (&attrs->margin.left, p->value.lenVal, attrs->font);
+               attrs->marginLeftAuto = false;
+            }
+            break;
+         case CSS_PROPERTY_MARGIN_INLINE_END:
+            if (CSS_LENGTH_TYPE (p->value.lenVal) == CSS_LENGTH_TYPE_AUTO) {
+               attrs->margin.right = 0;
+               attrs->marginRightAuto = true;
+            } else {
+               computeValue (&attrs->margin.right, p->value.lenVal, attrs->font);
+               attrs->marginRightAuto = false;
+            }
+            break;
+         case CSS_PROPERTY_MARGIN_BLOCK:
+            computeValue (&attrs->margin.top, p->value.lenVal, attrs->font);
+            computeValue (&attrs->margin.bottom, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MARGIN_BLOCK_START:
+            computeValue (&attrs->margin.top, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MARGIN_BLOCK_END:
+            computeValue (&attrs->margin.bottom, p->value.lenVal, attrs->font);
+            break;
          case CSS_PROPERTY_OVERFLOW:
             attrs->overflow = (Overflow) p->value.intVal;
             break;
@@ -1342,11 +1384,59 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_PADDING_RIGHT:
             computeValue (&attrs->padding.right, p->value.lenVal, attrs->font);
             break;
+         /* Logical padding properties (LTR mapping). */
+         case CSS_PROPERTY_PADDING_INLINE:
+            computeValue (&attrs->padding.left, p->value.lenVal, attrs->font);
+            computeValue (&attrs->padding.right, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_INLINE_START:
+            computeValue (&attrs->padding.left, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_INLINE_END:
+            computeValue (&attrs->padding.right, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_BLOCK:
+            computeValue (&attrs->padding.top, p->value.lenVal, attrs->font);
+            computeValue (&attrs->padding.bottom, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_BLOCK_START:
+            computeValue (&attrs->padding.top, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_PADDING_BLOCK_END:
+            computeValue (&attrs->padding.bottom, p->value.lenVal, attrs->font);
+            break;
          case CSS_PROPERTY_POSITION:
             attrs->position = (Position) p->value.intVal;
             break;
          case CSS_PROPERTY_RIGHT:
             computeLength (&attrs->right, p->value.lenVal, attrs->font);
+            break;
+         /* Logical inset properties (LTR mapping). */
+         case CSS_PROPERTY_INSET:
+            computeLength (&attrs->top, p->value.lenVal, attrs->font);
+            computeLength (&attrs->right, p->value.lenVal, attrs->font);
+            computeLength (&attrs->bottom, p->value.lenVal, attrs->font);
+            computeLength (&attrs->left, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_INLINE:
+            computeLength (&attrs->left, p->value.lenVal, attrs->font);
+            computeLength (&attrs->right, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_INLINE_START:
+            computeLength (&attrs->left, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_INLINE_END:
+            computeLength (&attrs->right, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_BLOCK:
+            computeLength (&attrs->top, p->value.lenVal, attrs->font);
+            computeLength (&attrs->bottom, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_BLOCK_START:
+            computeLength (&attrs->top, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_INSET_BLOCK_END:
+            computeLength (&attrs->bottom, p->value.lenVal, attrs->font);
             break;
          case CSS_PROPERTY_TEXT_ALIGN:
             attrs->textAlign = (TextAlignType) p->value.intVal;
@@ -1390,6 +1480,13 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_HEIGHT:
             computeLength (&attrs->height, p->value.lenVal, attrs->font);
             break;
+         /* Logical size properties (LTR mapping). */
+         case CSS_PROPERTY_INLINE_SIZE:
+            computeLength (&attrs->width, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_BLOCK_SIZE:
+            computeLength (&attrs->height, p->value.lenVal, attrs->font);
+            break;
          case CSS_PROPERTY_WORD_SPACING:
             if (p->type == CSS_TYPE_ENUM) {
                if (p->value.intVal == CSS_WORD_SPACING_NORMAL) {
@@ -1415,6 +1512,19 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             computeLength (&attrs->minHeight, p->value.lenVal, attrs->font);
             break;
          case CSS_PROPERTY_MAX_HEIGHT:
+            computeLength (&attrs->maxHeight, p->value.lenVal, attrs->font);
+            break;
+         /* Logical min/max size properties (LTR mapping). */
+         case CSS_PROPERTY_MIN_INLINE_SIZE:
+            computeLength (&attrs->minWidth, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MAX_INLINE_SIZE:
+            computeLength (&attrs->maxWidth, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MIN_BLOCK_SIZE:
+            computeLength (&attrs->minHeight, p->value.lenVal, attrs->font);
+            break;
+         case CSS_PROPERTY_MAX_BLOCK_SIZE:
             computeLength (&attrs->maxHeight, p->value.lenVal, attrs->font);
             break;
          case CSS_PROPERTY_Z_INDEX:
