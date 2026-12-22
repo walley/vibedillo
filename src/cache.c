@@ -42,6 +42,7 @@
 #include "config.h"
 #include <stdbool.h>
 #include "proto_about.h"
+#include "proto_dev.hh"
 
 /** Maximum initial size for the automatically-growing data buffer */
 #define MAX_INIT_BUF  1024*1024
@@ -433,9 +434,10 @@ int a_Cache_open_url(void *web, CA_Callback_t Call, void *CbData)
    DilloWeb *Web = web;
    DilloUrl *Url = Web->url;
    int isInternal = 0;
+   int isViewSource = dStrAsciiCasecmp(URL_SCHEME(Url), "view-source") == 0;
 
    _MSG("a_Cache_open_url: scheme='%s', url='%s'\n", URL_SCHEME(Url), URL_STR(Url));
-   if (dStrAsciiCasecmp(URL_SCHEME(Url), "about") == 0) {
+   if (dStrAsciiCasecmp(URL_SCHEME(Url), "about") == 0 || isViewSource) {
       _MSG("got internal URL: %s\n", URL_STR(Url));
       isInternal = 1;
       Cache_entry_remove(NULL, Url);
@@ -462,7 +464,10 @@ int a_Cache_open_url(void *web, CA_Callback_t Call, void *CbData)
       /* URL is an internal call, populate */
       if (isInternal) {
          _MSG("handling internal: %s\n", URL_STR(Url));
-         proto_about_dispatcher(entry, Web);
+         if (isViewSource)
+            proto_dev_dispatcher(entry, Web);
+         else
+            proto_about_dispatcher(entry, Web);
          ClientKey = Cache_client_enqueue(entry->Url, Web, Call, CbData);
          Cache_delayed_process_queue(entry);
       } else {

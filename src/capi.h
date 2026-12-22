@@ -36,6 +36,7 @@ int a_Capi_dpi_send_data(const DilloUrl *url, void *bw,
 int a_Capi_dpi_send_cmd(DilloUrl *url, void *bw, char *cmd, char *server,
                          int flags);
 void a_Capi_set_vsource_url(const DilloUrl *url);
+const DilloUrl *a_Capi_get_vsource_url(void);
 void a_Capi_stop_client(int Key, int force);
 void a_Capi_conn_abort_by_url(const DilloUrl *url);
 

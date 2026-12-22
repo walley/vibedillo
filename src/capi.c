@@ -229,6 +229,11 @@ void a_Capi_set_vsource_url(const DilloUrl *url)
    CapiVsUrl = a_Url_dup(url);
 }
 
+const DilloUrl *a_Capi_get_vsource_url(void)
+{
+   return CapiVsUrl;
+}
+
 /**
  * Safety test: only allow GET|POST dpi-urls from dpi-generated pages.
  */
@@ -277,7 +282,8 @@ static int Capi_url_uses_dpi(DilloUrl *url, char **server_ptr)
    if ((dStrnAsciiCasecmp(url_str, "http:", 5) == 0) ||
        (dStrnAsciiCasecmp(url_str, "https:", 6) == 0) ||
        (dStrnAsciiCasecmp(url_str, "about:", 6) == 0) ||
-       (dStrnAsciiCasecmp(url_str, "file:", 5) == 0)) {
+       (dStrnAsciiCasecmp(url_str, "file:", 5) == 0) ||
+       (dStrnAsciiCasecmp(url_str, "view-source:", 12) == 0)) {
       /* URL doesn't use dpi (server = NULL) */
    } else if (dStrnAsciiCasecmp(url_str, "dpi:/", 5) == 0) {
       /* dpi prefix, get this server's name */
@@ -584,7 +590,8 @@ int a_Capi_open_url(DilloWeb *web, CA_Callback_t Call, void *CbData)
          }
          use_cache = 1;
 
-      } else if (!dStrAsciiCasecmp(scheme, "about")) {
+      } else if (!dStrAsciiCasecmp(scheme, "about") ||
+                 !dStrAsciiCasecmp(scheme, "view-source")) {
          /* internal request */
          use_cache = 1;
 

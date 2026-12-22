@@ -1620,7 +1620,7 @@ void a_UIcmd_copy_urlstr(BrowserWindow *bw, const char *urlstr, int destination)
 }
 
 /*
- * Ask the vsource dpi to show this URL's source
+ * Show this URL's source using the internal view-source protocol
  */
 void a_UIcmd_view_page_source(BrowserWindow *bw, const DilloUrl *url)
 {
@@ -1637,7 +1637,7 @@ void a_UIcmd_view_page_source(BrowserWindow *bw, const DilloUrl *url)
    if (major && dStrAsciiCasecmp(major, "image") &&
        a_Nav_get_buf(url, &buf, &buf_size)) {
       a_Nav_set_vsource_url(url);
-      dstr_url = dStr_new("dpi:/vsource/:");
+      dstr_url = dStr_new("view-source:");
       dStr_append(dstr_url, URL_STR(url));
       if (URL_FLAGS(url) & URL_Post) {
          /* append a custom string to differentiate POST URLs */

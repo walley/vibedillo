@@ -507,9 +507,10 @@ static void Nav_reload_callback(void *data)
    a_Nav_cancel_expect(bw);
    if (a_Nav_stack_size(bw)) {
       h_url = a_History_get_url(NAV_TOP_UIDX(bw));
-      if (dStrAsciiCasecmp(URL_SCHEME(h_url), "dpi") == 0 &&
-          strncmp(URL_PATH(h_url), "/vsource/", 9) == 0) {
-         /* allow reload for view source dpi */
+      if ((dStrAsciiCasecmp(URL_SCHEME(h_url), "dpi") == 0 &&
+           strncmp(URL_PATH(h_url), "/vsource/", 9) == 0) ||
+          dStrAsciiCasecmp(URL_SCHEME(h_url), "view-source") == 0) {
+         /* allow reload for view source */
          confirmed = 1;
       } else if (URL_FLAGS(h_url) & URL_Post) {
          /* Attempt to repost data, let's confirm... */
