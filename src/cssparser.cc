@@ -707,6 +707,20 @@ void CssParser::nextToken()
          i--;
          c = '-';
       }
+      /* Standalone '-' operator (e.g. the subtraction in
+       * calc(100% - 20px)): emit it as a CHAR token instead of
+       * dropping it. Only when the following char cannot continue a
+       * number or identifier - '-5', '-.5' and '-name' keep their
+       * existing handling below. This makes token-reassembled values
+       * (grid track lists, var() fallbacks, custom properties) keep
+       * their operators. */
+      if (c != EOF && c != '-' && !dIsalnum(c) && c != '_' && c != '.') {
+         ungetChar();
+         tval[i] = 0;
+         ttype = CSS_TK_CHAR;
+         DEBUG_MSG(DEBUG_TOKEN_LEVEL, "token char '%c'\n", '-');
+         return;
+      }
    }
 
    if (dIsdigit(c)) {
