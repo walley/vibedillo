@@ -118,11 +118,11 @@ am_vibedillo_OBJECTS = dillo.$(OBJEXT) version.$(OBJEXT) \
 	web.$(OBJEXT) nav.$(OBJEXT) cache.$(OBJEXT) decode.$(OBJEXT) \
 	dicache.$(OBJEXT) capi.$(OBJEXT) domain.$(OBJEXT) \
 	css.$(OBJEXT) cssparser.$(OBJEXT) styleengine.$(OBJEXT) \
-	plain.$(OBJEXT) proto_about.$(OBJEXT) html.$(OBJEXT) \
-	form.$(OBJEXT) table.$(OBJEXT) bookmark.$(OBJEXT) \
-	bookmarks_store.$(OBJEXT) dns.$(OBJEXT) gif.$(OBJEXT) \
-	jpeg.$(OBJEXT) png.$(OBJEXT) webp.$(OBJEXT) svg.$(OBJEXT) \
-	imgbuf.$(OBJEXT) image.$(OBJEXT) menu.$(OBJEXT) \
+	plain.$(OBJEXT) proto_about.$(OBJEXT) proto_dev.$(OBJEXT) \
+	html.$(OBJEXT) form.$(OBJEXT) table.$(OBJEXT) \
+	bookmark.$(OBJEXT) bookmarks_store.$(OBJEXT) dns.$(OBJEXT) \
+	gif.$(OBJEXT) jpeg.$(OBJEXT) png.$(OBJEXT) webp.$(OBJEXT) \
+	svg.$(OBJEXT) imgbuf.$(OBJEXT) image.$(OBJEXT) menu.$(OBJEXT) \
 	dpiapi.$(OBJEXT) findbar.$(OBJEXT) xembed.$(OBJEXT)
 nodist_vibedillo_OBJECTS =
 vibedillo_OBJECTS = $(am_vibedillo_OBJECTS) \
@@ -166,9 +166,9 @@ am__depfiles_remade = ./$(DEPDIR)/actions.Po ./$(DEPDIR)/auth.Po \
 	./$(DEPDIR)/menu.Po ./$(DEPDIR)/misc.Po ./$(DEPDIR)/nav.Po \
 	./$(DEPDIR)/paths.Po ./$(DEPDIR)/plain.Po ./$(DEPDIR)/png.Po \
 	./$(DEPDIR)/prefs.Po ./$(DEPDIR)/prefsparser.Po \
-	./$(DEPDIR)/proto_about.Po ./$(DEPDIR)/settings.Po \
-	./$(DEPDIR)/styleengine.Po ./$(DEPDIR)/svg.Po \
-	./$(DEPDIR)/table.Po ./$(DEPDIR)/timeout.Po \
+	./$(DEPDIR)/proto_about.Po ./$(DEPDIR)/proto_dev.Po \
+	./$(DEPDIR)/settings.Po ./$(DEPDIR)/styleengine.Po \
+	./$(DEPDIR)/svg.Po ./$(DEPDIR)/table.Po ./$(DEPDIR)/timeout.Po \
 	./$(DEPDIR)/tipwin.Po ./$(DEPDIR)/ui.Po ./$(DEPDIR)/uicmd.Po \
 	./$(DEPDIR)/url.Po ./$(DEPDIR)/utf8.Po ./$(DEPDIR)/version.Po \
 	./$(DEPDIR)/web.Po ./$(DEPDIR)/webp.Po ./$(DEPDIR)/xembed.Po
@@ -293,14 +293,14 @@ am__relativize = \
     dir1=`echo "$$dir1" | sed -e "$$sed_rest"`; \
   done; \
   reldir="$$dir2"
-ACLOCAL = ${SHELL} '/home/walley/git/walley/vibedillo/missing' aclocal-1.17
+ACLOCAL = ${SHELL} '/home/walley/git/vibedillo/missing' aclocal-1.17
 AMTAR = $${TAR-tar}
 AM_DEFAULT_VERBOSITY = 1
-AUTOCONF = ${SHELL} '/home/walley/git/walley/vibedillo/missing' autoconf
-AUTOHEADER = ${SHELL} '/home/walley/git/walley/vibedillo/missing' autoheader
-AUTOMAKE = ${SHELL} '/home/walley/git/walley/vibedillo/missing' automake-1.17
+AUTOCONF = ${SHELL} '/home/walley/git/vibedillo/missing' autoconf
+AUTOHEADER = ${SHELL} '/home/walley/git/vibedillo/missing' autoheader
+AUTOMAKE = ${SHELL} '/home/walley/git/vibedillo/missing' automake-1.17
 AWK = gawk
-BASE_CUR_WORKING_DIR = /home/walley/git/walley/vibedillo
+BASE_CUR_WORKING_DIR = /home/walley/git/vibedillo
 BROTLI_LIBS = -lbrotlidec
 CA_CERTS_DIR = 
 CA_CERTS_FILE = 
@@ -349,7 +349,7 @@ LIBWEBP_LIBS = -lwebp
 LIBX11_LIBS = -lX11
 LIBZ_LIBS = -lz
 LTLIBOBJS = 
-MAKEINFO = ${SHELL} '/home/walley/git/walley/vibedillo/missing' makeinfo
+MAKEINFO = ${SHELL} '/home/walley/git/vibedillo/missing' makeinfo
 MKDIR_P = /usr/bin/mkdir -p
 OBJEXT = o
 PACKAGE = vibedillo
@@ -365,10 +365,10 @@ SET_MAKE =
 SHELL = /bin/bash
 STRIP = 
 VERSION = 3.3.4
-abs_builddir = /home/walley/git/walley/vibedillo/src
-abs_srcdir = /home/walley/git/walley/vibedillo/src
-abs_top_builddir = /home/walley/git/walley/vibedillo
-abs_top_srcdir = /home/walley/git/walley/vibedillo
+abs_builddir = /home/walley/git/vibedillo/src
+abs_srcdir = /home/walley/git/vibedillo/src
+abs_top_builddir = /home/walley/git/vibedillo
+abs_top_srcdir = /home/walley/git/vibedillo
 ac_ct_CC = gcc
 ac_ct_CXX = g++
 am__include = include
@@ -400,7 +400,7 @@ host_vendor = pc
 htmldir = ${docdir}
 includedir = ${prefix}/include
 infodir = ${datarootdir}/info
-install_sh = ${SHELL} /home/walley/git/walley/vibedillo/install-sh
+install_sh = ${SHELL} /home/walley/git/vibedillo/install-sh
 libdir = ${exec_prefix}/lib
 libexecdir = ${exec_prefix}/libexec
 localedir = ${datarootdir}/locale
@@ -432,7 +432,7 @@ AM_CPPFLAGS = \
 	-I$(top_srcdir) \
 	-DDILLO_SYSCONF='"$(sysconfdir)/"' \
 	-DDILLO_DOCDIR='"$(docdir)/"' \
-	-DCUR_WORKING_DIR='"/home/walley/git/walley/vibedillo/src"' \
+	-DCUR_WORKING_DIR='"/home/walley/git/vibedillo/src"' \
 	
 
 AM_CFLAGS = -I/usr/include/libpng16
@@ -539,6 +539,7 @@ vibedillo_SOURCES = \
 	styleengine.hh \
 	plain.cc \
 	proto_about.cc \
+	proto_dev.cc \
 	html.cc \
 	html.hh \
 	html_charrefs.h \
@@ -715,6 +716,7 @@ include ./$(DEPDIR)/png.Po # am--include-marker
 include ./$(DEPDIR)/prefs.Po # am--include-marker
 include ./$(DEPDIR)/prefsparser.Po # am--include-marker
 include ./$(DEPDIR)/proto_about.Po # am--include-marker
+include ./$(DEPDIR)/proto_dev.Po # am--include-marker
 include ./$(DEPDIR)/settings.Po # am--include-marker
 include ./$(DEPDIR)/styleengine.Po # am--include-marker
 include ./$(DEPDIR)/svg.Po # am--include-marker
@@ -1028,6 +1030,7 @@ distclean: distclean-recursive
 	-rm -f ./$(DEPDIR)/prefs.Po
 	-rm -f ./$(DEPDIR)/prefsparser.Po
 	-rm -f ./$(DEPDIR)/proto_about.Po
+	-rm -f ./$(DEPDIR)/proto_dev.Po
 	-rm -f ./$(DEPDIR)/settings.Po
 	-rm -f ./$(DEPDIR)/styleengine.Po
 	-rm -f ./$(DEPDIR)/svg.Po
@@ -1130,6 +1133,7 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f ./$(DEPDIR)/prefs.Po
 	-rm -f ./$(DEPDIR)/prefsparser.Po
 	-rm -f ./$(DEPDIR)/proto_about.Po
+	-rm -f ./$(DEPDIR)/proto_dev.Po
 	-rm -f ./$(DEPDIR)/settings.Po
 	-rm -f ./$(DEPDIR)/styleengine.Po
 	-rm -f ./$(DEPDIR)/svg.Po

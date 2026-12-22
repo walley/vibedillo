@@ -3,7 +3,7 @@
  *
  * Copyright (C) 2006-2009 Jorge Arellano Cid <jcid@dillo.org>
  * Copyright (C) 2024-2026 Rodrigo Arias Mallo <rodarima@gmail.com>
- * Copyright (C) 2026 Joe Unknown
+ * Copyright (C) 2026 Joe Michal Grezl (michal@grezl.eu)
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,8 +18,7 @@
  *
  * This mirrors the legacy handlers (prefs.c / prefsparser.cc) field by
  * field so that, while both exist, they hold identical data. The old
- * handlers are removed later; until then nothing else should read or
- * write settings directly.
+ * handlers are to be removed later; use this file preferably when get/set settings
  */
 
 #include <sys/types.h>
