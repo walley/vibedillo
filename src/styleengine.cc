@@ -1836,6 +1836,84 @@ Style * StyleEngine::backgroundStyle (BrowserWindow *bw) {
  *        properties collected from the element stack.
  */
 
+/* Resolve a var() reference to its final value, recursively: both the
+ * fallback ("var(--a, var(--b, #fff))", the Primer rename pattern used
+ * thousands of times on github.com) and looked-up custom property
+ * values that themselves reference other variables
+ * ("--x: var(--y)") are resolved. Returns a newly allocated string
+ * (caller must dFree()), or NULL when unresolvable. Depth-limited
+ * against circular definitions. */
+static char *resolveVarRecursive (const char *v,
+                  lout::misc::SimpleVector<Dstr *> *varNames,
+                  lout::misc::SimpleVector<Dstr *> *varValues,
+                  int depth)
+{
+   if (depth > 8)
+      return NULL;
+   if (strncmp (v, "var(", 4) != 0)
+      return dStrdup (v); /* plain value, nothing to resolve */
+
+   const char *start = v + 4;
+   const char *end = strrchr (v, ')');
+   if (!end || end <= start)
+      return NULL;
+
+   /* First top-level comma separates the name from the fallback. */
+   const char *comma = NULL;
+   int parenDepth = 0;
+   for (const char *c = start; c < end; c++) {
+      if (*c == '(')
+         parenDepth++;
+      else if (*c == ')')
+         parenDepth--;
+      else if (*c == ',' && parenDepth == 0) {
+         comma = c;
+         break;
+      }
+   }
+
+   const char *nameEnd = comma ? comma : end;
+   int nameLen = nameEnd - start;
+   while (nameLen > 0 && (start[nameLen-1] == ' ' || start[nameLen-1] == '\t'))
+      nameLen--;
+   while (nameLen > 0 && (*start == ' ' || *start == '\t')) {
+      start++;
+      nameLen--;
+   }
+   if (nameLen <= 0 || nameLen >= 256)
+      return NULL;
+   char nameBuf[256];
+   memcpy (nameBuf, start, nameLen);
+   nameBuf[nameLen] = '\0';
+
+   for (int k = 0; k < varNames->size (); k++) {
+      if (strcmp (varNames->get (k)->str, nameBuf) == 0) {
+         /* Found: the value itself may reference further variables. */
+         return resolveVarRecursive (varValues->get (k)->str,
+                                     varNames, varValues, depth + 1);
+      }
+   }
+
+   if (comma) {
+      const char *fb = comma + 1;
+      while (fb < end && (*fb == ' ' || *fb == '\t'))
+         fb++;
+      int fbLen = end - fb;
+      while (fbLen > 0 && (fb[fbLen-1] == ' ' || fb[fbLen-1] == '\t'))
+         fbLen--;
+      if (fbLen > 0) {
+         char *fbStr = (char *) dMalloc (fbLen + 1);
+         memcpy (fbStr, fb, fbLen);
+         fbStr[fbLen] = '\0';
+         char *ret = resolveVarRecursive (fbStr, varNames, varValues,
+                                          depth + 1);
+         dFree (fbStr);
+         return ret;
+      }
+   }
+   return NULL;
+}
+
 /* Substitute var() references embedded anywhere in 'in' (e.g. inside a
  * gradient string) using the custom property map built by
  * resolveCssVariables(). Returns a newly allocated string (caller must
@@ -2050,96 +2128,63 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
       if (p->type == CSS_TYPE_VAR && p->value.strVal) {
          const char *v = p->value.strVal;
          if (strncmp(v, "var(", 4) == 0) {
-            const char *start = v + 4;
-            const char *end = strrchr(v, ')');
-            if (end && end > start) {
-               char nameBuf[256];
-               const char *comma = NULL;
-               for (const char *c = start; c < end; c++) {
-                  if (*c == ',') { comma = c; break; }
+            /* Recursively resolve the reference, including nested
+             * fallbacks ("var(--a, var(--b))") and custom properties
+             * whose values reference other variables. */
+            char *resolvedAlloc = resolveVarRecursive (v, &varNames,
+                                                       &varValues, 0);
+            const char *resolved = resolvedAlloc;
+            if (resolved) {
+               /* Handle linear-gradient on background-color:
+                * extract a solid color from the gradient stops.
+                * Skipped for background-clip: text (see
+                * propsHaveBackgroundClipText). */
+               if (p->name == CSS_PROPERTY_BACKGROUND_COLOR &&
+                   strstr(resolved, "gradient(")) {
+                  if (clipText) {
+                     dFree (resolvedAlloc);
+                     continue; /* leave unresolved: no background */
+                  }
+                  int32_t col;
+                  if (extractGradientColor (resolved, &col)) {
+                     p->type = CSS_TYPE_COLOR;
+                     p->value.intVal = col;
+                     _MSG("StyleEngine: gradient -> solid color 0x%x\n",
+                          col);
+                  }
+                  dFree (resolvedAlloc);
+                  continue; /* gradient handled or skipped */
                }
-               const char *nameEnd = comma ? comma : end;
-               int nameLen = nameEnd - start;
-               while (nameLen > 0 && (start[nameLen-1] == ' ' || start[nameLen-1] == '\t'))
-                  nameLen--;
-               while (nameLen > 0 && (start[0] == ' ' || start[0] == '\t')) {
-                  start++; nameLen--;
-               }
-               if (nameLen > 0 && nameLen < 256) {
-                  memcpy(nameBuf, start, nameLen);
-                  nameBuf[nameLen] = '\0';
-
-                  const char *resolved = NULL;
-                  for (int k = 0; k < varNames.size(); k++) {
-                     if (strcmp(varNames.get(k)->str, nameBuf) == 0) {
-                        resolved = varValues.get(k)->str;
+               CssPropertyName propName = (CssPropertyName) p->name;
+               const char *propStr = CssParser::propertyNameString(propName);
+               if (propStr) {
+                  /* For shorthand marker, use "background" as the property */
+                  Dstr *decl = dStr_new(propStr);
+                  dStr_append(decl, ": ");
+                  dStr_append(decl, resolved);
+                  CssPropertyList tmpProps(true);
+                  CssPropertyList tmpImportant(true);
+                  CssParser::parseDeclarationBlock(baseUrl, decl->str,
+                                                    (int)decl->len, &tmpProps,
+                                                    &tmpImportant);
+                  dStr_free(decl, true);
+                  /* Find and copy the resolved property.
+                   * Note: props does not own its strings (they point
+                   * into the CSS rules), so we must NOT free the old
+                   * value here — just overwrite it. */
+                  for (int k = 0; k < tmpProps.size(); k++) {
+                     CssProperty *tp = tmpProps.getRef(k);
+                     if (tp->name == p->name) {
+                        p->type = tp->type;
+                        p->value = tp->value;
+                        tp->type = CSS_TYPE_UNUSED; /* prevent double-free */
+                        tp->value.intVal = 0;
                         break;
-                     }
-                  }
-                  if (!resolved && comma) {
-                     const char *fb = comma + 1;
-                     while (*fb == ' ' || *fb == '\t') fb++;
-                     static char fallbackBuf[512];
-                     int fbLen = end - fb;
-                     if (fbLen > 0 && fbLen < 512) {
-                        memcpy(fallbackBuf, fb, fbLen);
-                        fallbackBuf[fbLen] = '\0';
-                        char *e = fallbackBuf + strlen(fallbackBuf);
-                        while (e > fallbackBuf && (e[-1] == ' ' || e[-1] == '\t'))
-                           *--e = '\0';
-                        resolved = fallbackBuf;
-                     }
-                  }
-
-                  if (resolved) {
-                     /* Handle linear-gradient on background-color:
-                      * extract a solid color from the gradient stops.
-                      * Skipped for background-clip: text (see
-                      * propsHaveBackgroundClipText). */
-                     if (p->name == CSS_PROPERTY_BACKGROUND_COLOR &&
-                         strstr(resolved, "gradient(")) {
-                        if (clipText)
-                           continue; /* leave unresolved: no background */
-                        int32_t col;
-                        if (extractGradientColor (resolved, &col)) {
-                           p->type = CSS_TYPE_COLOR;
-                           p->value.intVal = col;
-                           _MSG("StyleEngine: gradient -> solid color 0x%x\n",
-                                col);
-                        }
-                        continue; /* gradient handled or skipped */
-                     }
-                     CssPropertyName propName = (CssPropertyName) p->name;
-                     const char *propStr = CssParser::propertyNameString(propName);
-                     if (propStr) {
-                        /* For shorthand marker, use "background" as the property */
-                        Dstr *decl = dStr_new(propStr);
-                        dStr_append(decl, ": ");
-                        dStr_append(decl, resolved);
-                        CssPropertyList tmpProps(true);
-                        CssPropertyList tmpImportant(true);
-                        CssParser::parseDeclarationBlock(baseUrl, decl->str,
-                                                          (int)decl->len, &tmpProps,
-                                                          &tmpImportant);
-                        dStr_free(decl, true);
-                        /* Find and copy the resolved property.
-                         * Note: props does not own its strings (they point
-                         * into the CSS rules), so we must NOT free the old
-                         * value here — just overwrite it. */
-                        for (int k = 0; k < tmpProps.size(); k++) {
-                           CssProperty *tp = tmpProps.getRef(k);
-                           if (tp->name == p->name) {
-                              p->type = tp->type;
-                              p->value = tp->value;
-                              tp->type = CSS_TYPE_UNUSED; /* prevent double-free */
-                              tp->value.intVal = 0;
-                              break;
-                           }
-                        }
                      }
                   }
                }
             }
+            dFree (resolvedAlloc);
          } else if (p->name == CSS_PROPERTY_BACKGROUND_COLOR &&
                     strstr (v, "gradient(")) {
             /* Gradient notation with embedded var() references, e.g.
