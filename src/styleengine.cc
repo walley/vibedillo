@@ -2044,6 +2044,13 @@ static bool propsHaveBackgroundClipText (CssPropertyList *props)
 }
 
 void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
+   /* Free the resolved strings of the previous element; its apply()
+    * has already consumed them (see resolvedVarStrings in
+    * styleengine.hh). */
+   for (int k = 0; k < resolvedVarStrings.size (); k++)
+      dFree (resolvedVarStrings.get (k));
+   resolvedVarStrings.setSize (0);
+
    /* Build the complete variable map: inherited from parent + current */
    Dstr *allVars = dStr_new("");
 
@@ -2123,6 +2130,28 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
          _MSG("StyleEngine: grid value '%s' -> '%s'\n",
               p->value.strVal, resolvedGrid);
          p->value.strVal = resolvedGrid;
+         resolvedVarStrings.increase ();
+         resolvedVarStrings.set (resolvedVarStrings.size () - 1,
+                                 resolvedGrid);
+         continue;
+      }
+      if (p->type == CSS_TYPE_VAR && p->value.strVal &&
+          strstr (p->value.strVal, "calc(") &&
+          strstr (p->value.strVal, "var(")) {
+         /* calc() with embedded var() references, e.g.
+          * "calc(var(--base-size-4) * -1)" used all over github.com.
+          * Substitute the variables so evalCalcLength() in apply()
+          * sees a plain expression. Unresolvable references are kept
+          * as-is by resolveEmbeddedVars() and will be rejected by
+          * evalCalcLength() with a warning, as before. */
+         char *resolvedCalc = resolveEmbeddedVars (p->value.strVal,
+                                                   &varNames, &varValues);
+         _MSG("StyleEngine: calc '%s' -> '%s'\n",
+              p->value.strVal, resolvedCalc);
+         p->value.strVal = resolvedCalc;
+         resolvedVarStrings.increase ();
+         resolvedVarStrings.set (resolvedVarStrings.size () - 1,
+                                 resolvedCalc);
          continue;
       }
       if (p->type == CSS_TYPE_VAR && p->value.strVal) {
@@ -2177,6 +2206,19 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
                      if (tp->name == p->name) {
                         p->type = tp->type;
                         p->value = tp->value;
+                        if (tp->type == CSS_TYPE_STRING ||
+                            tp->type == CSS_TYPE_SYMBOL ||
+                            tp->type == CSS_TYPE_URI ||
+                            tp->type == CSS_TYPE_GRID_VALUE ||
+                            tp->type == CSS_TYPE_VAR) {
+                           /* The string's ownership moves from
+                            * tmpProps to the resolved-strings list
+                            * (props does not own its strings). */
+                           resolvedVarStrings.increase ();
+                           resolvedVarStrings.set (
+                              resolvedVarStrings.size () - 1,
+                              tp->value.strVal);
+                        }
                         tp->type = CSS_TYPE_UNUSED; /* prevent double-free */
                         tp->value.intVal = 0;
                         break;

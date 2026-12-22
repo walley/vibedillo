@@ -55,6 +55,12 @@ class StyleEngine {
       float dpmm;
       float zoom;
       DilloUrl *pageUrl, *baseUrl;
+      /* Strings produced by var() resolution (grid values, calc()
+       * expressions, re-parsed declarations) and assigned into the
+       * per-element property list, which does not own its strings.
+       * Freed at the start of the next resolveCssVariables() call,
+       * i.e. after the previous element's apply() has consumed them. */
+      lout::misc::SimpleVector <char *> resolvedVarStrings;
 
       void stackPush ();
       void stackPop ();
