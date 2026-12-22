@@ -95,6 +95,26 @@ void CssPropertyList::apply (CssPropertyList *props) {
            getRef (i)->type == CSS_TYPE_VAR))
          value.strVal = dStrdup(value.strVal);
 
+      if (getRef (i)->name == CSS_PROPERTY_CUSTOM &&
+          getRef (i)->type == CSS_TYPE_STRING) {
+         /* Custom properties (--*) from different rules must all
+          * survive the cascade: they share the single
+          * CSS_PROPERTY_CUSTOM name, but each --name cascades
+          * independently (CSS Custom Properties spec). Appending a
+          * separate entry instead of overwriting lets
+          * StyleEngine::resolveCssVariables() merge all of them; its
+          * var() lookup prefers the LAST occurrence, so rules applied
+          * later (higher specificity / later in order, inline styles,
+          * !important) win, matching the cascade order of normal
+          * properties. */
+         props->increase ();
+         CssProperty *np = props->getRef (props->size () - 1);
+         np->name = CSS_PROPERTY_CUSTOM;
+         np->type = CSS_TYPE_STRING;
+         np->value = value;
+         continue;
+      }
+
       props->set ((CssPropertyName) getRef (i)->name,
                   (CssValueType) getRef (i)->type,
                   value);

@@ -1886,7 +1886,11 @@ static char *resolveVarRecursive (const char *v,
    memcpy (nameBuf, start, nameLen);
    nameBuf[nameLen] = '\0';
 
-   for (int k = 0; k < varNames->size (); k++) {
+   /* Search from the END: custom property entries are appended in
+    * cascade order (ascending specificity, then source order; inline
+    * styles and !important come last), so the LAST occurrence of a
+    * name is the winning declaration. */
+   for (int k = varNames->size () - 1; k >= 0; k--) {
       if (strcmp (varNames->get (k)->str, nameBuf) == 0) {
          /* Found: the value itself may reference further variables. */
          return resolveVarRecursive (varValues->get (k)->str,
@@ -1956,7 +1960,9 @@ static char *resolveEmbeddedVars (const char *in,
          char nameBuf[256];
          memcpy (nameBuf, nameStart, nameLen);
          nameBuf[nameLen] = '\0';
-         for (int k = 0; k < varNames->size (); k++) {
+         /* Last occurrence wins: entries are appended in cascade
+          * order (see resolveVarRecursive). */
+         for (int k = varNames->size () - 1; k >= 0; k--) {
             if (strcmp (varNames->get (k)->str, nameBuf) == 0) {
                resolved = varValues->get (k)->str;
                break;
@@ -2093,6 +2099,14 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
       while (*pt) {
          const char *nl1 = strchr(pt, '\n');
          if (!nl1) break;
+         if (nl1 == pt) {
+            /* Empty line (can appear where an inherited variable
+             * block meets the element's own entries): skip it so the
+             * name/value pairing of the following entries stays
+             * aligned. */
+            pt++;
+            continue;
+         }
          const char *nl2 = strchr(nl1 + 1, '\n');
          if (!nl2) nl2 = pt + strlen(pt);
          int nameLen = nl1 - pt;
