@@ -2234,7 +2234,10 @@ bool CssParser::parseAttributeSelector (CssSimpleSelector *selector)
       }
 
       nextToken ();
-      if (ttype == CSS_TK_SYMBOL || ttype == CSS_TK_STRING) {
+      /* Accept symbols, strings AND numeric values: [data-x=1],
+       * [tabindex=0] etc. are common in real-world CSS (github.com). */
+      if (ttype == CSS_TK_SYMBOL || ttype == CSS_TK_STRING ||
+          ttype == CSS_TK_DECINT || ttype == CSS_TK_FLOAT) {
          value = dStrdup (tval);
          nextToken ();
       } else {

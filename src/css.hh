@@ -440,13 +440,16 @@ class CssSimpleSelector {
       char *pseudo, *id;
       lout::misc::SimpleVector <char *> klass;
 
-      // Attribute selector ([attr], [attr=v], [attr~=v], [attr|=v],
-      // [attr^=v], [attr$=v], [attr*=v]). Only "class" and "id" can
-      // currently be matched, since only these attributes are stored
-      // in the DoctreeNode.
-      char *attrName;
-      int attrOp;
-      char *attrValue;
+      // Attribute selectors ([attr], [attr=v], [attr~=v], [attr|=v],
+      // [attr^=v], [attr$=v], [attr*=v]). A simple selector may carry
+      // SEVERAL attribute selectors (e.g. [data-a=b][data-c=d], used
+      // heavily by github.com theme files); ALL of them must match.
+      // (Previously only the last one was kept, which made e.g.
+      // [data-color-mode=dark][data-dark-theme=dark] match any element
+      // with data-dark-theme=dark regardless of data-color-mode.)
+      lout::misc::SimpleVector <char *> attrNames;
+      lout::misc::SimpleVector <int> attrOps;
+      lout::misc::SimpleVector <char *> attrValues;
 
    public:
       enum {

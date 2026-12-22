@@ -265,9 +265,6 @@ CssSimpleSelector::CssSimpleSelector () {
    element = ELEMENT_ANY;
    id = NULL;
    pseudo = NULL;
-   attrName = NULL;
-   attrOp = ATTR_OP_NONE;
-   attrValue = NULL;
 }
 
 CssSimpleSelector::~CssSimpleSelector () {
@@ -275,8 +272,10 @@ CssSimpleSelector::~CssSimpleSelector () {
       dFree (klass.get (i));
    dFree (id);
    dFree (pseudo);
-   dFree (attrName);
-   dFree (attrValue);
+   for (int i = 0; i < attrNames.size (); i++) {
+      dFree (attrNames.get (i));
+      dFree (attrValues.get (i));
+   }
 }
 
 void CssSimpleSelector::setSelect (SelectType t, const char *v) {
@@ -300,9 +299,14 @@ void CssSimpleSelector::setSelect (SelectType t, const char *v) {
 
 void CssSimpleSelector::setAttribute (const char *name, int op,
                                       const char *value) {
-   attrName = dStrdup (name);
-   attrOp = op;
-   attrValue = value ? dStrdup (value) : NULL;
+   /* Append: a simple selector may have several attribute selectors,
+    * all of which must match (CSS 2.1 compound selectors). */
+   attrNames.increase ();
+   attrNames.set (attrNames.size () - 1, dStrdup (name));
+   attrOps.increase ();
+   attrOps.set (attrOps.size () - 1, op);
+   attrValues.increase ();
+   attrValues.set (attrValues.size () - 1, value ? dStrdup (value) : NULL);
 }
 
 /**
@@ -345,9 +349,14 @@ bool CssSimpleSelector::match (const DoctreeNode *n) {
          return false;
    }
 
-   if (attrName != NULL) {
-      // Only "class" and "id" are stored in the DoctreeNode; other
-      // attributes cannot be matched (yet).
+   /* Attribute selectors: ALL of them must match (compound selectors
+    * like [data-a=b][data-c=d]). "class" and "id" are matched against
+    * the dedicated DoctreeNode fields, other attributes against the
+    * stored attrs list. */
+   for (int a = 0; a < attrNames.size (); a++) {
+      const char *attrName = attrNames.get (a);
+      int attrOp = attrOps.get (a);
+      const char *attrValue = attrValues.get (a);
       const char *attrVal = NULL;
       char *classStr = NULL;
       if (dStrAsciiCasecmp (attrName, "class") == 0) {
@@ -460,8 +469,10 @@ int CssSimpleSelector::specificity () {
    if (id)
       spec += 1 << 20;
    spec += klass.size() << 10;
-   if (pseudo || attrName)
+   if (pseudo)
       spec += 1 << 10;
+   /* Each attribute selector counts as class-level specificity. */
+   spec += attrNames.size () << 10;
    if (element != ELEMENT_ANY)
       spec += 1;
 
@@ -474,6 +485,9 @@ void CssSimpleSelector::print () {
    fprintf (stderr, "class ");
    for (int i = 0; i < klass.size (); i++)
       fprintf (stderr, ".%s", klass.get (i));
+   for (int i = 0; i < attrNames.size (); i++)
+      fprintf (stderr, "[%s=%s]", attrNames.get (i),
+               attrValues.get (i) ? attrValues.get (i) : "");
 }
 
 CssRule::CssRule (CssSelector *selector, CssPropertyList *props, int pos) {
