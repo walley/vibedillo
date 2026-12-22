@@ -225,6 +225,8 @@ public:  //BUG: for now everything is public
    int Start_Ofs;
    char *content_type, *charset;
    bool stop_parser;
+   int templateDepth; /**< >0 while inside <template>; its content is
+                       *   inert per HTML5 and must not be rendered */
 
    size_t CurrOfs, OldOfs, OldLine;
 

@@ -104,6 +104,36 @@ vibedillo-3.3.4 [Dec 20, 2026]
   above, github.com now renders its server-rendered page (header,
   hero, signup button) like browsers with JavaScript disabled
   Patches: AI (walley)
++- CSS calc(): mixed percentage + length expressions such as
+  calc(100% - 296px) are now supported. The evaluator reduces any
+  valid calc() to "percentage * base + absolute px"; for width-based
+  properties (width, margins, paddings, left/right, gaps, flex-basis)
+  the percentage is resolved against the estimated containing block
+  width at style time, and grid track sizes (e.g. minmax(0,
+  calc(100% - 296px - 24px)) from github.com's .Layout) keep their
+  components in the track and resolve at layout time against the grid
+  container width. Also fixes flex-basis calc() being unreachable
+  (values starting with calc() were stored as unresolved var strings
+  and skipped) and estimateAvailWidth() now caps by ancestor width.
+  Patches: AI (walley)
++- CSS grid auto-placement: items with a definite grid-column but
+  automatic row now share rows per the CSS spec placement cursor
+  (previously the row cursor advanced past each placed item
+  unconditionally, pushing github.com's .Layout-main below
+  .Layout-sidebar instead of beside it). Together with the calc()
+  track support this renders the github.com profile two-column
+  layout (sidebar + main) like browsers with JavaScript disabled.
+  Patches: AI (walley)
++- CSS media queries: Media Queries Level 4 range syntax
+  ((width>=768px), (width<=X), (width=X)) with calc() values,
+  evaluated against the viewport; colon syntax unchanged. Unblocks
+  github.com desktop layout rules expressed with range syntax.
+  Patches: AI (walley)
++- CSS tokenizer: a standalone '-' inside calc() expressions is kept
+  as an operator token instead of being dropped, so grid/calc values
+  keep their operators (negative numbers, --custom properties and
+  -webkit identifiers unchanged).
+  Patches: AI (walley)
 
 vibedillo-3.3.3 [Nov 30, 2026]
 

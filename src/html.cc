@@ -565,6 +565,7 @@ DilloHtml::DilloHtml(BrowserWindow *p_bw, const DilloUrl *url,
    a_Misc_parse_content_type(content_type, NULL, NULL, &charset);
 
    stop_parser = false;
+   templateDepth = 0;
 
    CurrOfs = OldOfs = 0;
    OldLine = 1;
@@ -4640,6 +4641,9 @@ static void Html_grid_parse_size(DilloHtml *html, const char **pp,
    t->minLen = t->maxLen = LENGTH_AUTO;
    t->fr = 0;
    t->minContent = t->maxContent = t->isAuto = false;
+   t->minCalc = t->maxCalc = false;
+   t->minCalcPer = t->maxCalcPer = 0;
+   t->minCalcAbs = t->maxCalcAbs = 0;
 
    while (*p == ' ' || *p == ',')
       p++;
@@ -4654,7 +4658,61 @@ static void Html_grid_parse_size(DilloHtml *html, const char **pp,
       t->minContent = true;
    else if (dStrAsciiCasecmp(word, "max-content") == 0)
       t->maxContent = true;
-   else {
+   else if (dStrAsciiCasecmp(word, "calc") == 0 && *p == '(') {
+      /* calc() track size, e.g. minmax(0, calc(100% - 296px - 16px))
+       * from github.com's .Layout grid. Capture the balanced
+       * parenthesized expression and evaluate it into percentage +
+       * absolute components. */
+      const char *start = ++p;   /* skip '(' */
+      int depth = 1;
+      while (*p && depth > 0) {
+         if (*p == '(')
+            depth++;
+         else if (*p == ')')
+            depth--;
+         if (depth > 0)
+            p++;
+      }
+      int len = (int)(p - start);
+      if (depth == 0 && len > 0 && len < 512) {
+         char expr[512];
+         memcpy(expr, start, len);
+         expr[len] = '\0';
+         double calPer, calAbs;
+         if (html->styleEngine->evalCalcComponents(expr, html->style()->font,
+                                                   &calPer, &calAbs)) {
+            if (calPer == 0.0) {
+               CssLength cl = CSS_CREATE_LENGTH ((float) calAbs,
+                                                 CSS_LENGTH_TYPE_PX);
+               Length l;
+               if (html->styleEngine->computeLength (&l, cl,
+                                                     html->style()->font))
+                  t->minLen = t->maxLen = l;
+            } else if (calAbs == 0.0) {
+               t->minLen = t->maxLen = createPerLength (calPer);
+            } else {
+               /* Mixed percentage + absolute: a dw Length cannot
+                * represent the combination, so store the components in
+                * the track and resolve them at layout time against the
+                * grid container width (dw::Table::resolveGridTrackBound).
+                * The absolute component is scaled by the zoom factor,
+                * matching what computeLength() does for plain lengths. */
+               float zoom = html->styleEngine->getZoom ();
+               t->minCalc = t->maxCalc = true;
+               t->minCalcPer = t->maxCalcPer = calPer;
+               t->minCalcAbs = t->maxCalcAbs = (int) (calAbs * zoom);
+               _MSG ("grid: calc track '%s' -> per=%.4f abs=%dpx\n",
+                     expr, calPer, t->minCalcAbs);
+            }
+         } else
+            _MSG_WARN ("grid: ignoring unsupported calc() track '%s'\n",
+                       expr);
+      }
+      if (*p == ')')
+         p++;
+      *pp = p;
+      return;
+   } else {
       char *end;
       double v = strtod(word, &end);
       if (end == word)
@@ -4743,6 +4801,9 @@ static void Html_grid_parse_track(DilloHtml *html, const char **pp,
    int autoWidth, int gapPx)
 {
    const char *p = *pp;
+   const char *trackStart = p; /* where this track begins, for the
+                                 * plain-size re-parse below (multi-token
+                                 * constructs like calc(...) need it) */
    char word[64];
 
    if (*p == '[') {
@@ -4865,9 +4926,15 @@ static void Html_grid_parse_track(DilloHtml *html, const char **pp,
          t.minLen = a.minLen;
          t.minContent = a.minContent;
          t.isAuto = a.isAuto;
+         t.minCalc = a.minCalc;
+         t.minCalcPer = a.minCalcPer;
+         t.minCalcAbs = a.minCalcAbs;
          t.fr = b.fr;
          t.maxLen = b.maxLen;
          t.maxContent = b.maxContent;
+         t.maxCalc = b.maxCalc;
+         t.maxCalcPer = b.maxCalcPer;
+         t.maxCalcAbs = b.maxCalcAbs;
          tracks->increase();
          tracks->setLast(t);
          *pp = p;
@@ -4875,15 +4942,18 @@ static void Html_grid_parse_track(DilloHtml *html, const char **pp,
       return;
    }
 
-   /* plain track size; re-parse from the word. Skip empty words (a
-    * delimiter the word scanner could not consume, e.g. '('): adding a
-    * bogus track for them made the repeat() loop above spin forever. */
+   /* plain track size; re-parse from the track start so that
+    * multi-token constructs like calc(100% - 20px) are seen whole.
+    * Skip empty words (a delimiter the word scanner could not consume,
+    * e.g. '('): adding a bogus track for them made the repeat() loop
+    * above spin forever. */
    if (word[0]) {
       GridTrack t;
-      const char *wp = word;
+      const char *wp = trackStart;
       Html_grid_parse_size(html, &wp, &t);
       tracks->increase();
       tracks->setLast(t);
+      *pp = wp;
    }
 }
 
@@ -5022,6 +5092,10 @@ static void Html_grid_item_area(DilloHtml *html, DilloHtmlState *st,
       /* fully auto: place at the cursor, scanning forward */
       r = st->grid_auto_row;
       c = st->grid_auto_col;
+      if (c + cspan > ncols) { /* wrap before scanning */
+         c = 0;
+         r++;
+      }
       while (!Html_grid_area_free(st, c, r, cspan, rspan)) {
          c++;
          if (c + cspan > ncols) {
@@ -5041,12 +5115,22 @@ static void Html_grid_item_area(DilloHtml *html, DilloHtmlState *st,
       while (!Html_grid_area_free(st, c, r, cspan, rspan))
          c++;
    } else if (r < 0) {
-      /* column given, row auto */
+      /* column given, row auto. Per the CSS grid auto-placement
+       * algorithm the cursor keeps its row unless the item's column
+       * start is before the cursor's previous column position (then
+       * it wraps to the next row); the row is then scanned forward
+       * until the item fits, and the cursor's column is left at the
+       * item's column start. Previously the row cursor advanced past
+       * the placed item unconditionally, which pushed e.g. github.com's
+       * .Layout-main (grid-column: 2/span 2) into the row below
+       * .Layout-sidebar (grid-column: 1) instead of beside it. */
+      if (c < st->grid_auto_col)
+         st->grid_auto_row++;
       r = st->grid_auto_row;
       while (!Html_grid_area_free(st, c, r, cspan, rspan))
          r++;
-      st->grid_auto_row = r + rspan;
-      st->grid_auto_col = 0;
+      st->grid_auto_row = r;
+      st->grid_auto_col = c;
    } else {
       /* both given; if occupied, scan forward */
       while (!Html_grid_area_free(st, c, r, cspan, rspan)) {
@@ -5063,6 +5147,15 @@ static void Html_grid_item_area(DilloHtml *html, DilloHtmlState *st,
    *cs = cspan;
    *row = r;
    *rs = rspan;
+   {
+      char *label = a_Html_widget_label (html);
+      _MSG ("grid: item place %s col=%d/%d row=%d/%d (gridColumn='%s' "
+            "gridRow='%s' tracks=%d)\n", label, c, cspan, r, rspan,
+            style->gridColumn ? style->gridColumn : "-",
+            style->gridRow ? style->gridRow : "-",
+            st->grid_num_cols);
+      dFree (label);
+   }
 }
 
 /* Create the grid container: a dw::Table with the track columns. */
@@ -6082,6 +6175,35 @@ static void Html_callback(int Op, CacheClient_t *Client)
 }
 
 /**
+ * Check whether a complete tag token is <template...> or </template...>.
+ * Returns 1 for an open tag, 2 for a close tag, 0 otherwise.
+ * The token includes the leading '<' and the trailing '>'.
+ */
+static int Html_is_template_tag(const char *tag, int tagsize)
+{
+   int i = 1, close = 0;
+   char c;
+
+   if (tagsize < 2 || tag[0] != '<')
+      return 0;
+   if (tag[i] == '/') {
+      close = 1;
+      i++;
+   }
+   if (i + 8 > tagsize)
+      return 0;
+   if (dStrnAsciiCasecmp(tag + i, "template", 8) != 0)
+      return 0;
+   i += 8;
+   if (i >= tagsize)
+      return close ? 2 : 1;
+   c = tag[i];
+   if (c == '>' || c == '/' || dIsspace(c))
+      return close ? 2 : 1;
+   return 0;
+}
+
+/**
  * Here's where we parse the html and put it into the Textblock structure.
  * Return value: number of bytes parsed
  */
@@ -6124,7 +6246,8 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
       if (dIsspace(buf[buf_index])) {
          /* whitespace: group all available whitespace */
          while (++buf_index < bufsize && dIsspace(buf[buf_index])) ;
-         Html_process_space(html, buf + token_start, buf_index - token_start);
+         if (html->templateDepth == 0)
+            Html_process_space(html, buf + token_start, buf_index - token_start);
          token_start = buf_index;
 
       } else if (buf[buf_index] == '<' && buf_index + 1 < bufsize &&
@@ -6196,8 +6319,25 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
             }
             if (buf_index < bufsize) {
                buf_index++;
-               Html_process_tag(html, buf + token_start,
-                                buf_index - token_start);
+               /* <template> content is inert per HTML5: never dispatch
+                * it to the tag/word handlers. Only track nested
+                * <template> opens and </template> closes so the depth
+                * stays correct; everything else inside is skipped. */
+               int tt = Html_is_template_tag(buf + token_start,
+                                             buf_index - token_start);
+               if (tt == 1) {
+                  html->templateDepth++;
+                  _MSG("Html_write_raw: enter <template>, depth=%d\n",
+                       html->templateDepth);
+               } else if (tt == 2) {
+                  if (html->templateDepth > 0)
+                     html->templateDepth--;
+                  _MSG("Html_write_raw: leave </template>, depth=%d\n",
+                       html->templateDepth);
+               } else if (html->templateDepth == 0) {
+                  Html_process_tag(html, buf + token_start,
+                                   buf_index - token_start);
+               }
                token_start = buf_index;
             }
          }
@@ -6217,7 +6357,9 @@ static int Html_write_raw(DilloHtml *html, char *buf, int bufsize, int Eof)
          }
          if (buf_index < bufsize || Eof) {
             /* successfully found end of token */
-            if (buf_index < bufsize) {
+            if (html->templateDepth > 0) {
+               /* inside <template>: skip the word */
+            } else if (buf_index < bufsize) {
                ch = buf[buf_index];
                buf[buf_index] = 0;
                Html_process_word(html, buf + token_start,

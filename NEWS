@@ -50,6 +50,15 @@ Dec 2026:
   - HTML: rel=stylesheet links in the document body are loaded
     (github.com module stylesheets); github.com now renders its
     server-rendered page like browsers with JavaScript disabled
+  - CSS calc(): mixed percentage + length expressions
+    (calc(100% - 296px)) now resolve - against the containing block
+    width for width-based properties, and at layout time for grid
+    track sizes; flex-basis calc() fixed; grid auto-placement cursor
+    fixed so column-placed items share rows per the CSS spec. Together
+    these render github.com's two-column profile layout (sidebar +
+    main) like browsers with JavaScript disabled
+  - CSS media queries: Level 4 range syntax (width>=768px etc.) with
+    calc() values; tokenizer keeps standalone '-' operators in calc()
 
 Nov 2026:
 

@@ -481,9 +481,13 @@ extern const CssPropertyInfo Css_property_info[];
 
 namespace {
 
-/* Term kinds for the calc() evaluator: 0 = plain number, 1 = absolute
- * (px), 2 = percentage (stored as fraction, like createPerLength). */
-struct Term { double val; int kind; };
+/* Term kinds for the calc() evaluator: 0 = plain number, 1 = length.
+ * A length term is a linear combination of a percentage (fraction of
+ * the percentage base, resolved against the containing block) and an
+ * absolute px amount: any valid calc() expression reduces to
+ * per * base + abs, because calc() only allows +,- between lengths
+ * and *,/ with plain numbers. */
+struct Term { double num; double per; double abs; int kind; };
 
 /* Recursive-descent evaluator for the inner expression of calc(). */
 struct CalcParser {
@@ -506,14 +510,15 @@ struct CalcParser {
          Term rhs;
          if (!parseTerm (rhs, depth))
             return false;
-         if (lhs.kind == 2 && rhs.kind == 2) {
-            lhs.val = op == '+' ? lhs.val + rhs.val : lhs.val - rhs.val;
+         if (lhs.kind == 0 && rhs.kind == 0) {
+            lhs.num = op == '+' ? lhs.num + rhs.num : lhs.num - rhs.num;
          } else if (lhs.kind == 1 && rhs.kind == 1) {
-            lhs.val = op == '+' ? lhs.val + rhs.val : lhs.val - rhs.val;
-         } else if (lhs.kind == 0 && rhs.kind == 0) {
-            lhs.val = op == '+' ? lhs.val + rhs.val : lhs.val - rhs.val;
+            /* length + length: combine the percentage and absolute
+             * components (this is what allows e.g. calc(100% - 20px)) */
+            lhs.per = op == '+' ? lhs.per + rhs.per : lhs.per - rhs.per;
+            lhs.abs = op == '+' ? lhs.abs + rhs.abs : lhs.abs - rhs.abs;
          } else
-            return false; /* cannot mix percentage and absolute */
+            return false; /* cannot add a number to a length */
       }
       out = lhs;
       return true;
@@ -533,16 +538,26 @@ struct CalcParser {
          if (!parseFactor (rhs, depth))
             return false;
          if (op == '*') {
-            if (lhs.kind == 0 && rhs.kind == 2) { lhs.kind = 2; lhs.val *= rhs.val; }
-            else if (lhs.kind == 2 && rhs.kind == 0) { lhs.val *= rhs.val; }
-            else if (lhs.kind == 0 && rhs.kind == 1) { lhs.kind = 1; lhs.val *= rhs.val; }
-            else if (lhs.kind == 1 && rhs.kind == 0) { lhs.val *= rhs.val; }
-            else if (lhs.kind == 0 && rhs.kind == 0) { lhs.val *= rhs.val; }
-            else return false;
+            if (lhs.kind == 0 && rhs.kind == 0) {
+               lhs.num *= rhs.num;
+            } else if (lhs.kind == 0 && rhs.kind == 1) {
+               lhs.kind = 1;
+               lhs.per = lhs.num * rhs.per;
+               lhs.abs = lhs.num * rhs.abs;
+            } else if (lhs.kind == 1 && rhs.kind == 0) {
+               lhs.per *= rhs.num;
+               lhs.abs *= rhs.num;
+            } else
+               return false; /* length * length */
          } else {
-            if (rhs.kind != 0 || rhs.val == 0.0)
+            if (rhs.kind != 0 || rhs.num == 0.0)
                return false;
-            lhs.val /= rhs.val;
+            if (lhs.kind == 0)
+               lhs.num /= rhs.num;
+            else {
+               lhs.per /= rhs.num;
+               lhs.abs /= rhs.num;
+            }
          }
       }
       out = lhs;
@@ -567,7 +582,9 @@ struct CalcParser {
          cur++;
          if (!parseFactor (out, depth + 1))
             return false;
-         out.val = -out.val;
+         out.num = -out.num;
+         out.per = -out.per;
+         out.abs = -out.abs;
          return true;
       }
       if (*cur == '+') {
@@ -584,29 +601,30 @@ struct CalcParser {
              *cur != '*' && *cur != '/' && *cur != ')')
          cur++;
       int ulen = (int)(cur - u);
-      out.val = v;
+      out.num = out.per = out.abs = 0;
       out.kind = 0;
       if (ulen == 1 && u[0] == '%') {
-         out.kind = 2;
-         out.val = v / 100.0;
+         out.kind = 1;
+         out.per = v / 100.0;
       } else if (ulen == 0) {
          out.kind = 0;
+         out.num = v;
       } else if (ulen == 2 && dStrnAsciiCasecmp (u, "px", 2) == 0) {
-         out.kind = 1;
+         out.kind = 1; out.abs = v;
       } else if (ulen == 2 && dStrnAsciiCasecmp (u, "em", 2) == 0) {
-         out.kind = 1; out.val = v * font->size;
+         out.kind = 1; out.abs = v * font->size;
       } else if (ulen == 2 && dStrnAsciiCasecmp (u, "ex", 2) == 0) {
-         out.kind = 1; out.val = v * font->xHeight;
+         out.kind = 1; out.abs = v * font->xHeight;
       } else if (ulen == 2 && dStrnAsciiCasecmp (u, "ch", 2) == 0) {
-         out.kind = 1; out.val = v * font->zeroWidth;
+         out.kind = 1; out.abs = v * font->zeroWidth;
       } else if (ulen == 3 && dStrnAsciiCasecmp (u, "rem", 3) == 0) {
-         out.kind = 1; out.val = v * rootFontSize;
+         out.kind = 1; out.abs = v * rootFontSize;
       } else if (ulen == 2 && dStrnAsciiCasecmp (u, "pt", 2) == 0) {
-         out.kind = 1; out.val = v * 96.0 / 72.0;
+         out.kind = 1; out.abs = v * 96.0 / 72.0;
       } else if (ulen == 2 && dStrnAsciiCasecmp (u, "vw", 2) == 0) {
-         out.kind = 1; out.val = v * 10.24;  /* approx: 1024px viewport */
+         out.kind = 1; out.abs = v * 10.24;  /* approx: 1024px viewport */
       } else if (ulen == 2 && dStrnAsciiCasecmp (u, "vh", 2) == 0) {
-         out.kind = 1; out.val = v * 7.68;   /* approx: 768px viewport */
+         out.kind = 1; out.abs = v * 7.68;   /* approx: 768px viewport */
       } else {
          return false;
       }
@@ -618,35 +636,96 @@ struct CalcParser {
 
 /**
  * \brief Evaluate the inner expression of a calc() function (without the
- * surrounding "calc(" and ")").
+ * surrounding "calc(" and ")") into a percentage component and an
+ * absolute px component.
  *
- * The result is a percentage if all terms are percentages or numbers,
- * or an absolute pixel length if all terms are absolute.  Mixing
- * percentages with absolute lengths cannot be represented by CssLength
- * and is rejected; the caller then ignores the declaration (a browser
- * must not abort on bad CSS).
+ * Any valid calc() length expression is a linear combination
+ * "per * base + abs" (see struct Term), so the result is returned as
+ * two components: *perOut is the fraction of the percentage base (e.g.
+ * 1.0 for "100%") and *absOut the absolute px amount. Either may be
+ * zero; both zero is a valid zero length. Returns false when the
+ * expression is not a valid length calculation (plain number, unknown
+ * unit, unsupported functions such as min()/max()).
  */
-static bool evalCalcLength (const char *expr, Font *font, double rootFontSize,
-                            CssLength *result)
+static bool evalCalcComponentsRaw (const char *expr, Font *font,
+                                   double rootFontSize,
+                                   double *perOut, double *absOut)
 {
    CalcParser p;
    p.cur = expr;
    p.font = font;
    p.rootFontSize = rootFontSize;
    Term t;
-   t.val = 0; t.kind = 0;
+   t.num = t.per = t.abs = 0; t.kind = 0;
    if (!p.parseExpr (t, 0))
       return false;
    p.skipWs ();
    if (*p.cur != '\0' && *p.cur != ')')
       return false;
-   if (t.kind == 2)
-      *result = CSS_CREATE_LENGTH ((float) t.val, CSS_LENGTH_TYPE_PERCENTAGE);
-   else if (t.kind == 1)
-      *result = CSS_CREATE_LENGTH ((float) t.val, CSS_LENGTH_TYPE_PX);
-   else
+   if (t.kind == 0)
       return false; /* plain number: not a length */
+   *perOut = t.per;
+   *absOut = t.abs;
    return true;
+}
+
+/**
+ * \brief True when a percentage length in this property resolves
+ * against the containing block's inline size (width).
+ *
+ * Per CSS, all percentage margins and paddings, width/inline-size and
+ * their min/max variants, left/right (and inline inset) offsets,
+ * text-indent and column gaps resolve against the containing block
+ * width, so a mixed calc() (percentage + absolute) can be resolved at
+ * apply time against the estimated available width. Percentages of
+ * height-based properties (height, top, bottom, row-gap, font-size,
+ * line-height) resolve against other bases that are unknown at parse
+ * time; mixed calc() values keep the old drop-with-warning behavior
+ * for them.
+ */
+static bool calcPercentBaseIsWidth (CssPropertyName name)
+{
+   switch (name) {
+      case CSS_PROPERTY_WIDTH:
+      case CSS_PROPERTY_MIN_WIDTH:
+      case CSS_PROPERTY_MAX_WIDTH:
+      case CSS_PROPERTY_INLINE_SIZE:
+      case CSS_PROPERTY_MIN_INLINE_SIZE:
+      case CSS_PROPERTY_MAX_INLINE_SIZE:
+      case CSS_PROPERTY_MARGIN_TOP:
+      case CSS_PROPERTY_MARGIN_BOTTOM:
+      case CSS_PROPERTY_MARGIN_LEFT:
+      case CSS_PROPERTY_MARGIN_RIGHT:
+      case CSS_PROPERTY_MARGIN_INLINE:
+      case CSS_PROPERTY_MARGIN_INLINE_START:
+      case CSS_PROPERTY_MARGIN_INLINE_END:
+      case CSS_PROPERTY_MARGIN_BLOCK:
+      case CSS_PROPERTY_MARGIN_BLOCK_START:
+      case CSS_PROPERTY_MARGIN_BLOCK_END:
+      case CSS_PROPERTY_PADDING_TOP:
+      case CSS_PROPERTY_PADDING_BOTTOM:
+      case CSS_PROPERTY_PADDING_LEFT:
+      case CSS_PROPERTY_PADDING_RIGHT:
+      case CSS_PROPERTY_PADDING_INLINE:
+      case CSS_PROPERTY_PADDING_INLINE_START:
+      case CSS_PROPERTY_PADDING_INLINE_END:
+      case CSS_PROPERTY_PADDING_BLOCK:
+      case CSS_PROPERTY_PADDING_BLOCK_START:
+      case CSS_PROPERTY_PADDING_BLOCK_END:
+      case CSS_PROPERTY_LEFT:
+      case CSS_PROPERTY_RIGHT:
+      case CSS_PROPERTY_INSET:
+      case CSS_PROPERTY_INSET_INLINE:
+      case CSS_PROPERTY_INSET_INLINE_START:
+      case CSS_PROPERTY_INSET_INLINE_END:
+      case CSS_PROPERTY_TEXT_INDENT:
+      case CSS_PROPERTY_COLUMN_GAP:
+      case CSS_PROPERTY_GRID_COLUMN_GAP:
+      case CSS_PROPERTY_GAP:
+         return true;
+      default:
+         return false;
+   }
 }
 
 /**
@@ -918,19 +997,44 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
              CssValueType vt = Css_property_info[p->name].type[0];
              if (vt == CSS_TYPE_LENGTH || vt == CSS_TYPE_LENGTH_PERCENTAGE ||
                  vt == CSS_TYPE_SIGNED_LENGTH) {
-                double rootSize = attrs->font->size;
-                if (stack->size() >= 2 && stack->getRef (1)->style &&
-                    stack->getRef (1)->style->font)
-                   rootSize = stack->getRef (1)->style->font->size;
-                CssLength cl;
-                if (evalCalcLength (p->value.strVal + 4, attrs->font, rootSize,
-                                    &cl)) {
-                   p->value.lenVal = cl;
-                   p->type = cl.type == CSS_LENGTH_TYPE_PERCENTAGE ?
-                      CSS_TYPE_LENGTH_PERCENTAGE : CSS_TYPE_LENGTH;
+                const char *calcStr = p->value.strVal;
+                double calPer, calAbs;
+                if (evalCalcComponents (calcStr + 4, attrs->font,
+                                        &calPer, &calAbs)) {
+                   if (calPer == 0.0) {
+                      p->value.lenVal = CSS_CREATE_LENGTH ((float) calAbs,
+                                                           CSS_LENGTH_TYPE_PX);
+                      p->type = CSS_TYPE_LENGTH;
+                   } else if (calAbs == 0.0) {
+                      p->value.lenVal = CSS_CREATE_LENGTH ((float) calPer,
+                                                       CSS_LENGTH_TYPE_PERCENTAGE);
+                      p->type = CSS_TYPE_LENGTH_PERCENTAGE;
+                   } else if (calcPercentBaseIsWidth ((CssPropertyName) p->name)) {
+                      /* Mixed percentage + absolute length, e.g.
+                       * calc(100% - 180px) as used all over github.com.
+                       * CssLength cannot represent the combination, so
+                       * resolve the percentage against the estimated
+                       * containing block width now and store an absolute
+                       * length. (Height-based properties keep the old
+                       * drop-with-warning behavior: their percentage
+                       * base, the containing block height, is unknown at
+                       * parse time.) */
+                      int base = estimateAvailWidth ();
+                      double px = calAbs + calPer * base / zoom;
+                      _MSG ("StyleEngine: mixed calc() '%s' -> %dpx "
+                            "(per=%.4f abs=%.1f base=%d)\n",
+                            calcStr, (int) px, calPer, calAbs, base);
+                      p->value.lenVal = CSS_CREATE_LENGTH ((float) px,
+                                                           CSS_LENGTH_TYPE_PX);
+                      p->type = CSS_TYPE_LENGTH;
+                   } else {
+                      _MSG_WARN ("StyleEngine: ignoring unsupported calc() '%s'\n",
+                                 calcStr);
+                      continue;
+                   }
                 } else {
                    _MSG_WARN ("StyleEngine: ignoring unsupported calc() '%s'\n",
-                              p->value.strVal);
+                              calcStr);
                    continue;
                 }
              } else
@@ -1192,28 +1296,37 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             } else if (dStrAsciiCasecmp (v, "content") == 0) {
                attrs->flexBasis = LENGTH_AUTO;
                attrs->flexBasisContent = true;
-            } else if (strchr (v, '%')) {
-               attrs->flexBasis = createPerLength (atof (v) / 100.0);
-               attrs->flexBasisContent = false;
             } else if (dStrnAsciiCasecmp (v, "calc", 4) == 0) {
-               double rootSize = attrs->font->size;
-               if (stack->size() >= 2 && stack->getRef (1)->style &&
-                   stack->getRef (1)->style->font)
-                  rootSize = stack->getRef (1)->style->font->size;
-               CssLength cl;
-               if (evalCalcLength (v + 4, attrs->font, rootSize, &cl) &&
-                   cl.type == CSS_LENGTH_TYPE_PX) {
-                  attrs->flexBasis =
-                     createAbsLength ((int) (CSS_LENGTH_VALUE (cl) * zoom));
-                  attrs->flexBasisContent = false;
-               } else if (evalCalcLength (v + 4, attrs->font, rootSize, &cl) &&
-                          cl.type == CSS_LENGTH_TYPE_PERCENTAGE) {
-                  attrs->flexBasis =
-                     createPerLength (CSS_LENGTH_VALUE (cl));
-                  attrs->flexBasisContent = false;
+               double calPer, calAbs;
+               if (evalCalcComponents (v + 4, attrs->font, &calPer, &calAbs)) {
+                  if (calPer == 0.0) {
+                     attrs->flexBasis =
+                        createAbsLength ((int) (calAbs * zoom));
+                     attrs->flexBasisContent = false;
+                  } else if (calAbs == 0.0) {
+                     attrs->flexBasis = createPerLength (calPer);
+                     attrs->flexBasisContent = false;
+                  } else {
+                     /* Mixed percentage + absolute, e.g.
+                      * flex: calc(25% + 1px): resolve the percentage
+                      * against the estimated flex container width (same
+                      * approach as the calc() handling in the property
+                      * loop above). */
+                     int base = estimateAvailWidth ();
+                     double px = calAbs + calPer * base / zoom;
+                     _MSG ("StyleEngine: mixed flex-basis calc() '%s' -> "
+                           "%dpx (per=%.4f abs=%.1f base=%d)\n",
+                           v, (int) px, calPer, calAbs, base);
+                     attrs->flexBasis =
+                        createAbsLength ((int) (px * zoom));
+                     attrs->flexBasisContent = false;
+                  }
                } else
                   _MSG_WARN ("StyleEngine: ignoring unsupported flex-basis "
                              "'%s'\n", v);
+            } else if (strchr (v, '%')) {
+               attrs->flexBasis = createPerLength (atof (v) / 100.0);
+               attrs->flexBasisContent = false;
             } else if (dIsdigit (v[0]) || v[0] == '.') {
                attrs->flexBasis =
                   createAbsLength ((int) (atof (v) * zoom));
@@ -1672,6 +1785,17 @@ bool StyleEngine::computeLength (dw::core::style::Length *dest,
    }
 
    return false;
+}
+
+bool StyleEngine::evalCalcComponents (const char *expr, Font *font,
+                                      double *perOut, double *absOut)
+{
+   /* Root font size for rem units, as in apply(). */
+   double rootSize = font->size;
+   if (stack->size () >= 2 && stack->getRef (1)->style &&
+       stack->getRef (1)->style->font)
+      rootSize = stack->getRef (1)->style->font->size;
+   return evalCalcComponentsRaw (expr, font, rootSize, perOut, absOut);
 }
 
 void StyleEngine::computeBorderWidth (int *dest, CssProperty *p,
@@ -2154,10 +2278,10 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
           strstr (p->value.strVal, "var(")) {
          /* calc() with embedded var() references, e.g.
           * "calc(var(--base-size-4) * -1)" used all over github.com.
-          * Substitute the variables so evalCalcLength() in apply()
+          * Substitute the variables so evalCalcComponents() in apply()
           * sees a plain expression. Unresolvable references are kept
           * as-is by resolveEmbeddedVars() and will be rejected by
-          * evalCalcLength() with a warning, as before. */
+          * evalCalcComponents() with a warning, as before. */
          char *resolvedCalc = resolveEmbeddedVars (p->value.strVal,
                                                    &varNames, &varValues);
          _MSG("StyleEngine: calc '%s' -> '%s'\n",
@@ -2489,6 +2613,12 @@ int StyleEngine::estimateAvailWidth ()
          continue;
       w -= s->margin.left + s->margin.right;
       w -= s->padding.left + s->padding.right;
+      /* an absolute width caps the content width (content-box) */
+      if (s->width != LENGTH_AUTO && isAbsLength (s->width)) {
+         int ww = absLengthVal (s->width);
+         if (w > ww)
+            w = ww;
+      }
       /* max-width caps the content width (content-box) */
       if (s->maxWidth != LENGTH_AUTO && isAbsLength (s->maxWidth)) {
          int mw = absLengthVal (s->maxWidth);

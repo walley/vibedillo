@@ -450,6 +450,8 @@ private:
    void actuallyCalcCellSizes (bool calcHeights);
    void calcGridColumnWidths (int totalWidth);
    int resolveGridTrackLen (core::style::Length l, int totalWidth);
+   int resolveGridTrackBound (const core::style::GridTrack *t, bool max,
+                              int totalWidth);
    void apportionRowSpan ();
 
    void forceCalcColumnExtremes ();

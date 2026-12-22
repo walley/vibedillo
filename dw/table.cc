@@ -673,6 +673,27 @@ int Table::resolveGridTrackLen (core::style::Length l, int totalWidth)
 }
 
 /**
+ * \brief Resolve one bound (min or max) of a grid track to pixels.
+ *
+ * Handles mixed calc() bounds (e.g. minmax(0, calc(100% - 296px))):
+ * when the track's minCalc/maxCalc flag is set, the bound is the stored
+ * absolute px amount plus the stored percentage fraction times the
+ * grid container width (totalWidth). Otherwise resolves the plain
+ * dw Length as resolveGridTrackLen() does.
+ */
+int Table::resolveGridTrackBound (const core::style::GridTrack *t, bool max,
+                                  int totalWidth)
+{
+   if (max ? t->maxCalc : t->minCalc) {
+      double per = max ? t->maxCalcPer : t->minCalcPer;
+      int abs = max ? t->maxCalcAbs : t->minCalcAbs;
+      int v = abs + (int) (per * totalWidth);
+      return v < 0 ? 0 : v;
+   }
+   return resolveGridTrackLen (max ? t->maxLen : t->minLen, totalWidth);
+}
+
+/**
  * \brief Calculate column widths from the grid tracks (CSS grid layout).
  *
  * Non-flexible tracks are resolved first (clamped to their min/max);
@@ -688,7 +709,8 @@ void Table::calcGridColumnWidths (int totalWidth)
    int fixed = 0;
 
    for (int col = 0; col < n; col++) {
-      GridTrack def = { LENGTH_AUTO, LENGTH_AUTO, 0, false, true, false };
+      GridTrack def = { LENGTH_AUTO, LENGTH_AUTO, 0, false, true, false,
+                        false, false, 0.0, 0.0, 0, 0 };
       GridTrack *t = col < (gridColTracks ? gridColTracks->size () : 0) ?
                      gridColTracks->getRef (col) : &def;
 
@@ -698,21 +720,23 @@ void Table::calcGridColumnWidths (int totalWidth)
          continue;
       }
 
+      bool hasMin = (t->minLen != LENGTH_AUTO || t->minCalc);
+      bool hasMax = (t->maxLen != LENGTH_AUTO || t->maxCalc);
+
       int w;
       if (t->minContent)
          w = colExtremes->getRef (col)->minWidthIntrinsic;
-      else if (t->maxContent || t->isAuto ||
-               (t->minLen == LENGTH_AUTO && t->maxLen == LENGTH_AUTO))
+      else if (t->maxContent || t->isAuto || (!hasMin && !hasMax))
          w = colExtremes->getRef (col)->maxWidth;
-      else if (t->maxLen != LENGTH_AUTO)
-         w = resolveGridTrackLen (t->maxLen, totalWidth);
+      else if (hasMax)
+         w = resolveGridTrackBound (t, true, totalWidth);
       else
-         w = resolveGridTrackLen (t->minLen, totalWidth);
+         w = resolveGridTrackBound (t, false, totalWidth);
 
-      if (t->minLen != LENGTH_AUTO && !t->minContent)
-         w = misc::max (w, resolveGridTrackLen (t->minLen, totalWidth));
-      if (t->maxLen != LENGTH_AUTO && !t->maxContent && !t->isAuto)
-         w = misc::min (w, resolveGridTrackLen (t->maxLen, totalWidth));
+      if (hasMin && !t->minContent)
+         w = misc::max (w, resolveGridTrackBound (t, false, totalWidth));
+      if (hasMax && !t->maxContent && !t->isAuto)
+         w = misc::min (w, resolveGridTrackBound (t, true, totalWidth));
       if (w < 0)
          w = 0;
 
@@ -729,8 +753,8 @@ void Table::calcGridColumnWidths (int totalWidth)
             continue;
          GridTrack *t = gridColTracks->getRef (col);
          int w = (int) (remaining * t->fr / totalFr);
-         if (t->minLen != LENGTH_AUTO && !t->minContent)
-            w = misc::max (w, resolveGridTrackLen (t->minLen, totalWidth));
+         if ((t->minLen != LENGTH_AUTO || t->minCalc) && !t->minContent)
+            w = misc::max (w, resolveGridTrackBound (t, false, totalWidth));
          if (w < 0)
             w = 0;
          colWidths->set (col, w);
