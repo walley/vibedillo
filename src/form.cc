@@ -1026,6 +1026,30 @@ void Html_tag_open_button(DilloHtml *html, const char *tag, int tagsize)
 
       bool owns_embed = true;
       if (a_Html_should_display(html)) {
+         DisplayType disp = html->style ()->display;
+         /* When CSS gives the button a container display (flex/grid),
+          * the display switch in Html_process_tag creates the container
+          * widget and the button's content flows into it -- exactly
+          * like <a> elements with button classes (GitHub's Sign in /
+          * Sign up / theme toggle). Adding the form-control Embed on
+          * top would double-render the button, and the Embed lands in
+          * an ancestor textblock (HT2TB ignores the flex context),
+          * stranding it as a stray box at the left edge. So in that
+          * case only register the control with the form (the Embed is
+          * owned by the form, never added to the widget tree -- same
+          * as the not-displayed branch below) and let the CSS
+          * container render the button. */
+         bool cssContainer =
+            disp == DISPLAY_FLEX || disp == DISPLAY_INLINE_FLEX ||
+            disp == DISPLAY_GRID || disp == DISPLAY_INLINE_GRID;
+         if (cssContainer) {
+            _MSG("Html_tag_open_button: display=%d is a CSS container, "
+                 "deferring rendering to the display switch\n", (int) disp);
+            Resource *resource = factory->createLabelButtonResource(value);
+            a_Html_set_resource_label (html, resource);
+            embed = new Embed(resource);
+            a_Html_set_widget_label (html, embed);
+         } else {
          /* We used to have Textblock (prefs.limit_text_width, ...) here,
           * but it caused 100% CPU usage.
           */
@@ -1041,6 +1065,7 @@ void Html_tag_open_button(DilloHtml *html, const char *tag, int tagsize)
          HT2TB(html)->addWidget (embed, html->backgroundStyle ());
          S_TOP(html)->textblock = html->dw = page;
          owns_embed = false;
+         }
       } else {
          /* Use simple button if not visible */
          Resource *resource = factory->createLabelButtonResource(value);
