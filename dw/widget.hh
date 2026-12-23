@@ -159,6 +159,15 @@ private:
    bool hovered;
    style::Style *hoverNormalStyle;
 
+   /**
+    * \brief Whether an ANCESTOR of this widget is currently :hover and
+    *    hover propagation has switched this widget to
+    *    style->ancestorHoverStyle (if any). While set, \em
+    *    hoverNormalStyle holds the original style (shared with \em
+    *    hovered -- whichever switch happened first saved it).
+    */
+   bool ancHovered;
+
    Flags flags;
 
    /**
@@ -403,6 +412,14 @@ protected:
    virtual bool motionNotifyImpl (EventMotion *event);
    virtual void enterNotifyImpl (EventCrossing *event);
    virtual void leaveNotifyImpl (EventCrossing *event);
+
+   /* CSS :hover style switching, including propagation to descendant
+    * widgets (see widget.cc). */
+   void setSelfHover (bool on);
+   void setAncestorHover (bool on);
+   void propagateAncestorHover (bool on);
+   void saveNormalStyleForHover ();
+   void restoreNormalStyleIfIdle ();
 
    inline char *addAnchor (const char* name)
    { return layout->addAnchor (this, name); }

@@ -772,6 +772,16 @@ public:
     * Not part of StyleAttrs, so it does not affect the style cache key. */
    Style *hoverStyle;
 
+   /* Style variant for the case that only ANCESTORS of the element are
+    * :hover (the element itself is not): computed with the ancestor
+    * chain marked, but not the element's own node. Used when hover
+    * propagation from an entered ancestor reaches this element's widget,
+    * so that e.g. ".container:hover .child" rules apply without also
+    * applying the child's own ".child:hover" rules. NULL if there are
+    * none. Not part of StyleAttrs, so it does not affect the style
+    * cache key. */
+   Style *ancestorHoverStyle;
+
    /* True when this style is part of a :hover pair (either the normal
     * or the hover variant). Set by setHoverStyle() on both members, so
     * it stays true regardless of which variant a widget currently
@@ -796,6 +806,17 @@ public:
       if (hoverStyle)
          hoverStyle->unref ();
       hoverStyle = s;
+      if (s) {
+         s->ref ();
+         hoverCapable = true;
+         s->hoverCapable = true;
+      }
+   }
+
+   inline void setAncestorHoverStyle (Style *s) {
+      if (ancestorHoverStyle)
+         ancestorHoverStyle->unref ();
+      ancestorHoverStyle = s;
       if (s) {
          s->ref ();
          hoverCapable = true;

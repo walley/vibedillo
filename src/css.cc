@@ -759,6 +759,27 @@ CssContext::CssContext () {
  * by previous stylesheets.
  * This allows e.g. user styles to overwrite author styles.
  */
+void CssContext::saveMatchCache (MatchCache *dest)
+{
+   dest->setSize (matchCache.size ());
+   for (int i = 0; i < matchCache.size (); i++)
+      dest->set (i, matchCache.get (i));
+}
+
+void CssContext::resetMatchCache ()
+{
+   for (int i = 0; i < matchCache.size (); i++)
+      matchCache.set (i, -1);
+}
+
+void CssContext::restoreMatchCache (const MatchCache *saved)
+{
+   if (saved->size () != matchCache.size ())
+      matchCache.setSize (saved->size (), -1);
+   for (int i = 0; i < saved->size (); i++)
+      matchCache.set (i, saved->get (i));
+}
+
 void CssContext::apply (CssPropertyList *props, Doctree *docTree,
          DoctreeNode *node,
          CssPropertyList *tagStyle, CssPropertyList *tagStyleImportant,

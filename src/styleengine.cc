@@ -2475,23 +2475,64 @@ Style * StyleEngine::style0 (int i, BrowserWindow *bw) {
       }
    }
 
-   /* Compute the :hover variant of the style (only when the document
-    * contains :hover rules at all), so that widgets can switch to it
-    * when the mouse pointer enters them. */
+   /* Compute the :hover variants of the style (only when the document
+    * contains :hover rules at all), so that widgets can switch to them
+    * when the mouse pointer enters them or when hover propagation from
+    * an entered ancestor reaches them.
+    *
+    * Per CSS, :hover matches the pointer target AND all its ancestors,
+    * so two variants are computed:
+    * - hoverStyle: the node and its ancestor chain are marked (used
+    *   when the pointer is over the element itself -- then the element
+    *   and its ancestors are all :hover);
+    * - ancestorHoverStyle: only the ancestor chain is marked, not the
+    *   node itself (used when hover propagation from an entered
+    *   ancestor reaches this element -- then only the ancestors are
+    *   :hover, so e.g. ".container:hover .child" rules apply but the
+    *   child's own ".child:hover" rules must not). */
    if (cssContext->getHasHoverRules ()) {
       DoctreeNode *dn = stack->getRef (i)->doctreeNode;
-      dn->hovered = true;
-      Style *hs = computeStyle (i, bw);
-      dn->hovered = false;
-      if (hs != s) {
-         _MSG_VERBOSE ("StyleEngine::style0: hover variant differs, setting "
-                       "hoverStyle (elem=%d)\n",
-                       dn ? dn->element : -1);
-         s->setHoverStyle (hs);
-      } else {
-         _MSG_VERBOSE ("StyleEngine::style0: hover variant identical "
-                       "(elem=%d)\n", dn ? dn->element : -1);
-         hs->unref ();
+      if (dn) {
+         /* The persistent match cache holds negative descendant-selector
+          * results from normal-state matching, which would poison
+          * hover-state matching (and vice versa): compute the variants
+          * with a fresh cache and restore the saved one afterwards. */
+         MatchCache savedCache;
+         cssContext->saveMatchCache (&savedCache);
+         cssContext->resetMatchCache ();
+
+         for (DoctreeNode *n = dn; n; n = n->parent)
+            n->hovered = true;
+         Style *hs = computeStyle (i, bw);
+         for (DoctreeNode *n = dn; n; n = n->parent)
+            n->hovered = false;
+         if (hs != s) {
+            _MSG_VERBOSE ("StyleEngine::style0: hover variant differs, setting "
+                          "hoverStyle (elem=%d)\n", dn->element);
+            s->setHoverStyle (hs);
+         } else {
+            _MSG_VERBOSE ("StyleEngine::style0: hover variant identical "
+                          "(elem=%d)\n", dn->element);
+            hs->unref ();
+         }
+
+         if (dn->parent) {
+            for (DoctreeNode *n = dn->parent; n; n = n->parent)
+               n->hovered = true;
+            Style *as = computeStyle (i, bw);
+            for (DoctreeNode *n = dn->parent; n; n = n->parent)
+               n->hovered = false;
+            if (as != s) {
+               _MSG_VERBOSE ("StyleEngine::style0: ancestor-hover variant "
+                             "differs, setting ancestorHoverStyle (elem=%d)\n",
+                             dn->element);
+               s->setAncestorHoverStyle (as);
+            } else {
+               as->unref ();
+            }
+         }
+
+         cssContext->restoreMatchCache (&savedCache);
       }
    }
 

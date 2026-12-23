@@ -972,7 +972,14 @@ bool CssParser::tokenMatchesProperty(CssPropertyName prop, CssValueType *type)
          break;
 
       case CSS_TYPE_AUTO:
-         if (ttype == CSS_TK_SYMBOL && dStrAsciiCasecmp(tval, "auto") == 0)
+         /* "max-content" is accepted as "auto": for absolutely
+          * positioned elements width:auto computes to shrink-to-fit,
+          * which approximates max-content; for in-flow elements the
+          * default width is auto anyway, so nothing changes there.
+          * (Previously the declaration was dropped entirely.) */
+         if (ttype == CSS_TK_SYMBOL &&
+             (dStrAsciiCasecmp(tval, "auto") == 0 ||
+              dStrAsciiCasecmp(tval, "max-content") == 0))
             return true;
          break;
 
@@ -1303,7 +1310,9 @@ bool CssParser::parseValue(CssPropertyName prop,
       break;
 
    case CSS_TYPE_AUTO:
-      assert (ttype == CSS_TK_SYMBOL && !dStrAsciiCasecmp(tval, "auto"));
+      assert (ttype == CSS_TK_SYMBOL &&
+              (!dStrAsciiCasecmp(tval, "auto") ||
+               !dStrAsciiCasecmp(tval, "max-content")));
       ret = true;
       val->intVal = CSS_LENGTH_TYPE_AUTO;
       nextToken();

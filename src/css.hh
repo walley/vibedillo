@@ -678,6 +678,16 @@ class CssContext {
 
       inline bool getHasHoverRules () { return hasHoverRules; }
 
+      /* The match cache holds NEGATIVE results of descendant-selector
+       * matching ("this ancestor chain did not match"). Those results
+       * depend on the dynamic pseudo-class state (:hover), so they must
+       * not leak between normal-style and hover-variant computation:
+       * saveMatchCache()/resetMatchCache()/restoreMatchCache() bracket
+       * hover-variant computation with a fresh cache. */
+      void saveMatchCache (MatchCache *dest);
+      void resetMatchCache ();
+      void restoreMatchCache (const MatchCache *saved);
+
       void addRule (CssSelector *sel, CssPropertyList *props,
                     CssPrimaryOrder order, int pos);
       void apply (CssPropertyList *props,

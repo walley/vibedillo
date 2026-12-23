@@ -193,8 +193,65 @@ void StyleAttrs::resetValues ()
  * not needed, so always false is returned. See also
  * dw::core::Widget::setStyle.
  */
-bool StyleAttrs::sizeDiffs (StyleAttrs *otherStyle)
+bool StyleAttrs::sizeDiffs (StyleAttrs *o)
 {
+   /* Whether switching between two styles can change the widget's
+    * layout size (as opposed to only its painting, e.g. colors).
+    * Widget::setStyle() relies on this to decide between queueResize()
+    * and queueDraw(); it was previously a stub returning false, so
+    * hover style switches that change sizes (e.g. a status badge
+    * expanding on :hover) never triggered a relayout. */
+   if (this == o)
+      return false;
+
+   if (font != o->font ||
+       width != o->width || height != o->height ||
+       minWidth != o->minWidth || maxWidth != o->maxWidth ||
+       minHeight != o->minHeight || maxHeight != o->maxHeight ||
+       lineHeight != o->lineHeight || textIndent != o->textIndent ||
+       top != o->top || bottom != o->bottom ||
+       left != o->left || right != o->right ||
+       margin.top != o->margin.top || margin.right != o->margin.right ||
+       margin.bottom != o->margin.bottom || margin.left != o->margin.left ||
+       padding.top != o->padding.top || padding.right != o->padding.right ||
+       padding.bottom != o->padding.bottom ||
+       padding.left != o->padding.left ||
+       borderWidth.top != o->borderWidth.top ||
+       borderWidth.right != o->borderWidth.right ||
+       borderWidth.bottom != o->borderWidth.bottom ||
+       borderWidth.left != o->borderWidth.left ||
+       borderStyle.top != o->borderStyle.top ||
+       borderStyle.right != o->borderStyle.right ||
+       borderStyle.bottom != o->borderStyle.bottom ||
+       borderStyle.left != o->borderStyle.left ||
+       boxSizing != o->boxSizing ||
+       display != o->display || position != o->position ||
+       vloat != o->vloat || clear != o->clear ||
+       whiteSpace != o->whiteSpace || overflow != o->overflow ||
+       visibility != o->visibility || valign != o->valign ||
+       marginLeftAuto != o->marginLeftAuto ||
+       marginRightAuto != o->marginRightAuto ||
+       hBorderSpacing != o->hBorderSpacing ||
+       vBorderSpacing != o->vBorderSpacing ||
+       wordSpacing != o->wordSpacing ||
+       borderCollapse != o->borderCollapse ||
+       flexDirection != o->flexDirection || flexWrap != o->flexWrap ||
+       justifyContent != o->justifyContent ||
+       alignItems != o->alignItems || alignContent != o->alignContent ||
+       alignSelf != o->alignSelf ||
+       flexGrow != o->flexGrow || flexShrink != o->flexShrink ||
+       flexBasis != o->flexBasis ||
+       flexBasisContent != o->flexBasisContent ||
+       order != o->order ||
+       gapRow != o->gapRow || gapColumn != o->gapColumn ||
+       gridColumnGap != o->gridColumnGap ||
+       gridRowGap != o->gridRowGap)
+      return true;
+
+   for (int i = 0; i < 8; i++)
+      if (borderRadius[i] != o->borderRadius[i])
+         return true;
+
    return false;
 }
 
@@ -378,6 +435,7 @@ Style::Style (StyleAttrs *attrs)
    DBG_OBJ_CREATE ("dw::core::style::Style");
 
    hoverStyle = NULL;
+   ancestorHoverStyle = NULL;
    hoverCapable = false;
 
    copyAttrs (attrs);
@@ -437,6 +495,8 @@ Style::~Style ()
       x_tooltip->unref();
    if (hoverStyle)
       hoverStyle->unref();
+   if (ancestorHoverStyle)
+      ancestorHoverStyle->unref();
 
    styleTable->remove (this);
    totalRef--;

@@ -100,6 +100,7 @@ Widget::Widget ()
 
    style = NULL;
    hovered = false;
+   ancHovered = false;
    hoverNormalStyle = NULL;
    bgColor = NULL;
    buttonSensitive = true;
@@ -2338,6 +2339,110 @@ bool Widget::motionNotifyImpl (EventMotion *event)
    return false;
 }
 
+/* Save the current (normal) style once, before the first hover switch. */
+void Widget::saveNormalStyleForHover ()
+{
+   if (!hoverNormalStyle && style) {
+      hoverNormalStyle = style;
+      /* Keep the normal style alive: setStyle() below unrefs the widget's
+       * current style, which is hoverNormalStyle — without this extra ref
+       * it could be freed while hoverNormalStyle still points to it. */
+      style->ref ();
+   }
+}
+
+/* Restore the normal style when neither self- nor ancestor-hover is
+ * active anymore. */
+void Widget::restoreNormalStyleIfIdle ()
+{
+   if (!hovered && !ancHovered && hoverNormalStyle) {
+      setStyle (hoverNormalStyle);
+      /* Drop the extra ref taken in saveNormalStyleForHover() (setStyle()
+       * has its own ref on the restored style now). */
+      hoverNormalStyle->unref ();
+      hoverNormalStyle = NULL;
+   }
+}
+
+/* CSS :hover for the pointer being over this widget itself: switch to
+ * the self-hover variant (style->hoverStyle, computed with the node and
+ * its ancestor chain marked). */
+void Widget::setSelfHover (bool on)
+{
+   if (on) {
+      if (!hovered && style && style->hoverStyle) {
+         saveNormalStyleForHover ();
+         hovered = true;
+         setStyle (style->hoverStyle);
+      }
+   } else {
+      if (hovered) {
+         hovered = false;
+         if (ancHovered && style && style->ancestorHoverStyle)
+            /* An ancestor is still :hover: fall back to the
+             * ancestor-hover variant instead of the normal style. */
+            setStyle (style->ancestorHoverStyle);
+         restoreNormalStyleIfIdle ();
+      }
+   }
+}
+
+/* CSS :hover propagated from an entered ancestor: switch to the
+ * ancestor-hover variant (style->ancestorHoverStyle, computed with only
+ * the ancestor chain marked). The self-hover variant takes precedence
+ * (it already includes the ancestor rules). */
+void Widget::setAncestorHover (bool on)
+{
+   _MSG_VERBOSE ("setAncestorHover %s[%s] on=%d style=%p ancHS=%p hovered=%d ancHovered=%d\n",
+         getClassName (), getDebugLabel (), (int) on, (void *) style,
+         (void *) (style ? style->ancestorHoverStyle : NULL),
+         (int) hovered, (int) ancHovered);
+   if (on) {
+      if (!ancHovered && !hovered && style && style->ancestorHoverStyle) {
+         saveNormalStyleForHover ();
+         ancHovered = true;
+         setStyle (style->ancestorHoverStyle);
+      }
+   } else {
+      if (ancHovered) {
+         ancHovered = false;
+         if (hovered && style && style->hoverStyle)
+            /* The pointer is over this widget itself: keep the
+             * self-hover variant. */
+            setStyle (style->hoverStyle);
+         restoreNormalStyleIfIdle ();
+      }
+   }
+}
+
+/* Propagate ancestor-hover to all descendant widgets (in-flow and
+ * out-of-flow), so that rules like ".container:hover .child" start or
+ * stop matching them when this widget is entered or left. */
+void Widget::propagateAncestorHover (bool on)
+{
+   Iterator *it = iterator (Content::ANY_WIDGET, false);
+   if (!it)
+      return;
+   _MSG_VERBOSE ("propagateAncestorHover %s[%s] on=%d\n", getClassName (),
+         getDebugLabel (), (int) on);
+   while (it->next ()) {
+      Content *c = it->getContent ();
+      Widget *w = NULL;
+      if (c->type == Content::WIDGET_IN_FLOW ||
+          c->type == Content::WIDGET_OOF_CONT)
+         w = c->widget;
+      else if (c->type == Content::WIDGET_OOF_REF && c->widgetReference)
+         w = c->widgetReference->widget;
+      if (w && w != this) {
+         _MSG_VERBOSE ("  prop -> %s[%s] type=%d\n", w->getClassName (),
+               w->getDebugLabel (), (int) c->type);
+         w->setAncestorHover (on);
+         w->propagateAncestorHover (on);
+      }
+   }
+   it->unref ();
+}
+
 void Widget::enterNotifyImpl (EventCrossing *)
 {
    style::Tooltip *tooltip = getStyle()->x_tooltip;
@@ -2345,19 +2450,14 @@ void Widget::enterNotifyImpl (EventCrossing *)
    if (tooltip)
       tooltip->onEnter();
 
-   /* CSS :hover: switch to the hover variant of the style, if any. */
+   /* CSS :hover: switch to the hover variant of the style, if any, and
+    * propagate ancestor-hover to descendants (their ancestor-selector
+    * rules start matching now). */
    _MSG_VERBOSE ("Widget::enterNotifyImpl w=%p [%s] hovered=%d style=%p "
                  "hoverStyle=%p\n", (void *) this, getClassName (), hovered,
                  (void *) style, (void *) (style ? style->hoverStyle : NULL));
-   if (!hovered && style && style->hoverStyle) {
-      hovered = true;
-      hoverNormalStyle = style;
-      /* Keep the normal style alive: setStyle() below unrefs the widget's
-       * current style, which is hoverNormalStyle — without this extra ref
-       * it could be freed while hoverNormalStyle still points to it. */
-      style->ref ();
-      setStyle (style->hoverStyle);
-   }
+   setSelfHover (true);
+   propagateAncestorHover (true);
 }
 
 void Widget::leaveNotifyImpl (EventCrossing *)
@@ -2367,16 +2467,25 @@ void Widget::leaveNotifyImpl (EventCrossing *)
    if (tooltip)
       tooltip->onLeave();
 
-   /* CSS :hover: restore the normal style. */
+   /* CSS :hover: restore the normal style. If an ancestor is still
+    * :hover, this widget keeps its ancestor-hover variant (the
+    * ancestor's propagation covers it); only when no ancestor is
+    * hovered anymore is the subtree restored. */
    _MSG_VERBOSE ("Widget::leaveNotifyImpl w=%p [%s] hovered=%d\n",
                  (void *) this, getClassName (), hovered);
-   if (hovered) {
-      hovered = false;
-      setStyle (hoverNormalStyle);
-      /* Drop the extra ref taken in enterNotifyImpl() (setStyle() has its
-       * own ref on the restored style now). */
-      hoverNormalStyle->unref ();
-      hoverNormalStyle = NULL;
+   bool ancestorHovered = false;
+   for (Widget *p = getParent (); p; p = p->getParent ())
+      if (p->hovered || p->ancHovered) {
+         ancestorHovered = true;
+         break;
+      }
+   setSelfHover (false);
+   if (ancestorHovered)
+      /* Re-apply (no-op if already in the right variant). */
+      setAncestorHover (true);
+   else {
+      setAncestorHover (false);
+      propagateAncestorHover (false);
    }
 }
 
