@@ -94,6 +94,8 @@ static void Http_socket_enqueue(Server_t *srv, SocketData_t* sock);
 static Server_t *Http_server_get(const char *host, uint_t port, bool_t https);
 static void Http_server_remove(Server_t *srv);
 static void Http_connect_socket(ChainLink *Info);
+static void Http_connect_timeout(void *data);
+static void Http_proxy_handshake_timeout(void *data);
 static char *Http_get_connect_str(const DilloUrl *url);
 static void Http_send_query(SocketData_t *S);
 static void Http_socket_free(int SKey);
@@ -310,6 +312,10 @@ static void Http_socket_free(int SKey)
 
    if ((S = a_Klist_get_data(ValidSocks, SKey))) {
       a_Klist_remove(ValidSocks, SKey);
+
+      /* Don't leave pending timeouts referencing this (recyclable) key. */
+      a_Timeout_actually_remove(Http_connect_timeout, INT2VOIDP(SKey));
+      a_Timeout_actually_remove(Http_proxy_handshake_timeout, INT2VOIDP(SKey));
 
       if (S->flags & HTTP_SOCKET_IOWATCH_ACTIVE) {
          S->flags &= ~HTTP_SOCKET_IOWATCH_ACTIVE;
@@ -561,6 +567,13 @@ static void Http_connect_timeout(void *data)
    }
    if (S->SockFD >= 0) {
       Http_fd_map_remove_entry(S->SockFD);
+      /* If a TLS handshake already started on this fd, tear down the TLS
+       * state first; otherwise the TLS fd map keeps a stale entry for the
+       * closed fd, and the next socket that reuses this fd number aborts
+       * on "TLS FD ENTRY ALREADY FOUND". (While still connecting, the
+       * TLS layer closes the fd itself; the dClose below then fails with
+       * EBADF, which is harmless.) */
+      a_Tls_close_by_fd(S->SockFD);
       dClose(S->SockFD);
       S->SockFD = -1;
    }
@@ -608,6 +621,12 @@ static void Http_connect_socket_cb(int fd, void *data)
    if (S) {
       int ret, connect_ret;
       uint_t connect_ret_size = sizeof(connect_ret);
+
+      /* The TCP connect attempt is over (success or failure): cancel the
+       * connect timeout so it cannot fire later, e.g. in the middle of the
+       * TLS handshake, and kill a healthy connection. On failure,
+       * Http_connect_socket() re-arms it for the next address. */
+      a_Timeout_actually_remove(Http_connect_timeout, INT2VOIDP(SKey));
 
       a_IOwatch_remove_fd(fd, -1); 
       S->flags &= ~HTTP_SOCKET_IOWATCH_ACTIVE;
