@@ -805,78 +805,109 @@ void FltkViewBase::mergeClippingView (core::View *clippingView)
    fl_pop_clip ();
 }
 
+#if FL_API_VERSION >= 10400
+/* Clamp per-corner radii to half the box dimensions (and at 0), and
+ * normalize corners: a corner with either radius zero is sharp (both
+ * radii zeroed), which keeps the path construction simple and avoids
+ * cairo_scale(0, ...) poisoning the context. r[8] = [tl_h, tl_v,
+ * tr_h, tr_v, br_h, br_v, bl_h, bl_v]. */
+static void clampRadii (int r[8], int width, int height)
+{
+   for (int k = 0; k < 8; k++) {
+      int dim = (k % 2 == 0) ? width : height;
+      if (r[k] > dim / 2)
+         r[k] = dim / 2;
+      if (r[k] < 0)
+         r[k] = 0;
+   }
+   for (int c = 0; c < 4; c++)
+      if (r[c * 2] <= 0 || r[c * 2 + 1] <= 0)
+         r[c * 2] = r[c * 2 + 1] = 0;
+}
+
+/* Build an elliptical rounded-rectangle path with per-corner radii on
+ * the given cairo context. (x1,y1)-(x2,y2) is the box in the current
+ * user space; r[8] holds the clamped per-corner radii. Each corner
+ * arc is built in a translated+scaled coordinate system (the standard
+ * cairo idiom for elliptical arcs). Angles: 0 = 3 o'clock, growing
+ * clockwise on screen (y grows downwards). An all-zero radii array
+ * yields a plain rectangle path. */
+static void buildRoundedPath (cairo_t *cr, double x1, double y1,
+                              double x2, double y2, const int r[8])
+{
+   double tlh = r[0], tlv = r[1], trh = r[2], trv = r[3];
+   double brh = r[4], brv = r[5], blh = r[6], blv = r[7];
+
+   cairo_new_path (cr);
+   cairo_move_to (cr, x1 + tlh, y1);
+   cairo_line_to (cr, x2 - trh, y1);
+   if (trh > 0) {
+      cairo_save (cr);
+      cairo_translate (cr, x2 - trh, y1 + trv);
+      cairo_scale (cr, trh, trv);
+      cairo_arc (cr, 0, 0, 1, -M_PI / 2, 0);
+      cairo_restore (cr);
+   }
+   cairo_line_to (cr, x2, y2 - brv);
+   if (brh > 0) {
+      cairo_save (cr);
+      cairo_translate (cr, x2 - brh, y2 - brv);
+      cairo_scale (cr, brh, brv);
+      cairo_arc (cr, 0, 0, 1, 0, M_PI / 2);
+      cairo_restore (cr);
+   }
+   cairo_line_to (cr, x1 + blh, y2);
+   if (blh > 0) {
+      cairo_save (cr);
+      cairo_translate (cr, x1 + blh, y2 - blv);
+      cairo_scale (cr, blh, blv);
+      cairo_arc (cr, 0, 0, 1, M_PI / 2, M_PI);
+      cairo_restore (cr);
+   }
+   cairo_line_to (cr, x1, y1 + tlv);
+   if (tlh > 0) {
+      cairo_save (cr);
+      cairo_translate (cr, x1 + tlh, y1 + tlv);
+      cairo_scale (cr, tlh, tlv);
+      cairo_arc (cr, 0, 0, 1, M_PI, 3 * M_PI / 2);
+      cairo_restore (cr);
+   }
+   cairo_close_path (cr);
+}
+#endif
+
 void FltkViewBase::pushRoundedClip (int x, int y, int width, int height,
-                                    int r_h, int r_v)
+                                    const int radii[8])
 {
 #if FL_API_VERSION >= 10400
-   /* Clip subsequent drawing to an elliptical rounded rectangle, used
-    * for CSS border-radius on replaced content (e.g. github.com
-    * avatars with border-radius:50% must render as circles). FLTK's
-    * own clip is rectangular only, so build the path on the shared
-    * cairo context (fl_cairo_gc()); FLTK drawing operations use the
-    * same context and honour the clip. Coordinates are translated
-    * from canvas to view space like the other drawing methods. */
+   /* Clip subsequent drawing to an elliptical rounded rectangle with
+    * per-corner radii, used for CSS border-radius on replaced content
+    * (e.g. github.com avatars with border-radius:50% must render as
+    * circles). FLTK's own clip is rectangular only, so build the path
+    * on the shared cairo context (fl_cairo_gc()); FLTK drawing
+    * operations use the same context and honour the clip. Coordinates
+    * are translated from canvas to view space like the other drawing
+    * methods. */
    cairo_t *cr = fl_cairo_gc ();
    if (!cr || width <= 0 || height <= 0)
       return;
 
-   double x1 = translateCanvasXToViewX (x);
-   double y1 = translateCanvasYToViewY (y);
-   double x2 = x1 + width;
-   double y2 = y1 + height;
-   double rx = r_h, ry = r_v;
-   if (rx > width / 2.0)
-      rx = width / 2.0;
-   if (ry > height / 2.0)
-      ry = height / 2.0;
-   if (rx < 0)
-      rx = 0;
-   if (ry < 0)
-      ry = 0;
+   int r[8];
+   memcpy (r, radii, sizeof (r));
+   clampRadii (r, width, height);
 
    cairo_save (cr);
    roundedClipDepth++;
-
-   if (rx <= 0 || ry <= 0) {
-      /* Degenerate radius: plain rectangular clip (also avoids
-       * cairo_scale(0, ...) which would poison the context). */
-      cairo_rectangle (cr, x1, y1, width, height);
-   } else {
-      /* Elliptical rounded-rectangle path; each corner arc is built in
-       * a translated+scaled coordinate system (the standard cairo
-       * idiom for elliptical arcs). Angles: 0 = 3 o'clock, growing
-       * clockwise on screen (y grows downwards). */
-      cairo_new_path (cr);
-      cairo_move_to (cr, x1 + rx, y1);
-      cairo_line_to (cr, x2 - rx, y1);
-      cairo_save (cr);
-      cairo_translate (cr, x2 - rx, y1 + ry);
-      cairo_scale (cr, rx, ry);
-      cairo_arc (cr, 0, 0, 1, -M_PI / 2, 0);
-      cairo_restore (cr);
-      cairo_line_to (cr, x2, y2 - ry);
-      cairo_save (cr);
-      cairo_translate (cr, x2 - rx, y2 - ry);
-      cairo_scale (cr, rx, ry);
-      cairo_arc (cr, 0, 0, 1, 0, M_PI / 2);
-      cairo_restore (cr);
-      cairo_line_to (cr, x1 + rx, y2);
-      cairo_save (cr);
-      cairo_translate (cr, x1 + rx, y2 - ry);
-      cairo_scale (cr, rx, ry);
-      cairo_arc (cr, 0, 0, 1, M_PI / 2, M_PI);
-      cairo_restore (cr);
-      cairo_line_to (cr, x1, y1 + ry);
-      cairo_save (cr);
-      cairo_translate (cr, x1 + rx, y1 + ry);
-      cairo_scale (cr, rx, ry);
-      cairo_arc (cr, 0, 0, 1, M_PI, 3 * M_PI / 2);
-      cairo_restore (cr);
-      cairo_close_path (cr);
-   }
+   buildRoundedPath (cr,
+                     translateCanvasXToViewX (x),
+                     translateCanvasYToViewY (y),
+                     translateCanvasXToViewX (x) + width,
+                     translateCanvasYToViewY (y) + height, r);
    cairo_clip (cr);
-   _MSG ("FltkViewBase::pushRoundedClip rect=%d,%d %dx%d r=%d/%d depth=%d\n",
-         x, y, width, height, r_h, r_v, roundedClipDepth);
+   _MSG ("FltkViewBase::pushRoundedClip rect=%d,%d %dx%d "
+         "r=%d/%d,%d/%d,%d/%d,%d/%d depth=%d\n",
+         x, y, width, height, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7],
+         roundedClipDepth);
 #endif
 }
 
@@ -891,6 +922,61 @@ void FltkViewBase::popRoundedClip ()
       roundedClipDepth--;
       _MSG ("FltkViewBase::popRoundedClip depth=%d\n", roundedClipDepth);
    }
+#endif
+}
+
+bool FltkViewBase::fillRoundedRect (core::style::Color *color,
+                                    core::style::Color::Shading shading,
+                                    int x, int y, int width, int height,
+                                    const int radii[8])
+{
+#if FL_API_VERSION >= 10400
+   /* Fill an elliptical rounded rectangle with per-corner radii, used
+    * for CSS backgrounds with border-radius. Unlike the rectangle
+    * drawing methods (which clamp coordinates via clipPoint), a cairo
+    * fill is not limited to the exposed region automatically, so
+    * restrict it to the expose area explicitly. */
+   cairo_t *cr = fl_cairo_gc ();
+   if (!cr || width <= 0 || height <= 0)
+      return false;
+
+   FltkColor *fc = (FltkColor*)color;
+   int c = fc->colors[shading];
+   double sa = fc->alpha / 255.0;
+   if (sa <= 0)
+      return true; /* fully transparent: nothing to draw, but handled */
+
+   int r[8];
+   memcpy (r, radii, sizeof (r));
+   clampRadii (r, width, height);
+
+   cairo_save (cr);
+   if (exposeArea) {
+      cairo_rectangle (cr,
+                       translateCanvasXToViewX (exposeArea->x),
+                       translateCanvasYToViewY (exposeArea->y),
+                       exposeArea->width, exposeArea->height);
+      cairo_clip (cr);
+   }
+   buildRoundedPath (cr,
+                     translateCanvasXToViewX (x),
+                     translateCanvasYToViewY (y),
+                     translateCanvasXToViewX (x) + width,
+                     translateCanvasYToViewY (y) + height, r);
+   /* FltkColor packs R/G/B in bits 24/16/8 of colors[] (see
+    * FltkColor::FltkColor); alpha is separate. */
+   cairo_set_source_rgba (cr,
+                          ((c >> 24) & 0xff) / 255.0,
+                          ((c >> 16) & 0xff) / 255.0,
+                          ((c >> 8) & 0xff) / 255.0,
+                          sa);
+   cairo_fill (cr);
+   cairo_restore (cr);
+   _MSG ("FltkViewBase::fillRoundedRect rect=%d,%d %dx%d alpha=%d\n",
+         x, y, width, height, fc->alpha);
+   return true;
+#else
+   return false;
 #endif
 }
 

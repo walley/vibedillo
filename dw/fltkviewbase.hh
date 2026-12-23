@@ -107,8 +107,12 @@ public:
    core::View *getClippingView (int x, int y, int width, int height);
    void mergeClippingView (core::View *clippingView);
    void pushRoundedClip (int x, int y, int width, int height,
-                         int r_h, int r_v);
+                         const int radii[8]);
    void popRoundedClip ();
+   bool fillRoundedRect (core::style::Color *color,
+                         core::style::Color::Shading shading,
+                         int x, int y, int width, int height,
+                         const int radii[8]);
    void setBufferedDrawing (bool b);
 };
 

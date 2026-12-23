@@ -1559,15 +1559,33 @@ void drawBackground (View *view, Layout *layout, Rectangle *area,
           {
              Color::Shading sh = inverse ?
                 Color::SHADING_INVERSE : Color::SHADING_NORMAL;
-              int radiusH = resolveRadius(style->borderRadius[0], width, height, true);
-              int radiusV = resolveRadius(style->borderRadius[1], width, height, false);
-              if (radiusH < 0) radiusH = 0;
-              if (radiusV < 0) radiusV = 0;
-              if (radiusH > 0 || radiusV > 0)
-                 drawRoundedRect (view, bgColor, sh,
-                                 intersection.x, intersection.y,
-                                 intersection.width, intersection.height, radiusH, radiusV);
-             else
+              /* Per-corner radii: [tl_h, tl_v, tr_h, tr_v, br_h, br_v,
+               * bl_h, bl_v]; percentages resolve against the box
+               * dimensions (horizontal radii against the width,
+               * vertical against the height). */
+              int radii[8];
+              bool anyRadius = false;
+              for (int k = 0; k < 8; k++) {
+                 radii[k] = resolveRadius (style->borderRadius[k],
+                                           width, height, k % 2 == 0);
+                 if (radii[k] < 0)
+                    radii[k] = 0;
+                 if (radii[k] > 0)
+                    anyRadius = true;
+              }
+              if (anyRadius) {
+                 /* Exact per-corner rounded fill where the view
+                  * supports it; fall back to the uniform-radius
+                  * approximation (top-left radii for all corners) on
+                  * the intersection rect otherwise. */
+                 if (!view->fillRoundedRect (bgColor, sh, x, y,
+                                             width, height, radii))
+                    drawRoundedRect (view, bgColor, sh,
+                                     intersection.x, intersection.y,
+                                     intersection.width,
+                                     intersection.height,
+                                     radii[0], radii[1]);
+              } else
                 view->drawRectangle (bgColor, sh, true,
                                      intersection.x, intersection.y,
                                      intersection.width, intersection.height);

@@ -499,24 +499,27 @@ void Image::draw (core::View *view, core::Rectangle *area,
 
    /* CSS border-radius clips replaced content (the image pixels or alt
     * text) to the rounded box curve: github.com avatars with
-    * border-radius:50% must render as circles, not squares. As in
-    * style::drawBox() for backgrounds, the top-left corner radii are
-    * used for all four corners. */
+    * border-radius:50% must render as circles, not squares. All eight
+    * per-corner radii are resolved (percentages against the content
+    * box), so e.g. border-radius:50% 20px 0 0 rounds only the top
+    * corners. */
    int contentW = getContentWidth ();
    int contentH = getContentHeight ();
-   int clipR_h = resolveBorderRadius (getStyle ()->borderRadius[0],
-                                      contentW, contentH, true);
-   int clipR_v = resolveBorderRadius (getStyle ()->borderRadius[1],
-                                      contentW, contentH, false);
-   bool roundedClip = (clipR_h > 0 || clipR_v > 0) &&
-                      contentW > 0 && contentH > 0;
+   int clipRadii[8];
+   bool anyRadius = false;
+   for (int k = 0; k < 8; k++) {
+      clipRadii[k] = resolveBorderRadius (getStyle ()->borderRadius[k],
+                                          contentW, contentH, k % 2 == 0);
+      if (clipRadii[k] > 0)
+         anyRadius = true;
+   }
+   bool roundedClip = anyRadius && contentW > 0 && contentH > 0;
    if (roundedClip) {
       view->pushRoundedClip (allocation.x + boxOffsetX (),
                              allocation.y + boxOffsetY (),
-                             contentW, contentH, clipR_h, clipR_v);
-      _MSG ("Image::draw rounded clip r=%d/%d content=%dx%d %s[%s]\n",
-            clipR_h, clipR_v, contentW, contentH,
-            getClassName (), getDebugLabel ());
+                             contentW, contentH, clipRadii);
+      _MSG ("Image::draw rounded clip content=%dx%d %s[%s]\n",
+            contentW, contentH, getClassName (), getDebugLabel ());
    }
 
    if (buffer) {

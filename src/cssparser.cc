@@ -1834,10 +1834,18 @@ void CssParser::parseDeclaration(CssPropertyList *props,
                   CssPropertyValue extraVal;
                   CssValueType extraType;
                   char buf[64];
-                  /* Use actual parsed length type (val.lenVal.type) to determine unit */
+                  /* Reassemble the values as a string for
+                   * parseBorderRadiusString(). NB: the parser stores
+                   * percentages as fractions (50% -> 0.5), so they
+                   * must be scaled back to percent when written with
+                   * a "%" unit, otherwise they would be divided by
+                   * 100 twice. PX values are plain ints. */
                   bool firstIsPct = (val.lenVal.type == CSS_LENGTH_TYPE_PERCENTAGE);
-                  const char *unit = firstIsPct ? "%" : "px";
-                  snprintf(buf, sizeof(buf), "%g%s", CSS_LENGTH_VALUE(val.lenVal), unit);
+                  float firstV = CSS_LENGTH_VALUE(val.lenVal);
+                  if (firstIsPct)
+                     firstV *= 100;
+                  snprintf(buf, sizeof(buf), "%g%s", firstV,
+                           firstIsPct ? "%" : "px");
                   dStr_append(rawVal, buf);
                   int nvals = 1;
                   while (nvals < 4) {
@@ -1845,9 +1853,12 @@ void CssParser::parseDeclaration(CssPropertyList *props,
                         break;
                      if (!parseValue(CSS_PROPERTY_BORDER_RADIUS, extraType, &extraVal))
                         break;
-                      bool extraIsPct = (extraVal.lenVal.type == CSS_LENGTH_TYPE_PERCENTAGE);
-                      const char *u = extraIsPct ? "%" : "px";
-                     snprintf(buf, sizeof(buf), " %g%s", CSS_LENGTH_VALUE(extraVal.lenVal), u);
+                     bool extraIsPct = (extraVal.lenVal.type == CSS_LENGTH_TYPE_PERCENTAGE);
+                     float extraH = CSS_LENGTH_VALUE(extraVal.lenVal);
+                     if (extraIsPct)
+                        extraH *= 100;
+                     snprintf(buf, sizeof(buf), " %g%s", extraH,
+                              extraIsPct ? "%" : "px");
                      dStr_append(rawVal, buf);
                      nvals++;
                   }
@@ -1861,11 +1872,18 @@ void CssParser::parseDeclaration(CssPropertyList *props,
                            break;
                         if (!parseValue(CSS_PROPERTY_BORDER_RADIUS, extraType, &extraVal))
                            break;
-                         bool extraIsPct = (extraVal.lenVal.type == CSS_LENGTH_TYPE_PERCENTAGE);
-                         const char *u = extraIsPct ? "%" : "px";
-                        if (nvvals > 0) dStr_append_c(rawVal, ' ');
-                         float extraV = extraIsPct ? CSS_LENGTH_VALUE(extraVal.lenVal) : (float)absLengthVal(extraVal.lenVal.i);
-                         snprintf(buf, sizeof(buf), "%g%s", extraV, u);
+                        bool extraIsPct = (extraVal.lenVal.type == CSS_LENGTH_TYPE_PERCENTAGE);
+                        /* NB: CSS_LENGTH_VALUE returns the plain px
+                         * int for PX lengths; absLengthVal() would
+                         * wrongly shift it right by 2 (dw tagged
+                         * length decoding). */
+                        float extraV = CSS_LENGTH_VALUE(extraVal.lenVal);
+                        if (extraIsPct)
+                           extraV *= 100;
+                        if (nvvals > 0)
+                           dStr_append_c(rawVal, ' ');
+                        snprintf(buf, sizeof(buf), "%g%s", extraV,
+                                 extraIsPct ? "%" : "px");
                         dStr_append(rawVal, buf);
                         nvvals++;
                      }

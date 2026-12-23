@@ -200,14 +200,28 @@ public:
     * Used to clip replaced content (image pixels, alt text) to the CSS
     * border-radius curve, e.g. github.com avatars with
     * border-radius:50% must render as circles. Coordinates are canvas
-    * coordinates; r_h/r_v are the horizontal/vertical corner radii in
-    * pixels (resolved and clamped by the caller). Must be balanced
-    * with popRoundedClip(). The default implementation does nothing;
-    * views that only support rectangular clipping simply ignore it.
+    * coordinates; radii[8] holds the per-corner radii in pixels in the
+    * order [tl_h, tl_v, tr_h, tr_v, br_h, br_v, bl_h, bl_v] (resolved
+    * by the caller). Must be balanced with popRoundedClip(). The
+    * default implementation does nothing; views that only support
+    * rectangular clipping simply ignore it.
     */
    virtual void pushRoundedClip (int x, int y, int width, int height,
-                                 int r_h, int r_v) { }
+                                 const int radii[8]) { }
    virtual void popRoundedClip () { }
+
+   /**
+    * \brief Fill a rounded rectangle with per-corner radii.
+    *
+    * Same radii layout as pushRoundedClip(). Used for CSS backgrounds
+    * with border-radius. Returns false when the view cannot fill
+    * rounded shapes; the caller then falls back to an approximation
+    * with plain rectangles and arcs.
+    */
+   virtual bool fillRoundedRect (style::Color *color,
+                                 style::Color::Shading shading,
+                                 int x, int y, int width, int height,
+                                 const int radii[8]) { return false; }
 
    /*
     * --------------
