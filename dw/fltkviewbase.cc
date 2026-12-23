@@ -32,6 +32,16 @@
 #include "../lout/msg.h"
 #include "../lout/misc.hh"
 
+/* Timing diagnostics in the drawing hot path. The timestamps may only
+ * be taken when debug output is actually enabled, otherwise the
+ * gettimeofday() syscalls (and the printf/fflush pairs below) would
+ * slow down every draw call. _MSG() evaluates its arguments only when
+ * the debug level matches, so the elapsed computations never read
+ * unset timevals. */
+#define DRAW_TIME(tv) \
+   D_STMT_START { if (_MSG_DEBUG_LEVEL() >= 1) gettimeofday (&(tv), NULL); } \
+   D_STMT_END
+
 using namespace lout::object;
 using namespace lout::container::typed;
 
@@ -101,8 +111,8 @@ void FltkViewBase::draw ()
 {
    int d = damage ();
    struct timeval drawStart, drawEnd;
-   gettimeofday (&drawStart, NULL);
-   MSG ("FltkViewBase::draw start damage=0x%x view=%d,%d %dx%d\n",
+   DRAW_TIME (drawStart);
+   _MSG ("FltkViewBase::draw start damage=0x%x view=%d,%d %dx%d\n",
         d, x (), y (), w (), h ());
 
    if ((d & FL_DAMAGE_USER1) && !(d & FL_DAMAGE_EXPOSE)) {
@@ -137,8 +147,8 @@ void FltkViewBase::draw ()
       }
    }
 
-   gettimeofday (&drawEnd, NULL);
-   MSG ("FltkViewBase::draw end damage=0x%x elapsed=%lldus\n", damage (),
+   DRAW_TIME (drawEnd);
+   _MSG ("FltkViewBase::draw end damage=0x%x elapsed=%lldus\n", damage (),
         (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
         (drawEnd.tv_usec - drawStart.tv_usec));
 }
@@ -147,8 +157,8 @@ void FltkViewBase::draw (const core::Rectangle *rect,
                          DrawType type)
 {
    struct timeval drawStart, drawEnd;
-   gettimeofday (&drawStart, NULL);
-   MSG ("FltkViewBase::draw(area) start type=%d canvas=%d,%d %dx%d\n",
+   DRAW_TIME (drawStart);
+   _MSG ("FltkViewBase::draw(area) start type=%d canvas=%d,%d %dx%d\n",
         (int) type, rect->x, rect->y, rect->width, rect->height);
    int X = translateCanvasXToViewX (rect->x);
    int Y = translateCanvasYToViewY (rect->y);
@@ -156,8 +166,8 @@ void FltkViewBase::draw (const core::Rectangle *rect,
 
    // fl_clip_box() can't handle values greater than SHRT_MAX!
    if (X > x () + w () || Y > y () + h ()) {
-      gettimeofday (&drawEnd, NULL);
-      MSG ("FltkViewBase::draw(area) end skipped=outside view "
+      DRAW_TIME (drawEnd);
+      _MSG ("FltkViewBase::draw(area) end skipped=outside view "
            "area=%d,%d view=%d,%d %dx%d canvas=%d,%d %dx%d elapsed=%lldus\n",
            X, Y, x (), y (), w (), h (), rect->x, rect->y,
            rect->width, rect->height,
@@ -175,8 +185,8 @@ void FltkViewBase::draw (const core::Rectangle *rect,
                       translateViewYToCanvasY (Y), W, H);
 
    if (r.isEmpty ()) {
-      gettimeofday (&drawEnd, NULL);
-      MSG ("FltkViewBase::draw(area) end skipped=empty clip "
+      DRAW_TIME (drawEnd);
+      _MSG ("FltkViewBase::draw(area) end skipped=empty clip "
            "view=%d,%d %dx%d canvas=%d,%d %dx%d elapsed=%lldus\n", X, Y, W, H,
            r.x, r.y, r.width, r.height,
            (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
@@ -186,7 +196,7 @@ void FltkViewBase::draw (const core::Rectangle *rect,
 
    exposeArea = &r;
 
-   MSG ("FltkViewBase::draw(area) clip view=%d,%d %dx%d canvas=%d,%d %dx%d\n",
+   _MSG ("FltkViewBase::draw(area) clip view=%d,%d %dx%d canvas=%d,%d %dx%d\n",
         X, Y, W, H, r.x, r.y, r.width, r.height);
 
    if (type == DRAW_BUFFERED && backBuffer && !backBufferInUse) {
@@ -219,8 +229,8 @@ void FltkViewBase::draw (const core::Rectangle *rect,
    //fl_rect(X, Y, W, H);
 
    exposeArea = NULL;
-   gettimeofday (&drawEnd, NULL);
-   MSG ("FltkViewBase::draw(area) end type=%d elapsed=%lldus\n", (int) type,
+   DRAW_TIME (drawEnd);
+   _MSG ("FltkViewBase::draw(area) end type=%d elapsed=%lldus\n", (int) type,
         (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
         (drawEnd.tv_usec - drawStart.tv_usec));
 }
@@ -550,8 +560,8 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
    int alpha = ((FltkColor*)color)->alpha;
    bool traceAlpha = filled && alpha < 255;
    if (traceAlpha) {
-      gettimeofday (&drawStart, NULL);
-      MSG ("FltkViewBase::drawRectangle start rect=%d,%d %dx%d "
+      DRAW_TIME (drawStart);
+      _MSG ("FltkViewBase::drawRectangle start rect=%d,%d %dx%d "
            "shading=%d alpha=%d\n",
            X, Y, width, height, (int) shading, alpha);
    }
@@ -583,8 +593,8 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
 
    if (filled) {
       if (alpha == 0) {
-         gettimeofday (&drawEnd, NULL);
-         MSG ("FltkViewBase::drawRectangle end skipped=transparent "
+         DRAW_TIME (drawEnd);
+         _MSG ("FltkViewBase::drawRectangle end skipped=transparent "
               "elapsed=%lldus\n",
               (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
               (drawEnd.tv_usec - drawStart.tv_usec));
@@ -610,7 +620,7 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
           * empirically), so use it. Draw in strips to bound the
           * temporary buffer for large rectangles. */
          int rw = x2 - x1, rh = y2 - y1;
-         MSG ("FltkViewBase::drawRectangle alpha-rgba rect=%d,%d %dx%d\n",
+         _MSG ("FltkViewBase::drawRectangle alpha-rgba rect=%d,%d %dx%d\n",
               x1, y1, rw, rh);
          if (rw > 0 && rh > 0) {
             Fl_Color fc = ((FltkColor*)color)->colors[shading];
@@ -639,8 +649,8 @@ void FltkViewBase::drawRectangle (core::style::Color *color,
       fl_rect (x1, y1, x2 - x1, y2 - y1);
 
    if (traceAlpha) {
-      gettimeofday (&drawEnd, NULL);
-      MSG ("FltkViewBase::drawRectangle end viewRect=%d,%d %dx%d "
+      DRAW_TIME (drawEnd);
+      _MSG ("FltkViewBase::drawRectangle end viewRect=%d,%d %dx%d "
            "elapsed=%lldus\n", x1, y1, x2 - x1, y2 - y1,
            (long long)(drawEnd.tv_sec - drawStart.tv_sec) * 1000000 +
            (drawEnd.tv_usec - drawStart.tv_usec));
@@ -662,7 +672,7 @@ void FltkViewBase::drawArc (core::style::Color *color,
        * error on the shared cairo context. Every subsequent drawing
        * operation then silently fails and the window freezes on stale
        * pixels. Skip the arc entirely. */
-      MSG ("FltkViewBase::drawArc DEGENERATE %dx%d at %d,%d filled=%d "
+      _MSG ("FltkViewBase::drawArc DEGENERATE %dx%d at %d,%d filled=%d "
            "shading=%d (skipped: fl_pie would poison the cairo context)\n",
            width, height, x, y, (int) filled, (int) shading);
       return;
@@ -680,7 +690,7 @@ void FltkViewBase::drawArc (core::style::Color *color,
        * o'clock, 90 = 12 o'clock, growing counterclockwise (screen y
        * grows downwards, hence the flipped dy below). */
       if (alpha == 0) {
-         MSG ("FltkViewBase::drawArc alpha-pie rect=%d,%d %dx%d "
+         _MSG ("FltkViewBase::drawArc alpha-pie rect=%d,%d %dx%d "
               "skipped=transparent\n", x, y, width, height);
          return;
       }
@@ -694,7 +704,7 @@ void FltkViewBase::drawArc (core::style::Color *color,
       if (span < 0)
          span += 360;
       bool full = span >= 360;
-      MSG ("FltkViewBase::drawArc alpha-pie rect=%d,%d %dx%d angles=%d..%d "
+      _MSG ("FltkViewBase::drawArc alpha-pie rect=%d,%d %dx%d angles=%d..%d "
            "alpha=%d\n", x, y, width, height, angle1, angle2, alpha);
       uchar *buf = new uchar[width * height * 4];
       int covered = 0;
@@ -735,7 +745,7 @@ void FltkViewBase::drawArc (core::style::Color *color,
       Fl_RGB_Image pie (buf, width, height, 4);
       pie.draw (x, y);
       delete[] buf;
-      MSG ("FltkViewBase::drawArc alpha-pie drawn rect=%d,%d %dx%d "
+      _MSG ("FltkViewBase::drawArc alpha-pie drawn rect=%d,%d %dx%d "
            "covered=%d/%d\n", x, y, width, height, covered, width * height);
       return;
    }
