@@ -123,6 +123,11 @@ void Flex::add (core::Widget *widget)
       oof::OutOfFlowMgr *oofm = searchOutOfFlowMgr (oofmIndex);
       int oofmSubRef = oofm->addWidgetOOF (widget, this, items->size ());
       widget->parentRef = makeParentRefOOF (oofmIndex, oofmSubRef);
+      _MSG("Flex::add OOF %s[%s]: child %s[%s] oofmIndex=%d oofmSubRef=%d pos=%d\n",
+           getClassName (), getDebugLabel (),
+           widget->getClassName (), widget->getDebugLabel (),
+           oofmIndex, oofmSubRef,
+           widget->getStyle () ? (int) widget->getStyle ()->position : -1);
 
       /* Give the OOF widget a WidgetReference (as Textblock does for
        * WIDGET_OOF_REF words), so that e.g. OOFFloatsMgr::updateGenerators
@@ -372,9 +377,16 @@ void Flex::calcLayout (int contentWidth, int contentHeight, bool forRequest)
        * *intrinsic* extremes here — ext.minWidth is already corrected by
        * the specified width, but per CSS a flex item may shrink below its
        * specified width down to its min-content size. The specified
-       * min-width/min-height still raises the floor. */
+       * min-width/min-height still raises the floor.
+       * Per CSS Flexbox §4.5, the content-based automatic minimum size
+       * only applies to items whose computed overflow is "visible";
+       * for scroll containers (overflow: hidden/scroll/auto) the
+       * automatic minimum size is zero, so e.g. a width:0;
+       * overflow:hidden item actually collapses. */
       int contentMin = row ? ext.minWidthIntrinsic - mainMargins : 0;
       if (contentMin < 0)
+         contentMin = 0;
+      if (c->st->overflow != core::style::OVERFLOW_VISIBLE)
          contentMin = 0;
       bool autoMinProp = false;
       int specMin = row ?

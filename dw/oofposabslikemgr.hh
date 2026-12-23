@@ -22,6 +22,13 @@ protected:
 
    bool haveExtremesChanged ();
 
+   /* Reference size of the containing block, against which percentage
+    * left/right/top/bottom of children resolve. The base implementation
+    * (absolutely positioned elements) uses the container's own padding
+    * box, per CSS 2.1 §10.1; OOFPosFixedMgr overrides this with the
+    * viewport size, which is the containing block of fixed elements. */
+   virtual void containingBlockRefSize (int *refWidth, int *refHeight);
+
    void sizeAllocateChildren ();
 
    bool posXAbsolute (Child *child);

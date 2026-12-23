@@ -5334,6 +5334,10 @@ static void Html_display_flex_item(DilloHtml *html)
    _MSG("Html_display_flex_item: %s -> item of flex %s (grow=%g shrink=%g order=%d alignSelf=%d)\n",
         textblock->getDebugLabel (), cont->flex->getDebugLabel (),
         style->flexGrow, style->flexShrink, style->order, style->alignSelf);
+   _MSG_VERBOSE("Html_display_flex_item style: %s width=0x%x flexBasis=0x%x flexBasisContent=%d minWidth=0x%x maxWidth=0x%x overflow=%d\n",
+        textblock->getDebugLabel (), (int) style->width, (int) style->flexBasis,
+        (int) style->flexBasisContent, (int) style->minWidth,
+        (int) style->maxWidth, (int) style->overflow);
    ((dw::Flex*)cont->flex)->add (textblock);
    S_TOP(html)->textblock = html->dw = textblock;
 }
@@ -5369,6 +5373,11 @@ static void Html_display_flex_container(DilloHtml *html, bool inlineFlex)
         flex->getDebugLabel (), (int) fstyle->width, fstyle->flexDirection,
         fstyle->flexWrap, fstyle->justifyContent, fstyle->alignItems,
         fstyle->alignContent, (int) fstyle->gapRow, (int) fstyle->gapColumn);
+   _MSG_VERBOSE("Html_display_flex_container %s: fstyle position=%d display=%d flex_parent=%d inlineFlex=%d HT2TB=%s[%s]\n",
+        S_TOP(html)->tag_idx >= 0 ? Tags[S_TOP(html)->tag_idx].name : "?",
+        (int) fstyle->position, (int) fstyle->display, (int) flex_parent,
+        (int) inlineFlex, HT2TB(html)->getClassName (),
+        HT2TB(html)->getDebugLabel ());
 
    if (flex_parent) {
       flex->setStyle (fstyle);

@@ -54,6 +54,19 @@ int OOFPosFixedMgr::containerBoxRestHeight ()
    return 0;
 }
 
+void OOFPosFixedMgr::containingBlockRefSize (int *refWidth, int *refHeight)
+{
+   /* The container of fixed elements is always the toplevel widget;
+    * getAvailWidth/getAvailHeight(true) on it return the VIEWPORT size,
+    * which is the containing block of fixed elements (CSS 2.1 §10.1).
+    * (The canvas allocation spans the whole document and must not be
+    * used here.) */
+   int w = container->getAvailWidth (true);
+   int h = container->getAvailHeight (true);
+   *refWidth = w >= 0 ? w : 0;
+   *refHeight = h >= 0 ? h : 0;
+}
+
 } // namespace oof
 
 } // namespace dw

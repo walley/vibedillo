@@ -254,7 +254,12 @@ Widget *Widget::getWidgetAtPoint (int x, int y,
 {
    // Suitable for simple widgets, without children.
 
-   if (inAllocation (x, y))
+   /* CSS 2.1: elements with visibility:hidden are not hit targets (but
+    * their descendants may be, if they override with visibility:visible
+    * -- those are reached by descending into children, which happens in
+    * the OOFAwareWidget subclasses). */
+   if (inAllocation (x, y) &&
+       (!style || style->visibility == style::VISIBILITY_VISIBLE))
       return this;
    else
       return NULL;
@@ -306,6 +311,10 @@ void Widget::setParent (Widget *parent)
          stackingContextWidget = stackingContextWidget->parent;
       assert (stackingContextWidget);
       stackingContextWidget->stackingContextMgr->addChildSCWidget (this);
+      _MSG_VERBOSE("Widget::setParent SC-register %s[%s] into %s[%s]\n",
+           getClassName (), getDebugLabel (),
+           stackingContextWidget->getClassName (),
+           stackingContextWidget->getDebugLabel ());
    } else
       stackingContextWidget = parent->stackingContextWidget;
 
@@ -1417,6 +1426,9 @@ void Widget::setStyle (style::Style *style)
       stackingContextMgr = new StackingContextMgr (this);
       DBG_OBJ_ASSOC_CHILD (stackingContextMgr);
       stackingContextWidget = this;
+      _MSG_VERBOSE("Widget::setStyle SC-created %s[%s] pos=%d zIndex=%d\n",
+           getClassName (), getDebugLabel (), (int) style->position,
+           (int) style->zIndex);
    }
 
    if (sizeChanged)

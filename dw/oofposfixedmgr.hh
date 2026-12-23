@@ -15,6 +15,11 @@ protected:
    int containerBoxRestWidth ();
    int containerBoxRestHeight ();
 
+   /* The containing block of fixedly positioned elements is the
+    * viewport (CSS 2.1 §10.1), not the toplevel widget's canvas
+    * allocation (which spans the whole document height). */
+   void containingBlockRefSize (int *refWidth, int *refHeight);
+
 public:
    OOFPosFixedMgr (OOFAwareWidget *container);
    ~OOFPosFixedMgr ();

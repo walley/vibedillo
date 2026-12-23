@@ -43,27 +43,27 @@ void OOFPosAbsLikeMgr::calcWidgetRefSize (Widget *widget, Requisition *size)
    size->width = size->ascent = size->descent = 0;
 }
 
+void OOFPosAbsLikeMgr::containingBlockRefSize (int *refWidth, int *refHeight)
+{
+   /* Per CSS 2.1 §10.1 the containing block of an absolutely positioned
+    * element is the PADDING BOX of the nearest positioned ancestor.
+    * Derive it from the container's own allocation (updated in
+    * sizeAllocateStart). (getAvailWidth/getAvailHeight must not be used
+    * here: they return the size the container's PARENT offers -- for
+    * height typically the viewport height -- not the container's own
+    * size, which misplaced e.g. bottom:0 children of short positioned
+    * ancestors far below.) */
+   *refWidth = max (containerAllocation.width - containerBoxDiffWidth (), 0);
+   *refHeight = max (containerAllocation.ascent + containerAllocation.descent
+                     - containerBoxDiffHeight (), 0);
+}
+
 void OOFPosAbsLikeMgr::sizeAllocateChildren ()
 {
    DBG_OBJ_ENTER0 ("resize.oofm", 0, "sizeAllocateChildren");
 
-   int availWidth = container->getAvailWidth (true);
-   int availHeight = container->getAvailHeight (true);
    int refWidth, refHeight;
-   if (availWidth == -1) {
-      // Not yet allocated / shrink-to-fit; use containerAllocation (updated
-      // in sizeAllocateStart, unlike container->getAllocation()).
-      refWidth = max (containerAllocation.width - containerBoxDiffWidth (), 0);
-   } else
-      // Clamp at 0: a small available size minus the box difference can
-      // otherwise become -1 (or negative), which is the "unknown" sentinel
-      // and would trip the check in calcHPosAndSizeChildOfChild.
-      refWidth = max (availWidth - containerBoxDiffWidth (), 0);
-   if (availHeight == -1) {
-      refHeight = max (containerAllocation.ascent + containerAllocation.descent
-                       - containerBoxDiffHeight (), 0);
-   } else
-      refHeight = max (availHeight - containerBoxDiffHeight (), 0);
+   containingBlockRefSize (&refWidth, &refHeight);
 
    for (int i = 0; i < children->size(); i++) {
       Child *child = children->get (i);
@@ -89,6 +89,15 @@ void OOFPosAbsLikeMgr::sizeAllocateChildren ()
       childAllocation.width = width;
       childAllocation.ascent = ascent;
       childAllocation.descent = descent;
+
+      _MSG_VERBOSE("OOFPosAbsLikeMgr::sizeAllocateChildren container %s[%s] alloc=%d,%d %dx%d+%d child %s[%s] -> x=%d y=%d w=%d h=%d+%d refW=%d refH=%d xAbs=%d yAbs=%d\n",
+           container->getClassName (), container->getDebugLabel (),
+           containerAllocation.x, containerAllocation.y,
+           containerAllocation.width,
+           containerAllocation.ascent, containerAllocation.descent,
+           child->widget->getClassName (), child->widget->getDebugLabel (),
+           childAllocation.x, childAllocation.y, width, ascent, descent,
+           refWidth, refHeight, (int) xAbs, (int) yAbs);
 
       child->widget->sizeAllocate (&childAllocation);
    }

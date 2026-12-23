@@ -1170,6 +1170,8 @@ Widget *Layout::getWidgetAtPoint (int x, int y)
    } else
       widget = NULL;
 
+   Widget *preWalk = widget;
+
    /* CSS visibility:hidden/collapse: hidden widgets are not hit-test
     * targets. Walk up to the nearest visible ancestor, so clicks on
     * hidden content act like clicks on the box behind it. (A child
@@ -1184,6 +1186,11 @@ Widget *Layout::getWidgetAtPoint (int x, int y)
 
    DBG_OBJ_MSGF ("events", 0, "=> %p", widget);
    DBG_OBJ_LEAVE ();
+   _MSG_VERBOSE("Layout::getWidgetAtPoint (%d,%d) => %s[%s] (pre-walk %s[%s])\n", x, y,
+        widget ? widget->getClassName () : "NULL",
+        widget ? widget->getDebugLabel () : "",
+        preWalk ? preWalk->getClassName () : "NULL",
+        preWalk ? preWalk->getDebugLabel () : "");
    return widget;
 }
 

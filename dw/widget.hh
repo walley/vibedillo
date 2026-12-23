@@ -507,9 +507,25 @@ public:
    /** \todo I do not like this. */
    inline Allocation *getAllocation () { return &allocation; }
    inline bool inAllocation (int x, int y) {
-      return wasAllocated () && x >= allocation.x && y >= allocation.y &&
-         x <= allocation.x + allocation.width &&
-         y <= allocation.y + getHeight ();
+      if (!wasAllocated ())
+         return false;
+      if (x >= allocation.x && y >= allocation.y &&
+          x <= allocation.x + allocation.width &&
+          y <= allocation.y + getHeight ())
+         return true;
+      /* Negative margins can make the margin box (the allocation) smaller
+       * than or offset from the border box (e.g. an absolutely positioned
+       * box with margin-left:-40px and width:38px gets a negative margin
+       * box width). Hit-testing must still reach the visible border box,
+       * otherwise such widgets could never receive mouse/hover events.
+       * For non-negative margins the border box is contained in the
+       * margin box, so this changes nothing. */
+      if (!style)
+         return false;
+      int xB, yB, wB, hB;
+      getBorderArea (&xB, &yB, &wB, &hB);
+      return wB > 0 && hB > 0 &&
+         x >= xB && y >= yB && x <= xB + wB && y <= yB + hB;
    }
 
    inline int boxOffsetX ()

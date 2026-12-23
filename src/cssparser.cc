@@ -1722,11 +1722,21 @@ void CssParser::parseDeclaration(CssPropertyList *props,
          return;
       }
 
-      pip =
-          (CssPropertyInfo *) bsearch(&pi, Css_property_info,
-                                      CSS_NUM_PARSED_PROPERTIES,
-                                      sizeof(CssPropertyInfo),
-                                      Css_property_info_cmp);
+      /* NB: linear search, not bsearch: Css_property_info is NOT fully
+       * sorted by symbol (e.g. "z-index" sits before "x-link", and
+       * "block-size" after "border-top-width"), so bsearch misses
+       * properties in the unsorted regions -- z-index never parsed at
+       * all. The table index must keep matching the CssPropertyName
+       * enum value, so re-sorting requires reordering the enum too;
+       * until that is done, search linearly (order-independent). */
+      pip = NULL;
+      for (int k = 0; k < CSS_NUM_PARSED_PROPERTIES; k++) {
+         if (Css_property_info[k].symbol &&
+             Css_property_info_cmp (&pi, &Css_property_info[k]) == 0) {
+            pip = (CssPropertyInfo *) &Css_property_info[k];
+            break;
+         }
+      }
       if (pip) {
          prop = (CssPropertyName) (pip - Css_property_info);
          nextToken();

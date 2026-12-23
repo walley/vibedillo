@@ -506,6 +506,20 @@ Widget *OOFAwareWidget::getWidgetAtPoint (int x, int y,
       for (int level = SL_END - 1; widgetAtPoint == NULL && level > SL_START;
            level--)
          widgetAtPoint = getWidgetAtPointLevel (x, y, level, context);
+   } else {
+      /* Out-of-flow (absolutely/fixedly positioned) children and
+       * stacking-context children may extend outside this widget's
+       * allocation -- that is their nature (e.g. a status badge
+       * positioned at the lower-right corner of an avatar, hanging
+       * outside its zero-height container). Do not prune them just
+       * because the point is outside our own box: still try the levels
+       * that hit-test such children. In-flow levels stay pruned. */
+      for (int level = SL_END - 1; widgetAtPoint == NULL && level > SL_START;
+           level--) {
+         if (level == SL_SC_TOP || level == SL_SC_BOTTOM ||
+             level == SL_OOF_CONT)
+            widgetAtPoint = getWidgetAtPointLevel (x, y, level, context);
+      }
    }
    
    DBG_OBJ_MSGF ("events", 1, "=> %p", widgetAtPoint);
@@ -524,7 +538,12 @@ Widget *OOFAwareWidget::getWidgetAtPointLevel (int x, int y, int level,
 
    switch (level) {
    case SL_BACKGROUND:
-      if (inAllocation (x, y))
+      /* CSS 2.1: visibility:hidden widgets are not hit targets
+       * themselves; their visible descendants are still reached via the
+       * other levels. */
+      if (inAllocation (x, y) &&
+          (!getStyle () ||
+           getStyle ()->visibility == style::VISIBILITY_VISIBLE))
          widgetAtPoint = this;
       break;
 

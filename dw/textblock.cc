@@ -3224,6 +3224,11 @@ void Textblock::addWidget (core::Widget *widget, core::style::Style *style)
       oof::OutOfFlowMgr *oofm = searchOutOfFlowMgr (oofmIndex);
       int oofmSubRef = oofm->addWidgetOOF (widget, this, words->size ());
       widget->parentRef = makeParentRefOOF (oofmIndex, oofmSubRef);
+      _MSG("Textblock::addWidget OOF %s[%s]: child %s[%s] oofmIndex=%d oofmSubRef=%d pos=%d\n",
+           getClassName (), getDebugLabel (),
+           widget->getClassName (), widget->getDebugLabel (),
+           oofmIndex, oofmSubRef,
+           widget->getStyle () ? (int) widget->getStyle ()->position : -1);
 
       DBG_OBJ_MSGF ("construct.word", 1, "oofmSubRef = %d => parentRef = %d",
                     oofmSubRef, widget->parentRef);
