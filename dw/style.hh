@@ -685,6 +685,19 @@ public:
    ListStyleType listStyleType;
    Cursor cursor;
    int zIndex;
+   /* CSS opacity, clamped to [0,1]. Deliberately inherited (not reset
+    * in StyleAttrs::resetValues()) like visibility: real CSS uses group
+    * opacity (an opacity:0 ancestor hides its whole subtree), which
+    * inheriting approximates for the dominant opacity:0 pattern.
+    * Partial opacity (0 < o < 1) is parsed but not alpha-blended yet:
+    * content paints fully opaque; only opacity:0 skips painting. */
+   float opacity;
+
+   /* True when this style paints its content: visibility is visible
+    * and opacity is not 0. Used at paint and hit-test sites in place
+    * of bare visibility checks. */
+   inline bool paintsContent () const
+   { return visibility == VISIBILITY_VISIBLE && opacity > 0; }
 
    /* CSS grid properties. The strings are raw (unparsed) values; they are
     * owned by the StyleAttrs object that allocated them (see

@@ -516,11 +516,11 @@ void FltkResource::sizeAllocate (core::Allocation *allocation)
 void FltkResource::draw (core::View *view, core::Rectangle *area,
                          core::DrawingContext *context)
 {
-   /* CSS visibility:hidden/collapse: form controls are not painted
-    * (the FLTK widget itself is hidden via updateWidgetVisibility(),
-    * this guards the dw-driven draw_child path too). */
-   if (style &&
-       style->visibility != core::style::VISIBILITY_VISIBLE)
+   /* CSS visibility:hidden/collapse or opacity:0: form controls are
+    * not painted (the FLTK widget itself is hidden via
+    * updateWidgetVisibility(), this guards the dw-driven draw_child
+    * path too). */
+   if (style && !style->paintsContent ())
       return;
 
    FltkView *fltkView = (FltkView*)view;
@@ -575,7 +575,7 @@ void FltkResource::updateWidgetVisibility ()
       return;
 
    bool vis = displayedFlag &&
-      (!style || style->visibility == core::style::VISIBILITY_VISIBLE);
+      (!style || style->paintsContent ());
 
    _MSG_VERBOSE ("FltkResource::updateWidgetVisibility: %s "
                  "(displayedFlag=%d visibility=%d)\n",

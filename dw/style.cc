@@ -102,6 +102,7 @@ void StyleAttrs::initValues ()
    whiteSpace = WHITE_SPACE_NORMAL;
    cursor = CURSOR_DEFAULT;
    zIndex = Z_INDEX_AUTO;
+   opacity = 1.0;
    gridTemplateColumns = gridTemplateRows = NULL;
    gridColumn = gridRow = NULL;
    gridColumnGap = gridRowGap = LENGTH_AUTO;
@@ -317,6 +318,7 @@ bool StyleAttrs::equals (object::Object *other) {
        listStyleType == otherAttrs->listStyleType &&
        cursor == otherAttrs->cursor &&
        zIndex == otherAttrs->zIndex &&
+       opacity == otherAttrs->opacity &&
        (gridTemplateColumns == otherAttrs->gridTemplateColumns ||
         (gridTemplateColumns && otherAttrs->gridTemplateColumns &&
          strcmp (gridTemplateColumns, otherAttrs->gridTemplateColumns) == 0)) &&
@@ -411,6 +413,7 @@ int StyleAttrs::hashValue () {
       listStyleType +
       cursor +
       zIndex +
+      (int)(opacity * 1000) +
       (gridTemplateColumns ? object::String::hashValue (gridTemplateColumns) : 0) +
       (gridTemplateRows ? object::String::hashValue (gridTemplateRows) : 0) +
       (gridColumn ? object::String::hashValue (gridColumn) : 0) +
@@ -558,6 +561,7 @@ void Style::copyAttrs (StyleAttrs *attrs)
    listStyleType = attrs->listStyleType;
    cursor = attrs->cursor;
    zIndex = attrs->zIndex;
+   opacity = attrs->opacity;
    gridTemplateColumns = attrs->gridTemplateColumns ?
       dStrdup (attrs->gridTemplateColumns) : NULL;
    gridTemplateRows = attrs->gridTemplateRows ?
@@ -1430,12 +1434,12 @@ void drawBorder (View *view, Layout *layout, Rectangle *area,
                  int x, int y, int width, int height,
                  Style *style, bool inverse)
 {
-   /* CSS visibility:hidden/collapse: the box border is not painted
-    * (layout space is kept). Children may override with
+   /* CSS visibility:hidden/collapse or opacity:0: the box border is
+    * not painted (layout space is kept). Children may override with
     * visibility:visible and paint themselves. */
-   if (style->visibility != VISIBILITY_VISIBLE) {
-      _MSG_VERBOSE ("style::drawBorder skipped (visibility=%d)\n",
-                    (int) style->visibility);
+   if (!style->paintsContent ()) {
+      _MSG_VERBOSE ("style::drawBorder skipped (visibility=%d opacity=%f)\n",
+                    (int) style->visibility, style->opacity);
       return;
    }
    /** \todo a lot! */
@@ -1581,11 +1585,11 @@ void drawBackground (View *view, Layout *layout, Rectangle *area,
                      int xRef, int yRef, int widthRef, int heightRef,
                      Style *style, Color *bgColor, bool inverse, bool atTop)
 {
-   /* CSS visibility:hidden/collapse: the background is not painted
-    * (layout space is kept). */
-   if (style->visibility != VISIBILITY_VISIBLE) {
-      _MSG_VERBOSE ("style::drawBackground skipped (visibility=%d)\n",
-                    (int) style->visibility);
+   /* CSS visibility:hidden/collapse or opacity:0: the background is
+    * not painted (layout space is kept). */
+   if (!style->paintsContent ()) {
+      _MSG_VERBOSE ("style::drawBackground skipped (visibility=%d opacity=%f)\n",
+                    (int) style->visibility, style->opacity);
       return;
    }
    bool hasBgColor = bgColor != NULL &&

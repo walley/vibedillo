@@ -538,12 +538,11 @@ Widget *OOFAwareWidget::getWidgetAtPointLevel (int x, int y, int level,
 
    switch (level) {
    case SL_BACKGROUND:
-      /* CSS 2.1: visibility:hidden widgets are not hit targets
-       * themselves; their visible descendants are still reached via the
-       * other levels. */
+      /* CSS 2.1: visibility:hidden (and opacity:0, see Widget)
+       * widgets are not hit targets themselves; their visible
+       * descendants are still reached via the other levels. */
       if (inAllocation (x, y) &&
-          (!getStyle () ||
-           getStyle ()->visibility == style::VISIBILITY_VISIBLE))
+          (!getStyle () || getStyle ()->paintsContent ()))
          widgetAtPoint = this;
       break;
 

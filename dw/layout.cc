@@ -1172,13 +1172,14 @@ Widget *Layout::getWidgetAtPoint (int x, int y)
 
    Widget *preWalk = widget;
 
-   /* CSS visibility:hidden/collapse: hidden widgets are not hit-test
-    * targets. Walk up to the nearest visible ancestor, so clicks on
-    * hidden content act like clicks on the box behind it. (A child
-    * that overrides with visibility:visible keeps its own events,
-    * per CSS 2.1.) */
+   /* CSS visibility:hidden/collapse and opacity:0: such widgets are
+    * not hit-test targets. Walk up to the nearest visible ancestor,
+    * so clicks on hidden content act like clicks on the box behind
+    * it. (A child that overrides with visibility:visible keeps its
+    * own events, per CSS 2.1; opacity:0 deviates from spec on
+    * purpose, see Widget::getWidgetAtPoint.) */
    while (widget && widget->getStyle () &&
-          widget->getStyle ()->visibility != style::VISIBILITY_VISIBLE) {
+          !widget->getStyle ()->paintsContent ()) {
       _MSG_VERBOSE ("Layout::getWidgetAtPoint: skipping hidden %s[%s]\n",
                     widget->getClassName (), widget->getDebugLabel ());
       widget = widget->getParent ();

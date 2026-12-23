@@ -71,6 +71,8 @@ typedef enum {
    CSS_TYPE_INHERIT,            /**< The 'inherit' keyword. apply() skips
                                    the property so the parent's inherited
                                    value is kept. */
+   CSS_TYPE_NUMBER,             /**< Plain <number> (e.g. opacity), stored
+                                   as float in CssPropertyValue.floatVal. */
    CSS_TYPE_UNUSED              /**< Not yet used. Will itself get unused some
                                    day. */
 } CssValueType;
@@ -304,6 +306,7 @@ typedef enum {
    CSS_PROPERTY_WIDTH,
    CSS_PROPERTY_WORD_SPACING,
    CSS_PROPERTY_Z_INDEX,
+   CSS_PROPERTY_OPACITY,
    CSS_PROPERTY_X_LINK,
    CSS_PROPERTY_X_COLSPAN,
    CSS_PROPERTY_X_ROWSPAN,
@@ -354,6 +357,7 @@ typedef struct {
 
 typedef union {
    int32_t intVal;
+   float floatVal;
    CssLength lenVal;
    char *strVal;
    CssBackgroundPosition *posVal;

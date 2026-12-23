@@ -1646,6 +1646,19 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
             else
                attrs->zIndex = p->value.intVal;
             break;
+         case CSS_PROPERTY_OPACITY:
+            /* Clamp to [0,1] per CSS. NB: opacity is deliberately NOT
+             * reset in StyleAttrs::resetValues(), so it inherits down
+             * the element stack like visibility does. Real CSS does not
+             * inherit opacity, but group opacity (an opacity:0 ancestor
+             * hides its whole subtree, children cannot override) is
+             * approximated correctly this way for the dominant
+             * opacity:0 "hidden until revealed" pattern; partial
+             * opacity is not alpha-blended yet anyway. */
+            attrs->opacity = p->value.floatVal;
+            if (attrs->opacity < 0) attrs->opacity = 0;
+            if (attrs->opacity > 1) attrs->opacity = 1;
+            break;
          case PROPERTY_X_LINK:
             attrs->x_link = p->value.intVal;
             break;

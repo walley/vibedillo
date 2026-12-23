@@ -1262,8 +1262,7 @@ bool Textblock::motionNotifyImpl (core::EventMotion *event)
       if (word) {
          core::style::Style *wstyle =
             inSpace ? word->spaceStyle : word->style;
-         if (wstyle &&
-             wstyle->visibility != core::style::VISIBILITY_VISIBLE) {
+         if (wstyle && !wstyle->paintsContent ()) {
             _MSG_VERBOSE ("Textblock::motionNotify: word hidden "
                           "(visibility=%d), ignoring hover\n",
                           (int) wstyle->visibility);
@@ -1409,17 +1408,17 @@ bool Textblock::sendSelectionEvent (core::SelectionState::EventType eventType,
                           yWidgetBase + word->spaceStyle->font->descent) &&
                          (event->yWidget >
                           yWidgetBase - word->spaceStyle->font->ascent) &&
-                         /* CSS visibility:hidden: no link clicks */
-                         word->spaceStyle->visibility ==
-                            core::style::VISIBILITY_VISIBLE) {
+                         /* CSS visibility:hidden/opacity:0: no link
+                          * clicks */
+                         word->spaceStyle->paintsContent ()) {
                         link = word->spaceStyle->x_link;
                      }
                   } else {
                      if (event->yWidget <= yWidgetBase + word->size.descent &&
                          event->yWidget > yWidgetBase - word->size.ascent &&
-                         /* CSS visibility:hidden: no link clicks */
-                         word->style->visibility ==
-                            core::style::VISIBILITY_VISIBLE) {
+                         /* CSS visibility:hidden/opacity:0: no link
+                          * clicks */
+                         word->style->paintsContent ()) {
                         link = word->style->x_link;
                      }
                      if (word->content.type == core::Content::TEXT) {
@@ -1518,8 +1517,8 @@ void Textblock::decorateText (core::View *view, core::style::Style *style,
 {
    int y, height;
 
-   /* CSS visibility:hidden/collapse: no text decorations. */
-   if (style->visibility != core::style::VISIBILITY_VISIBLE)
+   /* CSS visibility:hidden/collapse or opacity:0: no text decorations. */
+   if (!style->paintsContent ())
       return;
 
    height = 1 + style->font->xHeight / 12;
@@ -1551,9 +1550,9 @@ void Textblock::drawText(core::View *view, core::style::Style *style,
                          const char *text, int start, int len, bool isStart,
                          bool isEnd)
 {
-   /* CSS visibility:hidden/collapse: text is not painted (layout space
-    * is kept). */
-   if (style->visibility != core::style::VISIBILITY_VISIBLE)
+   /* CSS visibility:hidden/collapse or opacity:0: text is not painted
+    * (layout space is kept). */
+   if (!style->paintsContent ())
       return;
 
    if (len > 0) {
@@ -1713,8 +1712,9 @@ void Textblock::drawWord0 (int wordIndex1, int wordIndex2,
       decorateText(view, style, core::style::Color::SHADING_NORMAL, xWorld,
                    yWorldBase, totalWidth);
 
-   /* CSS visibility:hidden/collapse: no selection highlight either. */
-   if (style->visibility != core::style::VISIBILITY_VISIBLE)
+   /* CSS visibility:hidden/collapse or opacity:0: no selection
+    * highlight either. */
+   if (!style->paintsContent ())
       return;
 
    for (int layer = 0; layer < core::HIGHLIGHT_NUM_LAYERS; layer++) {
@@ -1810,8 +1810,9 @@ void Textblock::drawSpace(int wordIndex, core::View *view,
    core::style::Style *style = word->spaceStyle;
    bool highlight = false;
 
-   /* CSS visibility:hidden/collapse: no selection highlight on spaces. */
-   if (style->visibility != core::style::VISIBILITY_VISIBLE)
+   /* CSS visibility:hidden/collapse or opacity:0: no selection
+    * highlight on spaces. */
+   if (!style->paintsContent ())
       return;
 
    /* Adjust the space baseline if it is <SUP>-ed or <SUB>-ed */

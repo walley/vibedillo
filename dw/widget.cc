@@ -258,9 +258,12 @@ Widget *Widget::getWidgetAtPoint (int x, int y,
    /* CSS 2.1: elements with visibility:hidden are not hit targets (but
     * their descendants may be, if they override with visibility:visible
     * -- those are reached by descending into children, which happens in
-    * the OOFAwareWidget subclasses). */
+    * the OOFAwareWidget subclasses). opacity:0 is treated the same:
+    * per spec such elements still receive events, but an invisible
+    * click-eater (e.g. GitHub's opacity:0 fixed sticky bar, which also
+    * sets pointer-events:none -- unsupported here) is worse. */
    if (inAllocation (x, y) &&
-       (!style || style->visibility == style::VISIBILITY_VISIBLE))
+       (!style || style->paintsContent ()))
       return this;
    else
       return NULL;
