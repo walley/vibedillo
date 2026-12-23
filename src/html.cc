@@ -4578,6 +4578,23 @@ static void Html_parse_common_attrs(DilloHtml *html, char *tag, int tagsize)
    }
    if (lang[0])
       html->styleEngine->setNonCssHint(PROPERTY_X_LANG, CSS_TYPE_STRING, lang);
+
+   /* HTML "hidden" attribute: per HTML spec it maps to display:none
+    * at UA level (rendering section: "[hidden] { display: none }").
+    * Implemented as a non-CSS hint, which CssContext::apply applies
+    * after the UA/user sheets but before author rules, so author CSS
+    * can still override it (e.g. .foo {display:flex} on a hidden
+    * element wins, as in real browsers). A UA-sheet attribute
+    * selector rule would not work: attribute selectors are parsed
+    * and stored in the doctree but never matched (SELECT_ATTRIBUTE
+    * is unused in the matcher). GitHub relies on hidden="" heavily
+    * (flash messages, dropdowns, responsive variants). */
+   if (tagsize >= 10 && /* length of "<t hidden>" */
+       a_Html_get_attr(html, tag, tagsize, "hidden")) {
+      html->styleEngine->setNonCssHint(CSS_PROPERTY_DISPLAY,
+                                       CSS_TYPE_ENUM, DISPLAY_NONE);
+      _MSG("Html_parse_common_attrs: hidden attribute -> display:none\n");
+   }
 }
 
 /**
