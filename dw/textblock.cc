@@ -2175,7 +2175,35 @@ void Textblock::drawLevel (core::View *view, core::Rectangle *area,
       }
       break;
 
-   case SL_IN_FLOW:
+   case SL_IN_FLOW: {
+      /* CSS overflow other than visible clips the in-flow inline
+       * content to the padding box. Currently applied only to
+       * degenerate boxes (<= 2px in either dimension): that is the
+       * visually-hidden pattern (width:1px;height:1px;overflow:hidden,
+       * .sr-only, skip links), where the tiny box unambiguously
+       * intends to hide its content, and our allocation is exact
+       * there. Larger overflow:hidden boxes are left unclipped for
+       * now because several layout paths still under-size boxes
+       * (e.g. a display:block <img> textblock that does not grow
+       * when its image loads, abspos shrink-to-fit width 0); clipping
+       * those would turn masked layout bugs into visible
+       * regressions. Out-of-flow descendants are painted at other
+       * stacking levels and stay unclipped here as well. */
+      core::View *clippingView = NULL;
+      core::View *usedView = view;
+      if (getStyle ()->overflow != core::style::OVERFLOW_VISIBLE) {
+         int xPad, yPad, widthPad, heightPad;
+         getPaddingArea (&xPad, &yPad, &widthPad, &heightPad);
+         if (widthPad <= 2 || heightPad <= 2) {
+            clippingView = usedView = view->getClippingView (
+               allocation.x + xPad, allocation.y + yPad, widthPad, heightPad);
+            _MSG ("Textblock::drawLevel: clip in-flow content to degenerate "
+                  "padding box (%d,%d %d x %d), overflow=%d tb=%s[%s]\n",
+                  allocation.x + xPad, allocation.y + yPad, widthPad, heightPad,
+                  (int) getStyle ()->overflow, getClassName (),
+                  getDebugLabel ());
+         }
+      }
       for (int lineIndex = findLineIndexWhenAllocated (area->y);
            lineIndex < lines->size (); lineIndex++) {
          Line *line = lines->getRef (lineIndex);
@@ -2183,9 +2211,12 @@ void Textblock::drawLevel (core::View *view, core::Rectangle *area,
             break;
 
          DBG_OBJ_MSGF ("draw", 0, "line %d (of %d)", lineIndex, lines->size ());
-         drawLine (line, view, area, context);
+         drawLine (line, usedView, area, context);
       }
+      if (clippingView)
+         view->mergeClippingView (clippingView);
       break;
+   }
 
    case SL_OOF_REF:
       // TODO Inefficient. Perhaps store OOF references in separate
