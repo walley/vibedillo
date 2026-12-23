@@ -688,6 +688,20 @@ protected:
    void decorateText (core::View *view, core::style::Style *style,
                       core::style::Color::Shading shading,
                       int x, int yBase, int width);
+   /* Resolve a parse-time (word) style through this textblock's
+    * current hover state for paint-skip decisions. Words keep the
+    * styles they had at parse time, but the hover variants attached
+    * to the style objects reflect rules like ".container:hover
+    * .child" (opacity, visibility), which must be able to reveal
+    * otherwise hidden text (GitHub avatar status text). */
+   inline core::style::Style *paintStyle (core::style::Style *s)
+   {
+      if (isHovered () && s->hoverStyle)
+         return s->hoverStyle;
+      if (isAncestorHovered () && s->ancestorHoverStyle)
+         return s->ancestorHoverStyle;
+      return s;
+   }
    void drawText (core::View *view, core::style::Style *style,
                   core::style::Color::Shading shading, int x, int y,
                   const char *text, int start, int len, bool isStart,

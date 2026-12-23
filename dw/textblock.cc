@@ -1517,8 +1517,10 @@ void Textblock::decorateText (core::View *view, core::style::Style *style,
 {
    int y, height;
 
-   /* CSS visibility:hidden/collapse or opacity:0: no text decorations. */
-   if (!style->paintsContent ())
+   /* CSS visibility:hidden/collapse or opacity:0: no text decorations.
+    * Resolved through the current hover state (paintStyle), so hover
+    * rules can reveal otherwise hidden text. */
+   if (!paintStyle (style)->paintsContent ())
       return;
 
    height = 1 + style->font->xHeight / 12;
@@ -1551,8 +1553,9 @@ void Textblock::drawText(core::View *view, core::style::Style *style,
                          bool isEnd)
 {
    /* CSS visibility:hidden/collapse or opacity:0: text is not painted
-    * (layout space is kept). */
-   if (!style->paintsContent ())
+    * (layout space is kept). Resolved through the current hover state
+    * (paintStyle), so hover rules can reveal otherwise hidden text. */
+   if (!paintStyle (style)->paintsContent ())
       return;
 
    if (len > 0) {
@@ -1713,8 +1716,8 @@ void Textblock::drawWord0 (int wordIndex1, int wordIndex2,
                    yWorldBase, totalWidth);
 
    /* CSS visibility:hidden/collapse or opacity:0: no selection
-    * highlight either. */
-   if (!style->paintsContent ())
+    * highlight either (hover-state resolved, see paintStyle). */
+   if (!paintStyle (style)->paintsContent ())
       return;
 
    for (int layer = 0; layer < core::HIGHLIGHT_NUM_LAYERS; layer++) {
@@ -1811,8 +1814,8 @@ void Textblock::drawSpace(int wordIndex, core::View *view,
    bool highlight = false;
 
    /* CSS visibility:hidden/collapse or opacity:0: no selection
-    * highlight on spaces. */
-   if (!style->paintsContent ())
+    * highlight on spaces (hover-state resolved, see paintStyle). */
+   if (!paintStyle (style)->paintsContent ())
       return;
 
    /* Adjust the space baseline if it is <SUP>-ed or <SUB>-ed */

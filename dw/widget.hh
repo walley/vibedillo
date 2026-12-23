@@ -421,6 +421,11 @@ protected:
    void saveNormalStyleForHover ();
    void restoreNormalStyleIfIdle ();
 
+   /* Current hover state, for subclasses that must resolve parse-time
+    * (e.g. word) styles through the hover variants attached to them. */
+   inline bool isHovered () const { return hovered; }
+   inline bool isAncestorHovered () const { return ancHovered; }
+
    inline char *addAnchor (const char* name)
    { return layout->addAnchor (this, name); }
 

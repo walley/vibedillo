@@ -2420,7 +2420,22 @@ Style * StyleEngine::computeStyle (int i, BrowserWindow *bw) {
    CssPropertyList props, *styleAttrProperties, *styleAttrPropertiesImportant;
    CssPropertyList *nonCssProperties;
    // get previous style from the stack
-   StyleAttrs attrs = *stack->getRef (i - 1)->style;
+   Style *parentStyle = stack->getRef (i - 1)->style;
+   /* When computing a :hover variant (this node or an ancestor is
+    * marked hovered by the caller), inherit from the parent's hover
+    * variant instead of its base style: per CSS the parent also
+    * matches :hover in that state, so inherited properties (color,
+    * visibility, opacity, ...) must come from the parent's hover
+    * style. Previously the base style was always copied, so e.g. the
+    * child of an opacity:0 element kept opacity:0 in its hover
+    * variant even when a ".ancestor:hover .parent{opacity:1}" rule
+    * restored the parent (GitHub avatar status text stayed
+    * invisible on hover). */
+   DoctreeNode *callerDn = stack->getRef (i)->doctreeNode;
+   if (callerDn && parentStyle->hoverStyle &&
+       (callerDn->hovered || (callerDn->parent && callerDn->parent->hovered)))
+      parentStyle = parentStyle->hoverStyle;
+   StyleAttrs attrs = *parentStyle;
 
    // reset values that are not inherited according to CSS
    attrs.resetValues ();
@@ -2638,6 +2653,21 @@ Style * StyleEngine::wordStyle0 (BrowserWindow *bw) {
          ws->setHoverStyle (hws);
       else
          hws->unref ();
+
+      /* Ancestor-hover variant: derived from the element's
+       * ancestorHoverStyle (only the ancestor chain marked), used
+       * when hover propagation from an entered ancestor reaches the
+       * textblock carrying these words. Without it, rules like
+       * ".container:hover .child" could never reveal text hidden
+       * with opacity:0/visibility:hidden (GitHub avatar status
+       * text), because words keep their parse-time styles. */
+      if (s->ancestorHoverStyle) {
+         Style *aws = computeWordStyle (s->ancestorHoverStyle);
+         if (aws != ws)
+            ws->setAncestorHoverStyle (aws);
+         else
+            aws->unref ();
+      }
    }
 
    return stack->getRef (stack->size () - 1)->wordStyle;
