@@ -2426,6 +2426,17 @@ static bool Html_load_image(BrowserWindow *bw, DilloUrl *url,
  */
 static void Html_add_inline_widget(DilloHtml *html, dw::core::Widget *widget)
 {
+   /* Inside a display:none subtree nothing may render. display_none is
+    * inherited down the stack (Html_push_tag copies the whole state), so
+    * checking the top state covers every depth. All current callers
+    * pre-check (img/object content functions are guarded at dispatch,
+    * Html_tag_close_svg checks before creating the widget), so ownership
+    * stays with the caller here. */
+   if (!a_Html_should_display(html)) {
+      _MSG("Html_add_inline_widget: skipping %s[%s] inside display:none subtree\n",
+           widget->getClassName (), widget->getDebugLabel ());
+      return;
+   }
    for (int k = html->stack->size() - 1; k > 0; k--) {
       DilloHtmlState *st = html->stack->getRef(k);
       if (st->flex) {
@@ -3882,6 +3893,17 @@ static void Html_tag_close_svg(DilloHtml *html)
 {
 #ifdef ENABLE_SVG
    dStr_append(html->Stash, "</svg>");
+
+   /* Close-tag dispatch is not guarded by display_none (unlike content
+    * functions), so an <svg> inside a display:none subtree (e.g. the
+    * GitHub header's mobile toggle, hidden by a desktop media query)
+    * would still rasterize and attach its widget to an ancestor flex
+    * container. Skip rendering entirely in that case; the stashed
+    * markup is discarded with the stash. */
+   if (!a_Html_should_display(html)) {
+      _MSG("Html_tag_close_svg: skipping svg inside display:none subtree\n");
+      return;
+   }
 
    /* Resolve fill="currentColor" etc. against the CSS 'color' of the
     * embedding context (the <svg> element inherits it from its parent,
