@@ -699,6 +699,30 @@ FltkLabelButtonResource::~FltkLabelButtonResource ()
    free((char *)label);
 }
 
+/* CSS borders and backgrounds of an Embed are painted by
+ * Embed::drawWidgetBox() before resource->draw() paints the FLTK
+ * widget, so an FLTK relief box would cover them (e.g. GitHub header
+ * buttons specify border:0 but still showed a raised box). Return
+ * true when the style provides its own border or background, meaning
+ * the FLTK box must be suppressed. */
+static bool cssProvidesBox (core::style::Style *style)
+{
+   if (style->backgroundColor || style->backgroundImage)
+      return true;
+   return (style->borderWidth.top > 0 &&
+           style->borderStyle.top != core::style::BORDER_NONE &&
+           style->borderStyle.top != core::style::BORDER_HIDDEN) ||
+          (style->borderWidth.right > 0 &&
+           style->borderStyle.right != core::style::BORDER_NONE &&
+           style->borderStyle.right != core::style::BORDER_HIDDEN) ||
+          (style->borderWidth.bottom > 0 &&
+           style->borderStyle.bottom != core::style::BORDER_NONE &&
+           style->borderStyle.bottom != core::style::BORDER_HIDDEN) ||
+          (style->borderWidth.left > 0 &&
+           style->borderStyle.left != core::style::BORDER_NONE &&
+           style->borderStyle.left != core::style::BORDER_HIDDEN);
+}
+
 Fl_Widget *FltkLabelButtonResource::createNewWidget (core::Allocation
                                                      *allocation)
 {
@@ -708,6 +732,20 @@ Fl_Widget *FltkLabelButtonResource::createNewWidget (core::Allocation
    button->callback (widgetCallback, this);
    button->when (FL_WHEN_RELEASE);
    return button;
+}
+
+void FltkLabelButtonResource::setWidgetStyle (Fl_Widget *widget,
+                                              core::style::Style *style)
+{
+   FltkResource::setWidgetStyle (widget, style);
+   if (widget) {
+      bool cssBox = cssProvidesBox (style);
+      _MSG ("FltkLabelButtonResource::setWidgetStyle: cssBox=%d -> %s\n",
+            cssBox, cssBox ? "FL_NO_BOX (CSS paints border/background)"
+                           : "FL_UP_BOX (relief fallback)");
+      widget->box (cssBox ? FL_NO_BOX : FL_UP_BOX);
+      widget->redraw ();
+   }
 }
 
 void FltkLabelButtonResource::sizeRequest (core::Requisition *requisition)
@@ -803,6 +841,22 @@ FltkComplexButtonResource::FltkComplexButtonResource (FltkPlatform *platform,
 
 FltkComplexButtonResource::~FltkComplexButtonResource ()
 {
+}
+
+void FltkComplexButtonResource::setWidgetStyle (Fl_Widget *widget,
+                                                core::style::Style *style)
+{
+   FltkResource::setWidgetStyle (widget, style);
+   if (relief && widget) {
+      /* relief=false widgets (input type=image) already use
+       * FL_NO_BOX from createNewWidget(); leave them alone. */
+      bool cssBox = cssProvidesBox (style);
+      _MSG ("FltkComplexButtonResource::setWidgetStyle: cssBox=%d -> %s\n",
+            cssBox, cssBox ? "FL_NO_BOX (CSS paints border/background)"
+                           : "FL_UP_BOX (relief fallback)");
+      ((ComplexButton *) widget)->box (cssBox ? FL_NO_BOX : FL_UP_BOX);
+      widget->redraw ();
+   }
 }
 
 void FltkComplexButtonResource::widgetCallback (Fl_Widget *widget,

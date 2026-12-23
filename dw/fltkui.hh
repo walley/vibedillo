@@ -265,6 +265,7 @@ private:
 
 protected:
    Fl_Widget *createNewWidget (core::Allocation *allocation);
+   void setWidgetStyle (Fl_Widget *widget, core::style::Style *style);
 
 public:
    FltkLabelButtonResource (FltkPlatform *platform, const char *label);
@@ -292,6 +293,7 @@ protected:
    void detachView (FltkView *view);
 
    void sizeAllocate (core::Allocation *allocation);
+   void setWidgetStyle (Fl_Widget *widget, core::style::Style *style);
 
    dw::core::Platform *createPlatform ();
    void setLayout (dw::core::Layout *layout);
