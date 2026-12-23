@@ -5940,7 +5940,15 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
                Html_display_block(html);
                break;
             case DISPLAY_CONTENTS:
-               /* Element disappears; children render directly */
+               /* Element disappears; children render directly. Inherit
+                * the parent's flex/grid context so children become items
+                * of the grandparent flex/grid container (CSS
+                * display:contents semantics) instead of falling back to
+                * an ancestor textblock, which would put them on their
+                * own line. */
+               S_TOP(html)->flex = parent_st->flex;
+               S_TOP(html)->flex_container = parent_st->flex_container;
+               S_TOP(html)->grid_container = parent_st->grid_container;
                break;
             case DISPLAY_TABLE:
                /* CSS table: create a dw::Table widget */
