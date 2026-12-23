@@ -22,6 +22,7 @@
 #include "../lout/misc.hh"
 
 #include <FL/fl_draw.H>
+#include <FL/Fl_RGB_Image.H>
 #include <math.h>
 
 #define IMAGE_MAX_AREA (6000 * 6000)
@@ -617,15 +618,17 @@ void FltkImgbuf::draw (Fl_Widget *target, int xRoot, int yRoot,
    }
 
    if (bpp == 4) {
+#if FL_API_VERSION < 10400
       /* FLTK 1.3 does not alpha-blend when D == 4, so blend manually:
        * read the current pixels, composite the RGBA source over them,
-       * and draw the result as opaque RGB. */
+       * and draw the result as opaque RGB. (Only built for FLTK < 1.4;
+       * on 1.4 the Fl_RGB_Image path below is used instead - running
+       * this read-back blend on 1.4.3 was both slow and prone to
+       * out-of-bounds writes in read_win_rectangle() with negative
+       * coordinates while scrolling, cf. the idnes.cz heap corruption.) */
       /* Clip the read-back rectangle to the current clip region (and the
-       * target widget): fl_read_image() -> read_win_rectangle() in FLTK
-       * 1.4.3 writes out of bounds when the requested rectangle is not
-       * fully inside the drawable, which happens with negative coordinates
-       * while scrolling (idnes.cz heap corruption: "free(): invalid next
-       * size"). */
+       * target widget): fl_read_image() writes out of bounds when the
+       * requested rectangle is not fully inside the drawable. */
       int rx = xRoot + x, ry = yRoot + y;
       int clX, clY, clW, clH;
       fl_clip_box(target->x(), target->y(), target->w(), target->h(),
@@ -666,6 +669,25 @@ void FltkImgbuf::draw (Fl_Widget *target, int xRoot, int yRoot,
          fl_draw_image(dst, cx0, cy0, cw, ch, 3, cw * 3);
          delete[] dst;
       }
+#else
+      /* FLTK 1.4's Fl_RGB_Image::draw() alpha-blends RGBA images
+       * natively (cairo-based path), while fl_draw_image() ignores the
+       * alpha channel on the X11 driver. The FLTK 1.3 manual blend
+       * below needed fl_read_image(), which does an XGetImage()
+       * round-trip per image and frame (X pipeline flush + framebuffer
+       * transfer over the socket): scrolling github.com spent ~100ms
+       * per scroll tick blocked in XGetImage for every SVG octicon and
+       * RGBA badge. A fresh Fl_RGB_Image is created per call so
+       * progressively loaded image data is never served from a stale
+       * FLTK-side cache; LD passes the full row stride for sub-rect
+       * draws. The stack object does not own (and never frees) the
+       * buffer's rawdata. */
+      {
+         Fl_RGB_Image img(rawdata + bpp * (y * this->width + x),
+                          width, height, 4, this->width * bpp);
+         img.draw(xRoot + x, yRoot + y);
+      }
+#endif
    } else {
       fl_draw_image(rawdata+bpp*(y*this->width + x), xRoot + x, yRoot + y,
                     width, height, bpp, this->width * bpp);
