@@ -33,6 +33,7 @@
 // Include image data
 #include "pixmaps.h"
 #include "uicmd.hh"
+#include "menu.hh"
 #include "history.h"
 #include "nav.h"
 
@@ -618,6 +619,27 @@ void UI::make_filemenu_button()
 }
 
 /**
+ * Edit menu button. Records the keyboard-focus widget at push time,
+ * before the button itself possibly takes focus, so that the Edit
+ * menu's Paste item can be directed at the input the user was typing
+ * in. (The popup menu is modal, so the recorded widget cannot be
+ * destroyed before the menu callback runs.)
+ */
+class EditMenuButton : public CustButton {
+public:
+   EditMenuButton(int x, int y, int w, int h, const char *l=0) :
+      CustButton(x, y, w, h, l) {}
+   int handle(int e);
+};
+
+int EditMenuButton::handle(int e)
+{
+   if (e == FL_PUSH)
+      a_Menu_edit_set_paste_target(Fl::focus());
+   return CustButton::handle(e);
+}
+
+/**
  * Create the "Edit" menu button (next to File).
  */
 void UI::make_editmenu_button()
@@ -625,7 +647,7 @@ void UI::make_editmenu_button()
    CustButton *btn;
    int w = 0, h = 0, padding;
 
-   EditButton = btn = new CustButton(p_xpos,0,bw,bh,"W");
+   EditButton = btn = new EditMenuButton(p_xpos,0,bw,bh,"W");
    btn->labeltype(FL_FREE_LABELTYPE);
    btn->measure_label(w, h);
    padding = w;

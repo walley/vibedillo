@@ -737,6 +737,37 @@ void a_Menu_file_popup(BrowserWindow *bw, void *v_wid)
    a_Timeout_add(0.0, Menu_simple_popup_cb, (void*)pm);
 }
 
+/*
+ * Widget that had keyboard focus when the Edit menu button was pushed.
+ * Set by the Edit menu button (ui.cc) at FL_PUSH time, before the
+ * button itself possibly takes focus, so that the Paste item can be
+ * directed at the input the user was typing in. The popup menu is
+ * modal, so the recorded widget cannot be destroyed before the menu
+ * callback runs.
+ */
+static Fl_Widget *edit_paste_target = NULL;
+
+void a_Menu_edit_set_paste_target(void *v_wid)
+{
+   edit_paste_target = (Fl_Widget *)v_wid;
+}
+
+/*
+ * Paste the clipboard into the widget that had focus before the menu
+ * interaction (normally the text input the user was typing in).
+ */
+static void editmenu_paste(void)
+{
+   Fl_Widget *target = edit_paste_target ? edit_paste_target : Fl::focus();
+
+   if (target) {
+      _MSG("editmenu paste: target widget %p\n", (void *)target);
+      Fl::paste(*target, true);   /* true: use the CLIPBOARD selection */
+   } else {
+      _MSG("editmenu paste: no target widget\n");
+   }
+}
+
 /**
  * Edit popup menu (construction & popup)
  */
@@ -744,6 +775,8 @@ static void editmenu_cb(Fl_Widget*, void *data)
 {
    if (strcmp((char*)data, "copy") == 0) {
       a_UIcmd_copy(popup_bw);
+   } else if (strcmp((char*)data, "paste") == 0) {
+      editmenu_paste();
    } else if (strcmp((char*)data, "selall") == 0) {
       a_UIcmd_select_all(popup_bw);
    } else if (strcmp((char*)data, "findnext") == 0) {
@@ -766,6 +799,8 @@ void a_Menu_edit_popup(BrowserWindow *bw, void *v_wid)
    static Fl_Menu_Item pm[] = {
       {"Copy", Keys::getShortcut(KEYS_COPY), editmenu_cb,
        (void*)"copy",0,0,0,0,0},
+      {"Paste", FL_CTRL + 'v', editmenu_cb,
+       (void*)"paste",0,0,0,0,0},
       {"Select all", FL_CTRL + 'a', editmenu_cb,
        (void*)"selall",FL_MENU_DIVIDER,0,0,0,0},
       {"Find...", Keys::getShortcut(KEYS_FIND), Menu_find_text_cb,
