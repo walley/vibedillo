@@ -746,6 +746,16 @@ static void editmenu_cb(Fl_Widget*, void *data)
       a_UIcmd_copy(popup_bw);
    } else if (strcmp((char*)data, "selall") == 0) {
       a_UIcmd_select_all(popup_bw);
+   } else if (strcmp((char*)data, "findnext") == 0) {
+      ((UI *)popup_bw->ui)->findbar_search_again(false);
+   } else if (strcmp((char*)data, "findprev") == 0) {
+      ((UI *)popup_bw->ui)->findbar_search_again(true);
+   } else if (strcmp((char*)data, "settings") == 0) {
+      DilloUrl *url = a_Url_new("about:settings", NULL);
+      int focus = prefs.focus_new_tab ? 1 : 0;
+      if (Fl::event_state(FL_SHIFT)) focus = !focus;
+      a_UIcmd_open_url_nt(popup_bw, url, focus);
+      a_Url_free(url);
    }
 }
 
@@ -754,10 +764,18 @@ void a_Menu_edit_popup(BrowserWindow *bw, void *v_wid)
    Fl_Widget *wid = (Fl_Widget*)v_wid;
 
    static Fl_Menu_Item pm[] = {
-      {"Copy", FL_CTRL + 'c', editmenu_cb,
+      {"Copy", Keys::getShortcut(KEYS_COPY), editmenu_cb,
        (void*)"copy",0,0,0,0,0},
       {"Select all", FL_CTRL + 'a', editmenu_cb,
-       (void*)"selall",0,0,0,0,0},
+       (void*)"selall",FL_MENU_DIVIDER,0,0,0,0},
+      {"Find...", Keys::getShortcut(KEYS_FIND), Menu_find_text_cb,
+       0,0,0,0,0,0},
+      {"Find next", Keys::getShortcut(KEYS_FIND_NEXT), editmenu_cb,
+       (void*)"findnext",0,0,0,0,0},
+      {"Find previous", Keys::getShortcut(KEYS_FIND_PREV), editmenu_cb,
+       (void*)"findprev",FL_MENU_DIVIDER,0,0,0,0},
+      {"Settings", 0, editmenu_cb,
+       (void*)"settings",0,0,0,0,0},
       {0,0,0,0,0,0,0,0,0}
    };
 

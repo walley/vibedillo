@@ -96,17 +96,26 @@ int MyInput::handle(int e)
 }
 
 /**
+ * Find next/previous occurrence of the input key.
+ * Used by the next/prev buttons and by the find-next/find-prev
+ * key commands and menu items.
+ */
+void Findbar::search_again(bool backward)
+{
+   const char *key = i->value();
+   bool case_sens = check_btn->value();
+
+   if (key[0] != '\0')
+      a_UIcmd_findtext_search(a_UIcmd_get_bw_by_widget(this),
+                              key, case_sens, backward);
+}
+
+/**
  * Find next occurrence of input key
  */
 void Findbar::search_cb(Fl_Widget *, void *vfb)
 {
-   Findbar *fb = (Findbar *)vfb;
-   const char *key = fb->i->value();
-   bool case_sens = fb->check_btn->value();
-
-   if (key[0] != '\0')
-      a_UIcmd_findtext_search(a_UIcmd_get_bw_by_widget(fb),
-                              key, case_sens, false);
+   ((Findbar *)vfb)->search_again(false);
 }
 
 /**
@@ -114,14 +123,7 @@ void Findbar::search_cb(Fl_Widget *, void *vfb)
  */
 void Findbar::searchBackwards_cb(Fl_Widget *, void *vfb)
 {
-   Findbar *fb = (Findbar *)vfb;
-   const char *key = fb->i->value();
-   bool case_sens = fb->check_btn->value();
-
-   if (key[0] != '\0') {
-      a_UIcmd_findtext_search(a_UIcmd_get_bw_by_widget(fb),
-                              key, case_sens, true);
-   }
+   ((Findbar *)vfb)->search_again(true);
 }
 
 /**

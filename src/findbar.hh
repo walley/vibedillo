@@ -28,6 +28,7 @@ public:
    ~Findbar();
    int handle(int event);
    void show();
+   void search_again(bool backward);
 };
 
 #endif // __FINDBAR_HH__

@@ -110,6 +110,9 @@ static const KeyBinding_t default_keys[] = {
    { "right-tab"    , KEYS_RIGHT_TAB    , FL_CTRL   , FL_Page_Down    },
    { "close-tab"    , KEYS_CLOSE_TAB    , FL_CTRL   , 'w'             },
    { "find"         , KEYS_FIND         , FL_CTRL   , 'f'             },
+   { "find-next"    , KEYS_FIND_NEXT    , FL_CTRL   , 'g'             },
+   { "find-prev"    , KEYS_FIND_PREV    , FL_CTRL |
+                                          FL_SHIFT  , 'g'             },
    { "websearch"    , KEYS_WEBSEARCH    , FL_CTRL   , 's'             },
    { "bookmarks"    , KEYS_BOOKMARKS    , FL_CTRL   , 'b'             },
    { "reload"       , KEYS_RELOAD       , FL_CTRL   , 'r'             },

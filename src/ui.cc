@@ -877,6 +877,12 @@ int UI::handle(int event)
       } else if (cmd == KEYS_FIND) {
          findbar_toggle(1);
          ret = 1;
+      } else if (cmd == KEYS_FIND_NEXT) {
+         findbar_search_again(false);
+         ret = 1;
+      } else if (cmd == KEYS_FIND_PREV) {
+         findbar_search_again(true);
+         ret = 1;
       } else if (cmd == KEYS_WEBSEARCH) {
          a_UIcmd_search_dialog(a_UIcmd_get_bw_by_widget(this));
          ret = 1;
@@ -1227,6 +1233,20 @@ void UI::findbar_toggle(bool add)
       focus_main();
    }
    TopGroup->rearrange();
+}
+
+/**
+ * Repeat the current findbar search in the given direction.
+ * If the findbar is not shown, show it instead so that a query can
+ * be entered.
+ */
+void UI::findbar_search_again(bool backward)
+{
+   if (!FindBar->visible()) {
+      findbar_toggle(1);
+      return;
+   }
+   FindBar->search_again(backward);
 }
 
 /**
