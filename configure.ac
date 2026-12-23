@@ -300,6 +300,21 @@ LIBS=$old_libs
 AC_LANG_POP([C++])
 
 dnl ----------------
+dnl Test for cairo
+dnl ----------------
+dnl Needed for rounded clipping (CSS border-radius on replaced content)
+dnl with FLTK >= 1.4, whose own clip is rectangular only. The dw code
+dnl guards all direct cairo calls with FL_API_VERSION >= 10400, so this is
+dnl only required when building against FLTK 1.4+; older FLTK builds link
+dnl fine without it. cairo's headers live in a pkg-config subdirectory
+dnl (/usr/include/cairo), so detect it via pkg-config.
+PKG_PROG_PKG_CONFIG
+PKG_CHECK_MODULES([CAIRO], [cairo], [cairo_ok=yes], [cairo_ok=no])
+if test "x$cairo_ok" != "xyes"; then
+  AC_MSG_WARN([*** No cairo found. Rounded clipping (border-radius on images) disabled. ***])
+fi
+
+dnl ----------------
 dnl Test for libjpeg
 dnl ----------------
 dnl
@@ -863,6 +878,7 @@ fi
 AM_CONDITIONAL([GIT_AVAILABLE],  [test "x$git_ok" = "xyes"])
 
 AC_SUBST(BASE_CUR_WORKING_DIR)
+AC_SUBST(CAIRO_LIBS)
 AC_SUBST(LIBJPEG_LIBS)
 AC_SUBST(LIBJPEG_LDFLAGS)
 AC_SUBST(LIBJPEG_CPPFLAGS)

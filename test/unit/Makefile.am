@@ -60,7 +60,7 @@ liang_LDADD = \
 	$(top_builddir)/dw/libDw-core.a \
 	$(top_builddir)/lout/liblout.a \
 	$(top_builddir)/dlib/libDlib.a \
-	@FLTK_LIBS@ @LIBX11_LIBS@
+	@FLTK_LIBS@ @LIBX11_LIBS@ @CAIRO_LIBS@
 trie_SOURCES = trie.cc
 trie_LDADD = \
 	$(top_builddir)/dw/libDw-widgets.a \
@@ -68,4 +68,4 @@ trie_LDADD = \
 	$(top_builddir)/dw/libDw-core.a \
 	$(top_builddir)/lout/liblout.a \
 	$(top_builddir)/dlib/libDlib.a \
-	@FLTK_LIBS@ @LIBX11_LIBS@
+	@FLTK_LIBS@ @LIBX11_LIBS@ @CAIRO_LIBS@

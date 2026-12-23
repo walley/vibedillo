@@ -11,7 +11,7 @@ LDADD = \
 	$(top_builddir)/dw/libDw-core.a \
 	$(top_builddir)/lout/liblout.a \
 	$(top_builddir)/dlib/libDlib.a \
-	@FLTK_LIBS@ @LIBX11_LIBS@
+	@FLTK_LIBS@ @LIBX11_LIBS@ @CAIRO_LIBS@
 
 check_PROGRAMS = \
 	dw-anchors-test \

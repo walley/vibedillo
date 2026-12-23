@@ -24,6 +24,10 @@
 #include <FL/Fl.H>
 #include <FL/Fl_RGB_Image.H>
 #include <FL/fl_draw.H>
+#if FL_API_VERSION >= 10400
+#include <FL/x11.H>
+#include <cairo.h>
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,6 +90,7 @@ FltkViewBase::FltkViewBase (int x, int y, int w, int h, const char *label):
    mouse_x = mouse_y = 0;
    focused_child = NULL;
    exposeArea = NULL;
+   roundedClipDepth = 0;
    if (backBuffer == NULL) {
       backBuffer = new BackBuffer ();
    }
@@ -798,6 +803,95 @@ core::View *FltkViewBase::getClippingView (int x, int y, int width, int height)
 void FltkViewBase::mergeClippingView (core::View *clippingView)
 {
    fl_pop_clip ();
+}
+
+void FltkViewBase::pushRoundedClip (int x, int y, int width, int height,
+                                    int r_h, int r_v)
+{
+#if FL_API_VERSION >= 10400
+   /* Clip subsequent drawing to an elliptical rounded rectangle, used
+    * for CSS border-radius on replaced content (e.g. github.com
+    * avatars with border-radius:50% must render as circles). FLTK's
+    * own clip is rectangular only, so build the path on the shared
+    * cairo context (fl_cairo_gc()); FLTK drawing operations use the
+    * same context and honour the clip. Coordinates are translated
+    * from canvas to view space like the other drawing methods. */
+   cairo_t *cr = fl_cairo_gc ();
+   if (!cr || width <= 0 || height <= 0)
+      return;
+
+   double x1 = translateCanvasXToViewX (x);
+   double y1 = translateCanvasYToViewY (y);
+   double x2 = x1 + width;
+   double y2 = y1 + height;
+   double rx = r_h, ry = r_v;
+   if (rx > width / 2.0)
+      rx = width / 2.0;
+   if (ry > height / 2.0)
+      ry = height / 2.0;
+   if (rx < 0)
+      rx = 0;
+   if (ry < 0)
+      ry = 0;
+
+   cairo_save (cr);
+   roundedClipDepth++;
+
+   if (rx <= 0 || ry <= 0) {
+      /* Degenerate radius: plain rectangular clip (also avoids
+       * cairo_scale(0, ...) which would poison the context). */
+      cairo_rectangle (cr, x1, y1, width, height);
+   } else {
+      /* Elliptical rounded-rectangle path; each corner arc is built in
+       * a translated+scaled coordinate system (the standard cairo
+       * idiom for elliptical arcs). Angles: 0 = 3 o'clock, growing
+       * clockwise on screen (y grows downwards). */
+      cairo_new_path (cr);
+      cairo_move_to (cr, x1 + rx, y1);
+      cairo_line_to (cr, x2 - rx, y1);
+      cairo_save (cr);
+      cairo_translate (cr, x2 - rx, y1 + ry);
+      cairo_scale (cr, rx, ry);
+      cairo_arc (cr, 0, 0, 1, -M_PI / 2, 0);
+      cairo_restore (cr);
+      cairo_line_to (cr, x2, y2 - ry);
+      cairo_save (cr);
+      cairo_translate (cr, x2 - rx, y2 - ry);
+      cairo_scale (cr, rx, ry);
+      cairo_arc (cr, 0, 0, 1, 0, M_PI / 2);
+      cairo_restore (cr);
+      cairo_line_to (cr, x1 + rx, y2);
+      cairo_save (cr);
+      cairo_translate (cr, x1 + rx, y2 - ry);
+      cairo_scale (cr, rx, ry);
+      cairo_arc (cr, 0, 0, 1, M_PI / 2, M_PI);
+      cairo_restore (cr);
+      cairo_line_to (cr, x1, y1 + ry);
+      cairo_save (cr);
+      cairo_translate (cr, x1 + rx, y1 + ry);
+      cairo_scale (cr, rx, ry);
+      cairo_arc (cr, 0, 0, 1, M_PI, 3 * M_PI / 2);
+      cairo_restore (cr);
+      cairo_close_path (cr);
+   }
+   cairo_clip (cr);
+   _MSG ("FltkViewBase::pushRoundedClip rect=%d,%d %dx%d r=%d/%d depth=%d\n",
+         x, y, width, height, r_h, r_v, roundedClipDepth);
+#endif
+}
+
+void FltkViewBase::popRoundedClip ()
+{
+#if FL_API_VERSION >= 10400
+   if (roundedClipDepth <= 0)
+      return;
+   cairo_t *cr = fl_cairo_gc ();
+   if (cr) {
+      cairo_restore (cr);
+      roundedClipDepth--;
+      _MSG ("FltkViewBase::popRoundedClip depth=%d\n", roundedClipDepth);
+   }
+#endif
 }
 
 // ----------------------------------------------------------------------

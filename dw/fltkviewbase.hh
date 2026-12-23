@@ -34,6 +34,7 @@ private:
    int bgColor;
    core::Region drawRegion;
    core::Rectangle *exposeArea;
+   int roundedClipDepth;
    static BackBuffer *backBuffer;
    static bool backBufferInUse;
 
@@ -105,6 +106,9 @@ public:
 
    core::View *getClippingView (int x, int y, int width, int height);
    void mergeClippingView (core::View *clippingView);
+   void pushRoundedClip (int x, int y, int width, int height,
+                         int r_h, int r_v);
+   void popRoundedClip ();
    void setBufferedDrawing (bool b);
 };
 

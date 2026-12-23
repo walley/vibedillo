@@ -31,6 +31,23 @@ namespace dw {
 
 using namespace lout;
 
+/* Resolve a border-radius Length against the box dimensions, like
+ * style::resolveRadius() in style.cc (which is static there).
+ * Percentages resolve against the box width (horizontal radii) or
+ * height (vertical radii), so border-radius:50% on a square avatar
+ * yields a circle. */
+static int resolveBorderRadius (core::style::Length l, int boxW, int boxH,
+                                bool horizontal)
+{
+   using namespace core::style;
+   if (isAbsLength (l))
+      return absLengthVal (l);
+   if (isPerLength (l))
+      return (int) (perLengthVal_useThisOnlyForDebugging (l) *
+                    (horizontal ? boxW : boxH));
+   return 0; /* auto/other lengths: no radius */
+}
+
 ImageMapsList::ImageMap::ImageMap ()
 {
    shapesAndLinks = new container::typed::List <ShapeAndLink> (true);
@@ -480,6 +497,28 @@ void Image::draw (core::View *view, core::Rectangle *area,
 
    drawWidgetBox (view, area, false);
 
+   /* CSS border-radius clips replaced content (the image pixels or alt
+    * text) to the rounded box curve: github.com avatars with
+    * border-radius:50% must render as circles, not squares. As in
+    * style::drawBox() for backgrounds, the top-left corner radii are
+    * used for all four corners. */
+   int contentW = getContentWidth ();
+   int contentH = getContentHeight ();
+   int clipR_h = resolveBorderRadius (getStyle ()->borderRadius[0],
+                                      contentW, contentH, true);
+   int clipR_v = resolveBorderRadius (getStyle ()->borderRadius[1],
+                                      contentW, contentH, false);
+   bool roundedClip = (clipR_h > 0 || clipR_v > 0) &&
+                      contentW > 0 && contentH > 0;
+   if (roundedClip) {
+      view->pushRoundedClip (allocation.x + boxOffsetX (),
+                             allocation.y + boxOffsetY (),
+                             contentW, contentH, clipR_h, clipR_v);
+      _MSG ("Image::draw rounded clip r=%d/%d content=%dx%d %s[%s]\n",
+            clipR_h, clipR_v, contentW, contentH,
+            getClassName (), getDebugLabel ());
+   }
+
    if (buffer) {
       dx = boxOffsetX ();
       dy = boxOffsetY ();
@@ -535,6 +574,9 @@ void Image::draw (core::View *view, core::Rectangle *area,
          view->mergeClippingView (clippingView);
       }
    }
+
+   if (roundedClip)
+      view->popRoundedClip ();
 
    /** TODO: draw selection */
 }
