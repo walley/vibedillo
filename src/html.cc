@@ -2528,6 +2528,18 @@ static void Html_tag_content_canvas(DilloHtml *html, const char *tag,
    dwi->setIntrinsicSize (w, h);
    Html_add_inline_widget (html, dwi);
 
+   /* Fallback content inside <canvas> must not render: vibedillo
+    * supports canvas as a replaced element, and per the HTML spec the
+    * fallback content is only shown by browsers WITHOUT canvas
+    * support. display_none suppresses everything created until
+    * </canvas> pops this state (text, spaces, widgets, generated
+    * content); nested fallback tags inherit the flag through
+    * Html_push_tag's state copy. The canvas widget itself was already
+    * added above and is unaffected. Note this runs after the display
+    * switch, so e.g. display:block canvases still get their block
+    * box. */
+   S_TOP(html)->display_none = true;
+
    dFree(width_ptr);
    dFree(height_ptr);
 }
@@ -4087,7 +4099,12 @@ static const TagInfo Tags[] = {
  {"body", B8(01110),'O', Html_tag_open_body, NULL, Html_tag_close_body},
  {"br", B8(01001),'F', Html_tag_open_default, Html_tag_content_br, NULL},
  {"button", B8(01111),'R', Html_tag_open_button,NULL,Html_tag_close_button},
- {"canvas", B8(01001),'R', Html_tag_open_canvas, Html_tag_content_canvas, NULL},
+/* canvas: body element, inline element, inline AND block container
+ * (transparent content model: fallback flow content). The container
+ * bits keep fallback tags from triggering bad-nesting bugs that would
+ * close the canvas early; the fallback itself is never rendered (see
+ * Html_tag_content_canvas). */
+ {"canvas", B8(01111),'R', Html_tag_open_canvas, Html_tag_content_canvas, NULL},
  /* caption */
  {"center", B8(01110),'R', Html_tag_open_default, NULL, NULL},
  {"cite", B8(01011),'R', Html_tag_open_default, NULL, NULL},
