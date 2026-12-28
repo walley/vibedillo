@@ -2316,22 +2316,39 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
    }
    dStr_free(allVars, true);
 
-   /* Now resolve var() references */
-   bool clipText = propsHaveBackgroundClipText (props);
-   for (int j = 0; j < props->size (); j++) {
-      CssProperty *p = props->getRef (j);
-      if (p->type == CSS_TYPE_VAR && p->value.strVal &&
-          strchr (p->value.strVal, '\x01')) {
-         /* Shorthand with var() anywhere in its value, stored by the
-          * parser as "shorthand-name\x01raw-value" (e.g. GitHub's
-          * counter pill border/padding). Resolve every var() in the raw
-          * value, re-parse the full shorthand declaration and copy back
-          * ALL resulting longhands (previously only the marker longhand
-          * was restored, so padding/border shorthands with var() lost
-          * most of their values). */
+   /* Phase 1: expand "\x01" shorthand markers in cascade order.
+    * The parser stores a shorthand whose value contains var() as a
+    * marker entry "shorthand-name\x01raw-value" on the shorthand's
+    * first longhand (e.g. GitHub's counter pill border/padding,
+    * walley.org's separator gradient and card borders). Resolve every
+    * var() in the raw value, re-parse the full shorthand declaration
+    * with the classic value parsers and replace the marker by the
+    * resulting longhands.
+    *
+    * The expansion REBUILDS the list instead of copying back with
+    * CssPropertyList::set(): set() overwrites same-name entries in
+    * place regardless of cascade position, so an earlier rule's
+    * shorthand expansion clobbered a later rule's not-yet-expanded
+    * marker (".card { border: 1px solid var(--border) }" destroyed
+    * ".card:hover { border-color: var(--accent) }", killing the hover
+    * style), and appended longhands landed at the end of the list,
+    * ahead of later rules. Rebuilding in order keeps every longhand at
+    * its rule's cascade position, so the last-wins iteration in
+    * StyleEngine::apply() gives later rules priority as CSS requires. */
+   {
+      CssPropertyList expanded; /* like props, does not own strings */
+      for (int j = 0; j < props->size (); j++) {
+         CssProperty *p = props->getRef (j);
+         if (p->type != CSS_TYPE_VAR || !p->value.strVal ||
+             !strchr (p->value.strVal, '\x01')) {
+            expanded.increase ();
+            *expanded.getRef (expanded.size () - 1) = *p;
+            continue;
+         }
          const char *v = p->value.strVal;
          const char *sep = strchr (v, '\x01');
          int nameLen = sep - v;
+         bool replaced = false;
          if (nameLen > 0 && nameLen < 64) {
             char nameBuf[64];
             memcpy (nameBuf, v, nameLen);
@@ -2349,50 +2366,61 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
             dStr_free(decl, true);
             _MSG("StyleEngine: shorthand '%s' resolved -> %d longhands\n",
                  nameBuf, tmpProps.size());
-            /* Copy every re-parsed longhand back into props. String
-             * ownership moves to resolvedVarStrings (props does not own
-             * its strings); tmpProps is marked unused to avoid double
-             * free, mirroring the longhand var() path below. */
-            for (int k = 0; k < tmpProps.size(); k++) {
-               CssProperty *tp = tmpProps.getRef(k);
-               /* Skip still-unresolved var() entries: copying them back
-                * would append new "\x01" entries to props, which this
-                * same loop would then visit again (unbounded growth). */
-               if (tp->type == CSS_TYPE_VAR)
-                  continue;
-               CssValueType t = (CssValueType) tp->type;
-               CssPropertyValue cv = tp->value;
-               if (t == CSS_TYPE_STRING || t == CSS_TYPE_SYMBOL ||
-                   t == CSS_TYPE_URI || t == CSS_TYPE_GRID_VALUE ||
-                   t == CSS_TYPE_VAR) {
-                  resolvedVarStrings.increase ();
-                  resolvedVarStrings.set (resolvedVarStrings.size () - 1,
-                                          tp->value.strVal);
-                  tp->type = CSS_TYPE_UNUSED;
-                  tp->value.intVal = 0;
+            /* Append every re-parsed longhand at the marker's position.
+             * String ownership moves to resolvedVarStrings (props does
+             * not own its strings); the tmp entries are marked unused to
+             * avoid double free, mirroring the longhand var() path
+             * below. Still-unresolved var() longhands are skipped; when
+             * no copied longhand replaces the marker's own property the
+             * original marker is kept below, so e.g. a captured
+             * linear-gradient on background-color (walley.org's
+             * separator lines) stays resolvable by the gradient branch
+             * in phase 2. */
+            CssPropertyList *lists[2] = { &tmpProps, &tmpImportant };
+            for (int l = 0; l < 2; l++) {
+               for (int k = 0; k < lists[l]->size (); k++) {
+                  CssProperty *tp = lists[l]->getRef (k);
+                  if (tp->type == CSS_TYPE_UNUSED ||
+                      tp->type == CSS_TYPE_VAR)
+                     continue;
+                  CssProperty copy = *tp;
+                  if (copy.type == CSS_TYPE_STRING ||
+                      copy.type == CSS_TYPE_SYMBOL ||
+                      copy.type == CSS_TYPE_URI ||
+                      copy.type == CSS_TYPE_GRID_VALUE) {
+                     resolvedVarStrings.increase ();
+                     resolvedVarStrings.set (resolvedVarStrings.size () - 1,
+                                             copy.value.strVal);
+                     tp->type = CSS_TYPE_UNUSED;
+                     tp->value.intVal = 0;
+                  }
+                  expanded.increase ();
+                  *expanded.getRef (expanded.size () - 1) = copy;
+                  if (copy.name == p->name)
+                     replaced = true;
                }
-               props->set ((CssPropertyName) tp->name, t, cv);
-            }
-            for (int k = 0; k < tmpImportant.size(); k++) {
-               CssProperty *tp = tmpImportant.getRef(k);
-               if (tp->type == CSS_TYPE_VAR)
-                  continue;
-               CssValueType t = (CssValueType) tp->type;
-               CssPropertyValue cv = tp->value;
-               if (t == CSS_TYPE_STRING || t == CSS_TYPE_SYMBOL ||
-                   t == CSS_TYPE_URI || t == CSS_TYPE_GRID_VALUE ||
-                   t == CSS_TYPE_VAR) {
-                  resolvedVarStrings.increase ();
-                  resolvedVarStrings.set (resolvedVarStrings.size () - 1,
-                                          tp->value.strVal);
-                  tp->type = CSS_TYPE_UNUSED;
-                  tp->value.intVal = 0;
-               }
-               props->set ((CssPropertyName) tp->name, t, cv);
             }
          }
-         continue;
+         if (!replaced) {
+            /* Nothing re-parsed onto the marker's own property (or the
+             * re-parse failed entirely): keep the original marker entry
+             * so its value is not lost. */
+            expanded.increase ();
+            *expanded.getRef (expanded.size () - 1) = *p;
+         }
       }
+      /* Replace props' contents with the expanded list. Neither list
+       * owns its strings, so plain struct copies are safe. */
+      props->setSize (expanded.size ());
+      for (int k = 0; k < expanded.size (); k++)
+         *props->getRef (k) = expanded.get (k);
+   }
+
+   /* Phase 2: resolve the remaining var() references (longhands,
+    * gradients, calc(), grid values) in place. */
+   bool clipText = propsHaveBackgroundClipText (props);
+   for (int j = 0; j < props->size (); j++) {
+      CssProperty *p = props->getRef (j);
       if (p->type == CSS_TYPE_GRID_VALUE && p->value.strVal &&
           strstr (p->value.strVal, "var(")) {
          /* Grid track lists / placements with embedded var() references,
