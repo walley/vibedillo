@@ -702,7 +702,7 @@ int Widget::getMinWidth (Extremes *extremes, bool forceValue)
    if (style::isAbsLength (getStyle()->width)) {
       int definiteWidth = style::absLengthVal (getStyle()->width) +
          (getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
-          0 : boxDiffWidth ());
+          boxDiffWidthForBorderBox () : boxDiffWidth ());
       if (minWidth > definiteWidth)
          minWidth = definiteWidth;
    }
@@ -1006,7 +1006,7 @@ int Widget::calcWidth (style::Length cssValue, int refWidth, Widget *refWidget,
                     style::absLengthVal (cssValue));
       width = misc::max (style::absLengthVal (cssValue) +
                          (getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
-                          0 : boxDiffWidth ()),
+                          boxDiffWidthForBorderBox () : boxDiffWidth ()),
                          limitMinWidth);
    } else if (style::isPerLength (cssValue)) {
       DBG_OBJ_MSGF ("resize", 1, "percentage width: %g%%",
@@ -1131,7 +1131,7 @@ int Widget::calcHeight (style::Length cssValue, bool usePercentage,
       height =
          misc::max (style::absLengthVal (cssValue) +
                     (getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
-                     0 : boxDiffHeight ()), 0);
+                     boxDiffHeightForBorderBox () : boxDiffHeight ()), 0);
    } else if (style::isPerLength (cssValue)) {
       DBG_OBJ_MSGF ("resize", 1, "percentage height: %g%%",
                     100 *
@@ -1841,14 +1841,14 @@ int Widget::applyPerWidth (int containerWidth, style::Length perWidth)
    /* box-sizing: border-box -> the percentage refers to the border box,
     * so padding/border must not be added; content-box (default) -> add. */
    int adjust = getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
-      0 : boxDiffWidth ();
+      boxDiffWidthForBorderBox () : boxDiffWidth ();
    return style::multiplyWithPerLength (containerWidth, perWidth) + adjust;
 }
 
 int Widget::applyPerHeight (int containerHeight, style::Length perHeight)
 {
    int adjust = getStyle()->boxSizing == style::BOX_SIZING_BORDER_BOX ?
-      0 : boxDiffHeight ();
+      boxDiffHeightForBorderBox () : boxDiffHeight ();
    return style::multiplyWithPerLength (containerHeight, perHeight) + adjust;
 }
 

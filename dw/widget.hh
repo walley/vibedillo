@@ -560,6 +560,21 @@ public:
    inline int boxRestHeight ()
    { return extraSpace.bottom + getStyle()->boxRestHeight (); }
    inline int boxDiffHeight () { return boxOffsetY () + boxRestHeight (); }
+
+   /* Allocation-unit overhead that a CSS border-box length does NOT
+    * cover: extra space and margins (border and padding ARE covered
+    * by a border-box width/height, per CSS). Dwell allocation sizes
+    * include margin and extra space, so a border-box length must
+    * still have those added -- adding 0 dropped the margins and made
+    * boxes margin-widths too narrow. */
+   inline int boxDiffWidthForBorderBox ()
+   { return boxDiffWidth () - getStyle()->padding.left
+      - getStyle()->padding.right - getStyle()->borderWidth.left
+      - getStyle()->borderWidth.right; }
+   inline int boxDiffHeightForBorderBox ()
+   { return boxDiffHeight () - getStyle()->padding.top
+      - getStyle()->padding.bottom - getStyle()->borderWidth.top
+      - getStyle()->borderWidth.bottom; }
    
    /**
     * \brief See \ref dw-widget-sizes (or \ref dw-size-request-pos).
