@@ -59,6 +59,34 @@ Dec 2026:
     main) like browsers with JavaScript disabled
   - CSS media queries: Level 4 range syntax (width>=768px etc.) with
     calc() values; tokenizer keeps standalone '-' operators in calc()
+  - Internal view-source: and page-info protocols (proto_dev), data:
+    protocol moved in-process (PRs #2/#3); inert <template> content
+    no longer rendered
+  - Edit menu filled: cut/copy/paste/delete/select-all, find
+    next/previous; Paste works into focused input boxes
+  - Circle avatars and per-corner border-radius: replaced content
+    clipped to border-radius, RGBA alpha blending on FLTK >= 1.4
+  - CSS opacity support; :hover can reveal opacity:0/visibility:hidden
+    text; :hover propagates to descendants (github status badge)
+  - transform: translate() on positioned widgets; grid-template-areas
+    named placement
+  - GitHub buttons render as rounded buttons with star/fork counts;
+    var() shorthand expansion fixed in cascade order
+  - HTML: hidden attribute honored, display:none subtrees skip
+    widgets, display:contents inherits flex/grid context,
+    overflow:hidden clipping fixed
+  - dw layout: percentage widths as auto for intrinsic sizing, BFC
+    float avoidance, border-box margins kept (walley.org cards and
+    separators fixed)
+  - <canvas> as replaced element with intrinsic size; fallback
+    content never rendered
+  - Attribute values normalize TAB/LF/FF/CR to space (root.cz class
+    lists work again)
+  - news.com/CNET fixed: late-parsed author CSS now restyles cached
+    stack styles, so :root custom properties resolve and the dark
+    #121218 header renders
+  - Stability: TLS connect-timeout crash fixed, debug-build abort
+    crash fixed, draw diagnostics gated behind VIBEDILLO_DEBUG
 
 Nov 2026:
 

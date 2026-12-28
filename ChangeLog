@@ -134,6 +134,78 @@ vibedillo-3.3.4 [Dec 20, 2026]
   keep their operators (negative numbers, --custom properties and
   -webkit identifiers unchanged).
   Patches: AI (walley)
++- proto_dev/proto_data protocols merged (PRs #2, #3): internal
+  view-source: protocol, page-info image protocol, and the data:
+  protocol moved in-process; inert <template> content is now skipped
+  while parsing instead of being rendered.
+  Patches: AI (walley)
++- Edit menu filled with basic items (cut/copy/paste/delete/select all,
+  find next/previous); Paste pastes into the focused input box.
+  Patches: AI (walley)
++- dw: replaced content (images) clipped to CSS border-radius, so
+  circle avatars render round; per-corner radii (border-radius: 50%
+  20px 0 0) supported for image clips and background fills; RGBA
+  images alpha-blended via Fl_RGB_Image on FLTK >= 1.4.
+  Patches: AI (walley)
++- CSS opacity parsed; painting and hit-testing skipped at opacity:0,
+  and :hover rules can reveal text hidden with opacity:0 or
+  visibility:hidden (github.com hover cards).
+  Patches: AI (walley)
++- dw/css: :hover propagation to descendants (a hovered ancestor marks
+  the chain, so e.g. the github.com avatar status badge expands and
+  shows its text on hover); abspos containing block, flex min-size,
+  z-index parsing and hit-testing fixes.
+  Patches: AI (walley)
++- CSS transform: translate() applied to out-of-flow positioned
+  widgets; grid-template-areas/grid-area named placement supported.
+  Patches: AI (walley)
++- styleengine: var() shorthand markers expanded in cascade order
+  (a later rule's longhands no longer clobber an earlier rule's
+  not-yet-expanded shorthand, fixing :hover border colors); flex
+  shorthand number vs length parsed correctly; separate :is()/:where()
+  pseudo-classes ANDed instead of ORed.
+  Patches: AI (walley)
++- GitHub button rendering fixed: var() shorthands, grid-in-flex and
+  minmax auto; <button> no longer double-rendered when CSS gives it a
+  container display; FLTK relief box suppressed when CSS paints the
+  button box (star/fork counts render as rounded buttons).
+  Patches: AI (walley)
++- HTML rendering fixes: the hidden attribute honored as display:none
+  hint; svg/inline widgets inside display:none subtrees not rendered;
+  flex/grid container context inherited through display:contents
+  elements; in-flow content of degenerate overflow:hidden boxes
+  clipped (dw/textblock).
+  Patches: AI (walley)
++- dw layout: percentage widths treated as auto for intrinsic sizing
+  and BFC float avoidance for block-level boxes in Textblock (fixes
+  walley.org section separators and card spacing); margins kept when
+  resolving box-sizing:border-box lengths (border-box boxes no longer
+  lose their margins).
+  Patches: AI (walley)
++- HTML <canvas> rendered as a replaced element with intrinsic size
+  (width/height attributes, default 300x150); fallback content inside
+  <canvas> is never rendered.
+  Patches: AI (walley)
++- HTML attribute values: TAB/LF/FF/CR normalized to a space in quoted
+  attribute values (previously newlines were dropped, gluing
+  newline-separated class names into one token - root.cz lists missed
+  their display:flex).
+  Patches: AI (walley)
++- styleengine: cached stack styles recomputed when author CSS is
+  parsed late. A body element inside HEAD (CNET's <noscript><img>
+  tracking pixel) closes the head early, so the stylesheets that
+  follow are parsed in BODY context after the <body>-open restyle
+  already ran; the cached :root style then lacked the custom
+  properties and every var() reference failed (news.com/CNET rendered
+  with a white header instead of the dark #121218 masthead).
+  Patches: AI (walley)
++- Stability/debug: TLS fd map assertion crash on connect timeout
+  fixed (http); ValidIOs debug prints made NULL-safe on the abort path
+  (io; debug builds crashed during repush); FltkViewBase draw-path
+  diagnostics gated behind VIBEDILLO_DEBUG.
+  Patches: AI (walley)
++- build: stop tracking the configure-generated src/Makefile.
+  Patches: AI (walley)
 
 vibedillo-3.3.3 [Nov 30, 2026]
 
