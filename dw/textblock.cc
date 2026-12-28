@@ -20,6 +20,7 @@
 
 
 #include "textblock.hh"
+#include "flex.hh"
 #include "../lout/msg.h"
 #include "../lout/misc.hh"
 #include "../lout/unicode.hh"
@@ -928,6 +929,65 @@ int Textblock::getAvailWidthOfChild (Widget *child, bool forceValue)
                        width, extremes.maxWidth, boxDiffWidth (), leftInnerPadding);
          if (width > extremes.maxWidth - boxDiffWidth () - leftInnerPadding)
             width = extremes.maxWidth - boxDiffWidth () - leftInnerPadding;
+      }
+
+      /* BFC-float avoidance: a block-level box that establishes a new
+       * block formatting context (flex containers, or blocks with
+       * overflow other than visible) and has width:auto must not overlap
+       * active floats — per CSS it is narrowed and placed beside them.
+       * Without this the box kept its full width, did not fit next to
+       * the float and the line breaker pushed it below the float
+       * (root.cz article cards: the display:flex text div landed below
+       * the floated image instead of beside it). Boxes that do not fit
+       * beside the floats keep their width and are pushed below by the
+       * line breaker, as CSS requires. Plain blocks (overflow:visible)
+       * are deliberately excluded: their boxes may overlap floats, only
+       * their line boxes shorten. Note: dw::Flex widgets carry a derived
+       * style with display:BLOCK (see Html_display_flex_container), so
+       * flex containers are detected by widget class. The float query
+       * uses all floats known so far, which is exact during initial
+       * parsing (later floats do not exist yet) and approximate during
+       * rewrap. */
+      if (forceValue && width > 0) {
+         core::style::Style *cstyle = child->getStyle ();
+         bool bfcBlock =
+            cstyle->width == core::style::LENGTH_AUTO &&
+            (cstyle->display == core::style::DISPLAY_BLOCK ||
+             cstyle->display == core::style::DISPLAY_LIST_ITEM ||
+             cstyle->display == core::style::DISPLAY_TABLE) &&
+            (cstyle->overflow != core::style::OVERFLOW_VISIBLE ||
+             child->instanceOf (Flex::CLASS_ID));
+         if (bfcBlock) {
+            oof::OutOfFlowMgr *fm = searchOutOfFlowMgr (OOFM_FLOATS);
+            int yRef = 0;
+            if (fm && findSizeRequestReference (OOFM_FLOATS, NULL, &yRef)) {
+               int yq = yRef + yOffsetOfLineToBeCreated (NULL);
+               int effRef = words->size () > 0 ? words->size () - 1 : 0;
+               int leftFloat = 0, rightFloat = 0;
+               if (fm->hasFloatLeft (yq, 1, this, effRef))
+                  leftFloat = fm->getLeftBorder (yq, 1, this, effRef)
+                     - getGeneratorX (OOFM_FLOATS);
+               if (fm->hasFloatRight (yq, 1, this, effRef))
+                  rightFloat = fm->getRightBorder (yq, 1, this, effRef)
+                     - getGeneratorRest (OOFM_FLOATS);
+               if (leftFloat > 0 || rightFloat > 0) {
+                  int leftBorder = boxOffsetX () + leftInnerPadding
+                     + (lines->size () == 0 ? line1Offset : 0);
+                  int availBeside = lineBreakWidth - leftBorder
+                     - boxRestWidth () - leftFloat - rightFloat;
+                  core::Extremes childExtremes;
+                  child->getExtremes (&childExtremes);
+                  if (availBeside >= childExtremes.minWidth &&
+                      width > availBeside) {
+                     _MSG_VERBOSE ("Textblock::getAvailWidthOfChild BFC clamp %s[%s]: "
+                          "width %d -> %d (leftFloat=%d rightFloat=%d yq=%d)\n",
+                          child->getClassName (), child->getDebugLabel (),
+                          width, availBeside, leftFloat, rightFloat, yq);
+                     width = availBeside;
+                  }
+               }
+            }
+         }
       }
    }
 
@@ -3010,7 +3070,7 @@ bool Textblock::calcSizeOfWidgetInFlow (int wordIndex, Widget *widget,
                     boxOffsetX (), leftInnerPadding , lines->size (),
                     line1OffsetEff, leftBorder, rightBorder, yLine, lastMargin,
                     widget->getStyle()->margin.top, yRel);
-            
+
       core::SizeParams childParams;
       DBG_OBJ_ASSOC_CHILD (&childParams);
 
