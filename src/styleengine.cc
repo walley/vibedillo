@@ -2921,6 +2921,27 @@ void StyleEngine::parse (DilloHtml *html, DilloUrl *url, const char *buf,
    importDepth++;
    CssParser::parse (html, url, cssContext, buf, buflen, origin, sheetOrder);
    importDepth--;
+
+   /* Recompute the cached stack styles after new author CSS arrives.
+    * Element styles on the stack are computed eagerly (startElement()
+    * computes the parent's style) and cached per node; CSS parsed later
+    * must invalidate them, otherwise elements parsed afterwards inherit
+    * stale values. The classic case: a body element inside HEAD (e.g.
+    * CNET's <noscript><img> tracking pixel) closes the head early, so
+    * the implicit <body> open runs restyle() before any stylesheet was
+    * parsed, and the stylesheet <link>s that follow are then parsed in
+    * BODY context with no restyle afterwards. The cached :root (html
+    * element) style then lacks the custom properties, so every var()
+    * reference on the page fails to resolve -- CNET's header kept a
+    * white background although its geometry was styled. restyle() only
+    * recomputes the stack nodes; widgets already created keep their
+    * styles (a repush re-creates them). */
+   if (origin == CSS_ORIGIN_AUTHOR && importDepth == 0 && html &&
+       html->bw && stack->size () > 1) {
+      _MSG ("StyleEngine::parse: restyling %d stack nodes after author CSS\n",
+            stack->size () - 1);
+      restyle (html->bw);
+   }
 }
 
 /**
