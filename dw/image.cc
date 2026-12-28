@@ -170,6 +170,7 @@ Image::Image(const char *altText, bool markEmpty)
    altTextWidth = -1; // not yet calculated
    buffer = NULL;
    bufWidth = bufHeight = -1;
+   intrinsicWidth = intrinsicHeight = 0;
    clicking = false;
    currLink = -1;
    mapList = NULL;
@@ -218,6 +219,15 @@ void Image::sizeRequestSimpl (core::Requisition *requisition)
 
       requisition->width = buffer->getRootWidth ();
       requisition->ascent = buffer->getRootHeight ();
+      requisition->descent = 0;
+   } else if (intrinsicWidth > 0 && intrinsicHeight > 0) {
+      /* Buffer-less replaced element with intrinsic dimensions (e.g.
+       * <canvas> width/height content attributes): no image data is
+       * ever loaded, the attributes define the size. correctRequisition
+       * below applies CSS width/height and preserves the aspect ratio
+       * when only one dimension is given. */
+      requisition->width = intrinsicWidth;
+      requisition->ascent = intrinsicHeight;
       requisition->descent = 0;
    } else {
       if (markEmpty && !useAltStyle) {
@@ -288,6 +298,8 @@ void Image::getExtremesSimpl (core::Extremes *extremes)
    int contentWidth;
    if (buffer)
       contentWidth = buffer->getRootWidth ();
+   else if (intrinsicWidth > 0)
+      contentWidth = intrinsicWidth;
    else {
       if (altText && altText[0]) {
          if (altTextWidth == -1)
@@ -589,6 +601,17 @@ core::Iterator *Image::iterator (core::Content::Type mask, bool atEnd)
    //return new core::TextIterator (this, mask, atEnd, altText);
    /** \bug Not implemented. */
    return new core::EmptyIterator (this, mask, atEnd);
+}
+
+void Image::setIntrinsicSize (int width, int height)
+{
+   intrinsicWidth = width;
+   intrinsicHeight = height;
+   if (width > 0 && height > 0)
+      ratio = (float) width / (float) height;
+   _MSG ("Image::setIntrinsicSize %s[%s] %dx%d ratio=%g\n",
+         getClassName (), getDebugLabel (), width, height, ratio);
+   queueResize (0, true);
 }
 
 void Image::setBuffer (core::Imgbuf *buffer, bool resize)

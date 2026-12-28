@@ -142,6 +142,9 @@ private:
    char *altText;
    core::Imgbuf *buffer;
    int bufWidth, bufHeight;
+   /* Intrinsic dimensions of a buffer-less replaced element (e.g.
+    * <canvas> with width/height content attributes); 0 = none. */
+   int intrinsicWidth, intrinsicHeight;
    int altTextWidth;
    bool clicking;
    int currLink;
@@ -187,6 +190,13 @@ public:
 
    inline core::Imgbuf *getBuffer () { return buffer; }
    void setBuffer (core::Imgbuf *buffer, bool resize = false);
+
+   /* Set the intrinsic dimensions of a buffer-less replaced element
+    * (e.g. <canvas>): no image data is ever loaded, the width/height
+    * content attributes define the size and set the preferred aspect
+    * ratio (used when CSS specifies the width but height:auto, the
+    * classic aspect-ratio-holder pattern). */
+   void setIntrinsicSize (int width, int height);
 
    /* Replace the buffer without queuing a resize. The new buffer must
     * have the same root dimensions as the old one (e.g. a re-tinted

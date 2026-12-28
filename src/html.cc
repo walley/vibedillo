@@ -2456,6 +2456,82 @@ static void Html_add_inline_widget(DilloHtml *html, dw::core::Widget *widget)
    HT2TB(html)->addBreakOption (html->style (), false);
 }
 
+/*
+ * <CANVAS>
+ * Without JavaScript a canvas never paints anything, but it is still a
+ * replaced element whose intrinsic dimensions come from the width/height
+ * content attributes (default 300x150, per HTML spec). This makes the
+ * widespread aspect-ratio-holder pattern work: root.cz gallery tiles use
+ * <canvas width="160" height="90"> styled with display:block;
+ * visibility:hidden; width:100%; height:auto to hold the 16:9 shape of
+ * the tile while the actual image is lazy-loaded via data-src (which
+ * needs JS), and pin the photo-count badge to its bottom-right corner.
+ * Note: unlike <img>, a_Html_common_image_attrs() must not be called
+ * here -- it sets the PROPERTY_X_IMG hint with html->images->size() as
+ * index, which would corrupt the image list indexing (canvas loads no
+ * image).
+ */
+static void Html_tag_open_canvas(DilloHtml *html, const char *tag, int tagsize)
+{
+   char *width_ptr, *height_ptr;
+   CssLength l_w = CSS_CREATE_LENGTH(0.0, CSS_LENGTH_TYPE_AUTO);
+   CssLength l_h = CSS_CREATE_LENGTH(0.0, CSS_LENGTH_TYPE_AUTO);
+
+   width_ptr = a_Html_get_attr_wdef(html, tag, tagsize, "width", NULL);
+   height_ptr = a_Html_get_attr_wdef(html, tag, tagsize, "height", NULL);
+
+   /* Like <img>, the attributes are presentational hints: CSS overrides
+    * them (e.g. width:100%;height:auto keeps the attribute ratio). */
+   if (width_ptr) {
+      l_w = a_Html_parse_length (html, width_ptr);
+      if (CSS_LENGTH_TYPE(l_w) != CSS_LENGTH_TYPE_AUTO)
+         html->styleEngine->setNonCssHint (CSS_PROPERTY_WIDTH,
+                                           CSS_TYPE_LENGTH_PERCENTAGE, l_w);
+   }
+   if (height_ptr) {
+      l_h = a_Html_parse_length (html, height_ptr);
+      if (CSS_LENGTH_TYPE(l_h) != CSS_LENGTH_TYPE_AUTO)
+         html->styleEngine->setNonCssHint (CSS_PROPERTY_HEIGHT,
+                                           CSS_TYPE_LENGTH_PERCENTAGE, l_h);
+   }
+
+   dFree(width_ptr);
+   dFree(height_ptr);
+}
+
+static void Html_tag_content_canvas(DilloHtml *html, const char *tag,
+                                    int tagsize)
+{
+   char *width_ptr, *height_ptr;
+   int w = 300, h = 150; /* HTML spec default intrinsic dimensions */
+   CssLength l;
+
+   width_ptr = a_Html_get_attr_wdef(html, tag, tagsize, "width", NULL);
+   height_ptr = a_Html_get_attr_wdef(html, tag, tagsize, "height", NULL);
+   if (width_ptr) {
+      l = a_Html_parse_length (html, width_ptr);
+      if (CSS_LENGTH_TYPE(l) == CSS_LENGTH_TYPE_PX && CSS_LENGTH_VALUE(l) > 0)
+         w = (int) CSS_LENGTH_VALUE(l);
+   }
+   if (height_ptr) {
+      l = a_Html_parse_length (html, height_ptr);
+      if (CSS_LENGTH_TYPE(l) == CSS_LENGTH_TYPE_PX && CSS_LENGTH_VALUE(l) > 0)
+         h = (int) CSS_LENGTH_VALUE(l);
+   }
+
+   /* A canvas without scripting is a replaced element that never paints:
+    * dw::Image without a buffer draws only its widget box (background,
+    * borders), and visibility:hidden (the usual holder styling) skips
+    * even that while keeping the layout space. */
+   dw::Image *dwi = new dw::Image (NULL, false);
+   a_Html_set_widget_label (html, dwi);
+   dwi->setIntrinsicSize (w, h);
+   Html_add_inline_widget (html, dwi);
+
+   dFree(width_ptr);
+   dFree(height_ptr);
+}
+
 static void Html_tag_open_img(DilloHtml *html, const char *tag, int tagsize)
 {
    int border;
@@ -4011,6 +4087,7 @@ static const TagInfo Tags[] = {
  {"body", B8(01110),'O', Html_tag_open_body, NULL, Html_tag_close_body},
  {"br", B8(01001),'F', Html_tag_open_default, Html_tag_content_br, NULL},
  {"button", B8(01111),'R', Html_tag_open_button,NULL,Html_tag_close_button},
+ {"canvas", B8(01001),'R', Html_tag_open_canvas, Html_tag_content_canvas, NULL},
  /* caption */
  {"center", B8(01110),'R', Html_tag_open_default, NULL, NULL},
  {"cite", B8(01011),'R', Html_tag_open_default, NULL, NULL},
