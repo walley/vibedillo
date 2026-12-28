@@ -670,6 +670,32 @@ static bool evalCalcComponentsRaw (const char *expr, Font *font,
 }
 
 /**
+ * \brief True when a flex shorthand token is a UNITLESS number
+ * (a flex-grow/flex-shrink factor), as opposed to a flex-basis
+ * token (length with unit, percentage or keyword like auto/content).
+ * Per CSS, "flex: 300px" is basis=300px with grow=1 -- the number
+ * must not be mistaken for a grow factor.
+ */
+static bool flexShorthandTokenIsNumber (const char *s)
+{
+   if (!s || !*s)
+      return false;
+   const char *p = s;
+   if (*p == '+' || *p == '-')
+      p++;
+   bool digits = false, dot = false;
+   for (; *p; p++) {
+      if (dIsdigit (*p))
+         digits = true;
+      else if (*p == '.' && !dot)
+         dot = true;
+      else
+         return false;
+   }
+   return digits;
+}
+
+/**
  * \brief True when a percentage length in this property resolves
  * against the containing block's inline size (width).
  *
@@ -1241,23 +1267,35 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
                attrs->flexGrow = 0; attrs->flexShrink = 1;
                attrs->flexBasis = LENGTH_AUTO; attrs->flexBasisContent = false;
             } else {
-               /* tokenize: number [number] [basis] */
+               /* Shorthand grammar: [ <grow> <shrink>? || <basis> ].
+                * A UNITLESS number is a grow/shrink factor; a token
+                * with a unit, '%' or a keyword is the basis. In
+                * particular a single length ("flex: 300px") means
+                * grow=1 shrink=1 basis=300px -- NOT grow=300! */
                lout::misc::SimpleVector<char *> *parts = splitStr (v, ' ');
                int n = parts->size ();
                int idx = 0;
-               if (idx < n) { /* flex-grow */
-                  /* NB: no side effects inside MAX(), it may evaluate its
-                   * second argument twice. */
-                  float grow = (float) atof (parts->get (idx++));
-                  attrs->flexGrow = MAX (0.0f, grow);
+               const char *basis = NULL;
+               float grow = 1.0f, shrink = 1.0f;
+               bool numberFirst = false;
+
+               if (idx < n && flexShorthandTokenIsNumber (parts->get (idx))) {
+                  grow = (float) atof (parts->get (idx++));
+                  numberFirst = true;
+                  if (idx < n &&
+                      flexShorthandTokenIsNumber (parts->get (idx)))
+                     shrink = (float) atof (parts->get (idx++));
+                  if (idx < n)
+                     basis = parts->get (idx++);
+               } else if (idx < n) {
+                  /* basis-only form: grow=1 shrink=1 */
+                  basis = parts->get (idx++);
                }
-               if (idx < n && dIsdigit (parts->get (idx)[0])) {
-                  /* flex-shrink */
-                  float shrink = (float) atof (parts->get (idx++));
-                  attrs->flexShrink = MAX (0.0f, shrink);
-               }
-               if (idx < n) { /* flex-basis */
-                  const char *basis = parts->get (idx++);
+               /* NB: no side effects inside MAX(), it may evaluate its
+                * second argument twice. */
+               attrs->flexGrow = MAX (0.0f, grow);
+               attrs->flexShrink = MAX (0.0f, shrink);
+               if (basis) {
                   if (dStrAsciiCasecmp (basis, "auto") == 0) {
                      attrs->flexBasis = LENGTH_AUTO;
                      attrs->flexBasisContent = false;
@@ -1268,12 +1306,27 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
                      attrs->flexBasis =
                         createPerLength (atof (basis) / 100.0);
                      attrs->flexBasisContent = false;
-                  } else if (dIsdigit (basis[0])) {
-                     /* unitless/px number: treat as px */
-                     attrs->flexBasis =
-                        createAbsLength ((int) (atof (basis) * zoom));
+                  } else if (dIsdigit (basis[0]) || basis[0] == '.') {
+                     /* Length with a unit (px, em, rem, ...): evaluate
+                      * the unit properly instead of assuming px. */
+                     double calPer, calAbs;
+                     if (evalCalcComponents (basis, attrs->font,
+                                             &calPer, &calAbs) &&
+                         calPer == 0.0)
+                        attrs->flexBasis =
+                           createAbsLength ((int) (calAbs * zoom));
+                     else
+                        /* unitless number: treat as px */
+                        attrs->flexBasis =
+                           createAbsLength ((int) (atof (basis) * zoom));
                      attrs->flexBasisContent = false;
-                  }
+                  } else
+                     _MSG_WARN ("StyleEngine: ignoring unsupported flex "
+                                "basis '%s'\n", basis);
+               } else if (numberFirst) {
+                  /* "flex: <number>" alone: basis is 0 per spec. */
+                  attrs->flexBasis = createAbsLength (0);
+                  attrs->flexBasisContent = false;
                }
                _MSG("StyleEngine: flex shorthand '%s' -> grow=%g shrink=%g basis=0x%x content=%d\n",
                     v, attrs->flexGrow, attrs->flexShrink,
