@@ -939,8 +939,11 @@ void Widget::correctExtremes (Extremes *extremes, bool useAdjustmentWidth)
          layout->viewportWidth - (layout->canvasHeightGreater ?
                                   layout->vScrollbarThickness : 0);
 
-      int width = calcWidth (getStyle()->width, viewportWidth, NULL,
-                             limitMinWidth, false);
+      int width = style::isAbsLength (getStyle()->width) ?
+         calcWidth (getStyle()->width, viewportWidth, NULL,
+                    limitMinWidth, false)
+         : -1; /* percentage widths: auto for intrinsic sizing, see
+                * correctExtremesOfChild */
       int minWidth = calcWidth (getStyle()->minWidth, viewportWidth, NULL,
                                 limitMinWidth, false);
       int maxWidth = calcWidth (getStyle()->maxWidth, viewportWidth, NULL,
@@ -2263,8 +2266,20 @@ void Widget::correctExtremesOfChild (Widget *child, Extremes *extremes,
    if (effContainer == this) {
       int limitMinWidth =
          useAdjustmentWidth ? child->getMinWidth (extremes, false) : 0;
-      int width = child->calcWidth (child->getStyle()->width, -1, this,
-                                    limitMinWidth, false);
+      /* Percentage widths behave as auto for intrinsic (min-content /
+       * max-content) sizing: they cannot be resolved without the
+       * containing block width, so they must not make the extremes
+       * definite (CSS Sizing 3, sec. 5.1). Previously e.g. width:100%
+       * resolved against the parent's current available width and
+       * inflated min-content sizes (root.cz
+       * .design-impressum__content{width:100%}), which made
+       * float-avoiding BFC boxes refuse to narrow and drop below their
+       * floats; it also undid Image::getExtremesSimpl's deliberate
+       * handling of percentage widths. Absolute widths still apply. */
+      int width = style::isAbsLength (child->getStyle()->width) ?
+         child->calcWidth (child->getStyle()->width, -1, this,
+                           limitMinWidth, false)
+         : -1;
       int minWidth = child->calcWidth (child->getStyle()->minWidth, -1, this,
                                        limitMinWidth, false);
       int maxWidth = child->calcWidth (child->getStyle()->maxWidth, -1, this,
