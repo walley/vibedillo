@@ -6366,10 +6366,18 @@ static const char *Html_get_attr2(DilloHtml *html,
             } else {
                dStr_append_c(Buf, tag[i]);
             }
-         } else if (tag[i] == '\r' || tag[i] == '\t') {
+         } else if (tag[i] == '\r' || tag[i] == '\t' || tag[i] == '\n' ||
+                    tag[i] == '\f') {
+            /* Whitespace inside a quoted attribute value (TAB, LF, FF,
+             * CR) is normalized to a space. In particular the class
+             * attribute is a list of space-separated tokens where any
+             * ASCII whitespace separates the tokens: <ul class="...">
+             * with newlines between the class names (root.cz gallery
+             * tiles) must keep the tokens separate -- dropping LF
+             * glued the class names together, so no class selector
+             * matched and the ul missed display:flex (tiles stacked
+             * vertically instead of side by side). */
             dStr_append_c(Buf, ' ');
-         } else if (tag[i] == '\n') {
-            /* ignore */
          } else {
             dStr_append_c(Buf, tag[i]);
          }
