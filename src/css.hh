@@ -486,11 +486,18 @@ class CssSimpleSelector {
 
       // :is()/:where()/:not() arguments: lists of alternative simple
       // selectors. Combinators inside the parentheses are not
-      // supported (the whole rule is dropped then). :is() and :where()
-      // match when ANY alternative matches; :not() matches when NONE
-      // does. pseudoListSpec is the maximum specificity of the :is()/
+      // supported (the whole rule is dropped then). Within one
+      // :is()/:where() pseudo-class the alternatives are ORed; separate
+      // :is()/:where() pseudo-classes on the same compound selector are
+      // ANDed (each must have a matching alternative), so the start
+      // index of every pseudo-class occurrence is recorded in
+      // pseudoListAnyGroups. :not() matches when NONE of its
+      // alternatives does (a flat list is correct for :not(), since
+      // ":not(A):not(B)" also means neither A nor B may match).
+      // pseudoListSpec is the maximum specificity of the :is()/
       // :not() arguments (:where() contributes zero).
       lout::misc::SimpleVector <CssSimpleSelector *> pseudoListAny;
+      lout::misc::SimpleVector <int> pseudoListAnyGroups;
       lout::misc::SimpleVector <CssSimpleSelector *> pseudoListNot;
       int pseudoListSpec;
 
@@ -525,6 +532,7 @@ class CssSimpleSelector {
       void setSelect (SelectType t, const char *v);
       void setAttribute (const char *name, int op, const char *value);
       void addPseudoListSelector (CssSimpleSelector *s, bool negate);
+      void beginPseudoListGroup ();
       void addPseudoListSpecificity (int spec);
       inline lout::misc::SimpleVector <char *> *getClass () { return &klass; };
       inline const char *getPseudoClass () { return pseudo; };

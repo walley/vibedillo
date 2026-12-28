@@ -2448,6 +2448,11 @@ bool CssParser::parsePseudoClassSelectorList (CssSimpleSelector *selector,
 {
    int maxSpec = 0;
 
+   /* Each :is()/:where() occurrence forms its own group of ORed
+    * alternatives; separate occurrences are ANDed at match time. */
+   if (kind != 2)
+      selector->beginPseudoListGroup ();
+
    nextToken (); // consume '('
    while (true) {
       CssSimpleSelector *inner = new CssSimpleSelector ();

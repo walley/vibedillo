@@ -340,9 +340,20 @@ void CssSimpleSelector::addPseudoListSelector (CssSimpleSelector *s,
       pseudoListNot.increase ();
       pseudoListNot.set (pseudoListNot.size () - 1, s);
    } else {
+      if (pseudoListAnyGroups.size () == 0)
+         beginPseudoListGroup ();
       pseudoListAny.increase ();
       pseudoListAny.set (pseudoListAny.size () - 1, s);
    }
+}
+
+void CssSimpleSelector::beginPseudoListGroup () {
+   /* Start a new :is()/:where() pseudo-class occurrence: its
+    * alternatives are ORed within the group, while separate groups
+    * are ANDed at match time. */
+   pseudoListAnyGroups.increase ();
+   pseudoListAnyGroups.set (pseudoListAnyGroups.size () - 1,
+                            pseudoListAny.size ());
 }
 
 void CssSimpleSelector::addPseudoListSpecificity (int spec) {
@@ -496,18 +507,40 @@ bool CssSimpleSelector::match (const DoctreeNode *n) {
          return false;
    }
 
-   /* :is()/:where(): at least one alternative must match.
-    * :not(): no alternative may match. */
+   /* :is()/:where(): within one pseudo-class occurrence at least one
+    * alternative must match (OR); separate occurrences on the same
+    * compound selector are ANDed (e.g. ":where(A):where(B)" requires
+    * both A and B to match). :not(): no alternative may match. */
    if (pseudoListAny.size () > 0) {
-      bool any = false;
-      for (int i = 0; i < pseudoListAny.size (); i++) {
-         if (pseudoListAny.get (i)->match (n)) {
-            any = true;
-            break;
+      int ngroups = pseudoListAnyGroups.size ();
+      if (ngroups == 0) {
+         /* No group boundaries recorded: treat the whole list as one
+          * group (legacy behaviour). */
+         bool any = false;
+         for (int i = 0; i < pseudoListAny.size (); i++) {
+            if (pseudoListAny.get (i)->match (n)) {
+               any = true;
+               break;
+            }
+         }
+         if (! any)
+            return false;
+      } else {
+         for (int g = 0; g < ngroups; g++) {
+            int start = pseudoListAnyGroups.get (g);
+            int end = (g + 1 < ngroups) ? pseudoListAnyGroups.get (g + 1)
+                                        : pseudoListAny.size ();
+            bool any = false;
+            for (int i = start; i < end; i++) {
+               if (pseudoListAny.get (i)->match (n)) {
+                  any = true;
+                  break;
+               }
+            }
+            if (! any)
+               return false;
          }
       }
-      if (! any)
-         return false;
    }
    for (int i = 0; i < pseudoListNot.size (); i++) {
       if (pseudoListNot.get (i)->match (n))
