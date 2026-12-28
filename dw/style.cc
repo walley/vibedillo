@@ -104,6 +104,7 @@ void StyleAttrs::initValues ()
    zIndex = Z_INDEX_AUTO;
    opacity = 1.0;
    gridTemplateColumns = gridTemplateRows = NULL;
+   gridTemplateAreas = gridArea = NULL;
    gridColumn = gridRow = NULL;
    gridColumnGap = gridRowGap = LENGTH_AUTO;
    flexDirection = FLEX_DIRECTION_ROW;
@@ -163,6 +164,7 @@ void StyleAttrs::resetValues ()
 
    /* grid properties are not inherited */
    gridTemplateColumns = gridTemplateRows = NULL;
+   gridTemplateAreas = gridArea = NULL;
    gridColumn = gridRow = NULL;
    gridColumnGap = gridRowGap = LENGTH_AUTO;
 
@@ -325,6 +327,12 @@ bool StyleAttrs::equals (object::Object *other) {
        (gridTemplateRows == otherAttrs->gridTemplateRows ||
         (gridTemplateRows && otherAttrs->gridTemplateRows &&
          strcmp (gridTemplateRows, otherAttrs->gridTemplateRows) == 0)) &&
+       (gridTemplateAreas == otherAttrs->gridTemplateAreas ||
+        (gridTemplateAreas && otherAttrs->gridTemplateAreas &&
+         strcmp (gridTemplateAreas, otherAttrs->gridTemplateAreas) == 0)) &&
+       (gridArea == otherAttrs->gridArea ||
+        (gridArea && otherAttrs->gridArea &&
+         strcmp (gridArea, otherAttrs->gridArea) == 0)) &&
        (gridColumn == otherAttrs->gridColumn ||
         (gridColumn && otherAttrs->gridColumn &&
          strcmp (gridColumn, otherAttrs->gridColumn) == 0)) &&
@@ -416,6 +424,8 @@ int StyleAttrs::hashValue () {
       (int)(opacity * 1000) +
       (gridTemplateColumns ? object::String::hashValue (gridTemplateColumns) : 0) +
       (gridTemplateRows ? object::String::hashValue (gridTemplateRows) : 0) +
+      (gridTemplateAreas ? object::String::hashValue (gridTemplateAreas) : 0) +
+      (gridArea ? object::String::hashValue (gridArea) : 0) +
       (gridColumn ? object::String::hashValue (gridColumn) : 0) +
       (gridRow ? object::String::hashValue (gridRow) : 0) +
       gridColumnGap +
@@ -566,6 +576,9 @@ void Style::copyAttrs (StyleAttrs *attrs)
       dStrdup (attrs->gridTemplateColumns) : NULL;
    gridTemplateRows = attrs->gridTemplateRows ?
       dStrdup (attrs->gridTemplateRows) : NULL;
+   gridTemplateAreas = attrs->gridTemplateAreas ?
+      dStrdup (attrs->gridTemplateAreas) : NULL;
+   gridArea = attrs->gridArea ? dStrdup (attrs->gridArea) : NULL;
    gridColumn = attrs->gridColumn ? dStrdup (attrs->gridColumn) : NULL;
    gridRow = attrs->gridRow ? dStrdup (attrs->gridRow) : NULL;
    gridColumnGap = attrs->gridColumnGap;

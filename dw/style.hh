@@ -703,6 +703,7 @@ public:
     * owned by the StyleAttrs object that allocated them (see
     * StyleEngine::apply() and Style::copyAttrs()). */
    char *gridTemplateColumns, *gridTemplateRows;
+   char *gridTemplateAreas, *gridArea;
    char *gridColumn, *gridRow;
    Length gridColumnGap, gridRowGap;
    /* Flexbox (not inherited). flexBasis: LENGTH_AUTO = auto;

@@ -172,6 +172,11 @@ typedef struct {
    /** Auto-placement cursor */
    int grid_auto_row, grid_auto_col;
 
+   /** Raw grid-template-areas value of this grid container (owned copy,
+    * NULL when the container has none or this is not a grid container).
+    * Parsed on demand by Html_grid_item_area() for grid-area placement. */
+   char *grid_template_areas;
+
    /** TagInfo index for the tag that's being processed */
    int tag_idx;
 

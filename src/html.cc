@@ -593,6 +593,7 @@ DilloHtml::DilloHtml(BrowserWindow *p_bw, const DilloUrl *url,
    stack->getRef(0)->textblock = NULL;
    stack->getRef(0)->table = NULL;
    stack->getRef(0)->flex = NULL;
+   stack->getRef(0)->grid_template_areas = NULL;
    stack->getRef(0)->ref_list_item = NULL;
    stack->getRef(0)->hand_over_break = false;
    stack->getRef(0)->flex_container = false;
@@ -1514,6 +1515,7 @@ static void Html_push_tag(DilloHtml *html, int tag_idx)
     html->stack->getRef(n_items)->flex_anon = false;
     html->stack->getRef(n_items)->flex = NULL;
     html->stack->getRef(n_items)->grid_container = false;
+    html->stack->getRef(n_items)->grid_template_areas = NULL;
     html->stack->getRef(n_items)->css_table_role = CSS_TABLE_NONE;
     html->stack->getRef(n_items)->css_anon_row_open = false;
     html->stack->getRef(n_items)->css_table_deferred = false;
@@ -5117,6 +5119,76 @@ static void Html_grid_mark(DilloHtmlState *st, int col, int row,
          st->grid_occupied->set(r * st->grid_num_cols + c, 1);
 }
 
+/* Find the rectangle of a named area in a raw grid-template-areas value,
+ * e.g. "\"sidebar top\" \"sidebar main\"" (the parser re-quotes the row
+ * strings). Returns true and sets 0-based col/row + spans when the area
+ * exists; false when the name is not present (caller then falls back to
+ * normal placement). Non-rectangular areas are placed by their bounding
+ * box (per spec such a declaration is invalid; we are lenient). */
+static bool Html_grid_find_area(const char *areas, const char *name,
+                                int *col, int *cs, int *row, int *rs)
+{
+   if (!areas || !name || !*name)
+      return false;
+
+   int minC = INT_MAX, maxC = -1, minR = INT_MAX, maxR = -1;
+   int r = 0;
+   const char *p = areas;
+
+   while (*p) {
+      /* Each row is a quoted string; tolerate unquoted content as a row. */
+      const char *rowStart, *rowEnd;
+      if (*p == '"') {
+         rowStart = ++p;
+         while (*p && *p != '"')
+            p++;
+         rowEnd = p;
+         if (*p == '"')
+            p++;
+      } else {
+         rowStart = p;
+         while (*p && *p != '"')
+            p++;
+         rowEnd = p;
+      }
+      /* Split the row into whitespace-separated cells. */
+      const char *c = rowStart;
+      int cellCol = 0;
+      while (c < rowEnd) {
+         while (c < rowEnd && (*c == ' ' || *c == '\t'))
+            c++;
+         const char *cellStart = c;
+         while (c < rowEnd && *c != ' ' && *c != '\t')
+            c++;
+         int cellLen = c - cellStart;
+         if (cellLen > 0 && cellLen < 64) {
+            char cellBuf[64];
+            memcpy(cellBuf, cellStart, cellLen);
+            cellBuf[cellLen] = '\0';
+            if (dStrAsciiCasecmp(cellBuf, name) == 0) {
+               if (cellCol < minC) minC = cellCol;
+               if (cellCol > maxC) maxC = cellCol;
+               if (r < minR) minR = r;
+               if (r > maxR) maxR = r;
+            }
+            cellCol++;
+         }
+      }
+      r++;
+      while (*p == ' ' || *p == '\t')
+         p++;
+   }
+
+   if (maxC < 0)
+      return false; /* area name not present in the template */
+
+   *col = minC;
+   *cs = maxC - minC + 1;
+   *row = minR;
+   *rs = maxR - minR + 1;
+   return true;
+}
+
 /* Determine the grid area (0-based col/row + spans) for a grid item with
  * the given style, inside container state st. */
 static void Html_grid_item_area(DilloHtml *html, DilloHtmlState *st,
@@ -5126,6 +5198,25 @@ static void Html_grid_item_area(DilloHtml *html, DilloHtmlState *st,
    int numColLines = st->grid_col_tracks->size() + 1;
    int numRowLines = st->grid_row_tracks->size() + 1;
    int c0, cspan, r0, rspan;
+
+   /* grid-area: <ident> places the item at the named area of the
+    * container's grid-template-areas (root.cz index page: "sidebar top"
+    * / "sidebar main" puts the zpravicky sidebar in the left column and
+    * the articles on the right). Line-based grid-area forms (the
+    * row/column shorthand) are not supported and fall through to the
+    * gridColumn/gridRow handling below. */
+   if (style->gridArea && st->grid_container && st->grid_template_areas &&
+       (isalpha((unsigned char) style->gridArea[0]) ||
+        style->gridArea[0] == '-' || style->gridArea[0] == '_') &&
+       Html_grid_find_area(st->grid_template_areas, style->gridArea,
+                           col, cs, row, rs)) {
+      Html_grid_mark(st, *col, *row, *cs, *rs);
+      char *label = a_Html_widget_label (html);
+      _MSG ("grid: item place %s area='%s' col=%d/%d row=%d/%d\n",
+            label, style->gridArea, *col, *cs, *row, *rs);
+      dFree (label);
+      return;
+   }
 
    Html_grid_parse_placement(style->gridColumn, numColLines,
                              st->grid_col_names, &c0, &cspan);
@@ -5251,6 +5342,10 @@ static void Html_display_grid_container(DilloHtml *html)
    DilloHtmlState *st = S_TOP(html);
    st->grid_container = true;
    st->table = (Widget*) table;
+   /* Remember grid-template-areas for grid-area item placement
+    * (Html_grid_item_area() parses it on demand). */
+   st->grid_template_areas = html->style()->gridTemplateAreas ?
+      dStrdup (html->style()->gridTemplateAreas) : NULL;
    st->grid_col_tracks = new lout::misc::SimpleVector<GridTrack>(4);
    st->grid_row_tracks = new lout::misc::SimpleVector<GridTrack>(4);
    st->grid_col_names = new lout::misc::SimpleVector<GridLineName>(4);
@@ -5917,9 +6012,13 @@ static void Html_process_tag(DilloHtml *html, char *tag, int tagsize)
          /* Children of a grid container become grid items. CSS Grid §6
           * blockifies them, so inline elements (e.g. the <span> cells
           * github.com uses) become items too — skip void tags like <img>,
-          * whose widget is added directly in content(). */
+          * whose widget is added directly in content(). Inline-block
+          * children are blockified to block and become items as well
+          * (root.cz index: .content-flex-top/.content-flex-main are
+          * display:inline-block and must land in their grid areas). */
          bool grid_item = grid_parent &&
             (disp == DISPLAY_BLOCK || disp == DISPLAY_LIST_ITEM ||
+             disp == DISPLAY_INLINE_BLOCK ||
              disp == DISPLAY_TABLE || disp == DISPLAY_TABLE_ROW_GROUP ||
              disp == DISPLAY_TABLE_HEADER_GROUP ||
              disp == DISPLAY_TABLE_FOOTER_GROUP ||

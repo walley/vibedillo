@@ -294,12 +294,14 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
     Css_font_weight_enum_vals},
    {"gap", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_gap_enum_vals},
+   {"grid-area", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"grid-column", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"grid-column-gap",
     {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
    {"grid-row", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"grid-row-gap",
     {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
+   {"grid-template-areas", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"grid-template-columns", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"grid-template-rows", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"height", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_AUTO, CSS_TYPE_UNUSED}, NULL},
@@ -1608,14 +1610,22 @@ bool CssParser::parseValue(CssPropertyName prop,
       /* Raw capture of everything up to the end of the declaration (used
        * for grid track lists and placements, which contain brackets,
        * parentheses and commas). The terminating ';' or '}' is not
-       * consumed. */
+       * consumed. String tokens are re-quoted: the tokenizer strips the
+       * quotes, but grid-template-areas needs them to tell the row
+       * strings apart ("sidebar top" "sidebar main"). */
       dstr = dStr_new("");
       while (ttype != CSS_TK_END &&
              !(ttype == CSS_TK_CHAR &&
                (tval[0] == ';' || tval[0] == '}'))) {
          if (dstr->len > 0 && spaceSeparated)
             dStr_append_c(dstr, ' ');
-         dStr_append(dstr, tval);
+         if (ttype == CSS_TK_STRING) {
+            dStr_append_c(dstr, '"');
+            dStr_append(dstr, tval);
+            dStr_append_c(dstr, '"');
+         } else {
+            dStr_append(dstr, tval);
+         }
          nextToken();
       }
       val->strVal = dStrstrip(dstr->str);

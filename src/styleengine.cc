@@ -1422,6 +1422,9 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_ORDER:
             attrs->order = p->value.intVal;
             break;
+         case CSS_PROPERTY_GRID_AREA:
+            attrs->gridArea = dStrdup (p->value.strVal);
+            break;
          case CSS_PROPERTY_GRID_COLUMN:
             attrs->gridColumn = dStrdup (p->value.strVal);
             break;
@@ -1437,6 +1440,9 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_GRID_ROW_GAP:
             computeLength (&attrs->gridRowGap, p->value.lenVal, attrs->font);
             attrs->gapRow = attrs->gridRowGap;
+            break;
+         case CSS_PROPERTY_GRID_TEMPLATE_AREAS:
+            attrs->gridTemplateAreas = dStrdup (p->value.strVal);
             break;
          case CSS_PROPERTY_GRID_TEMPLATE_COLUMNS:
             attrs->gridTemplateColumns = dStrdup (p->value.strVal);
