@@ -1,48 +1,53 @@
-# what is this repo
-Official dillo site: https://dillo-browser.org/
+# vibedillo
 
-Cloned from original https://github.com/dillo-browser/dillo, detached, 
-and applied patches from https://git.dillo-browser.org/dillo/ (26/11/10).
-AI continued working on this fork.
-Renamed to **vibedillo**.
+vibedillo is a lightweight graphical web browser forked from
+[Dillo](https://dillo-browser.org/): fast, small footprint, and developed
+with a focus on personal security and privacy. It is built with the
+[FLTK](https://www.fltk.org/) GUI toolkit and renders pages with its own
+layout engine — no JavaScript.
 
-See [ChangeLog](ChangeLog) for detailed changes.
+![vibedillo rendering its own GitHub repository page](doc/screenshot-github.png)
 
-# vibedillo web browser
+*Above: vibedillo rendering its own repository page on GitHub.*
 
-vibedillo is a multi-platform graphical web browser, known for its speed and
-small footprint, that is developed with a focus on personal security and
-privacy. It is built with the [FLTK 1.3 GUI toolkit](http://fltk.org).
+## More screenshots
 
-Screenshot of the [vibedillo Website][vibedillo] rendered in vibedillo:
+| [news.com](https://www.cnet.com/news/) (CNET) | [linux.com](https://linux.com/) |
+|---|---|
+| ![news.com rendered in vibedillo](doc/screenshot-news.png) | ![linux.com rendered in vibedillo](doc/screenshot-linux.png) |
 
-[vibedillo]: https://walley.org/
+The [Dillo website](https://dillo-browser.org/) rendered in vibedillo:
+[doc/vibedillo.png](doc/vibedillo.png)
 
-![Screenshot of vibedillo website rendered in vibedillo](doc/vibedillo.png)
+## What this fork adds
 
-To install vibedillo follow the [installation guide](doc/install.md).
+On top of upstream Dillo, vibedillo has grown:
 
-You can clone the latest version of vibedillo directly from our git server:
+- **CSS Grid and Flexbox** layout, `border-radius` (including per-corner
+  radii), `opacity`, `visibility`, `box-sizing`
+- **CSS custom properties** (`var()` with fallbacks and chained references),
+  `calc()`, media queries including `prefers-color-scheme`
+- **Dark mode**: `color_scheme` setting plus `<meta name="color-scheme">`
+  support
+- **Internal `about:` protocol** (`about:config`, `about:settings`,
+  `about:cache`, `about:cookies`, ...) — no DPI plugin needed
+- **Internal `file:` protocol** handler with directory listings
+- **`<canvas>`** as a replaced element (fallback content is not rendered)
+- Hover styles on links, SVG `currentColor`, unified settings handler with
+  XDG config paths, and many rendering fixes for real-world sites
+  (GitHub, root.cz, CNET/news.com, linux.com, walley.org)
+
+See [ChangeLog](ChangeLog) for the full list of changes.
+
+## Origin
+
+Cloned from <https://github.com/dillo-browser/dillo>, detached, with patches
+from <https://git.dillo-browser.org/dillo/> applied; development then
+continued in this fork. Dillo is free software licensed under the GPLv3.
+
+## Install
+
+Follow the [installation guide](doc/install.md), or clone the latest version
+directly:
 
 - <https://github.com/walley/vibedillo>
-
-The commits are signed with the same OpenPGP we use for the releases.
-
-See also other related forks: [dillo-plus][dillo-plus],
-[dilloNG][dilloNG], [D+ browser][dplus-browser] and [Mobilized
-Dillo][mobilized].
-
-[dillo-plus]: https://github.com/crossbowerbt/dillo-plus
-[dilloNG]: https://github.com/w00fpack/dilloNG
-[dplus-browser]: https://sourceforge.net/projects/dplus-browser/
-[mobilized]: https://www.toomanyatoms.com/software/mobilized_dillo.html
-
-> **Warning**:
-> As of December 2023, the host `dillo.org` is [no longer under control][gone]
-> of Dillo developers. A copy of the old website is archived in
-> [our website][old] and the [Wayback Machine (May 2022)][may].
-
-[gone]: https://walley.org/dillo.org.html
-[old]: https://walley.org/old/
-[may]: http://web.archive.org/web/20220508022123/https://www.dillo.org/
-
