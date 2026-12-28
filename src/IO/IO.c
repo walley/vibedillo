@@ -83,7 +83,7 @@ static void IO_ins(IOData_t *io)
       io->Key = a_Klist_insert(&ValidIOs, io);
    }
    _MSG("IO_ins: io->Key=%d, Klist_length=%d\n",
-       io->Key, a_Klist_length(ValidIOs));
+       io->Key, ValidIOs ? a_Klist_length(ValidIOs) : 0);
 }
 
 /**
@@ -95,7 +95,7 @@ static void IO_del(IOData_t *io)
       a_Klist_remove(ValidIOs, io->Key);
    }
    io->Key = 0;
-   _MSG(" -->ValidIOs: %d\n", a_Klist_length(ValidIOs));
+   _MSG(" -->ValidIOs: %d\n", ValidIOs ? a_Klist_length(ValidIOs) : 0);
 }
 
 /**
