@@ -73,6 +73,12 @@ class CssParser {
                                         const char *buf, int buflen,
                                         CssPropertyList *props,
                                         CssPropertyList *propsImortant);
+      /* Re-parse a shorthand declaration with the classic value parsers
+       * (skips the raw-value capture, preventing infinite recursion). */
+      static void parseShorthandDeclaration(const DilloUrl *baseUrl,
+                                            const char *buf, int buflen,
+                                            CssPropertyList *props,
+                                            CssPropertyList *propsImortant);
       static void parse(DilloHtml *html, const DilloUrl *baseUrl, CssContext *context,
                         const char *buf, int buflen, CssOrigin origin,
                         int sheetOrder = 0);

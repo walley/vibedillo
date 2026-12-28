@@ -4964,7 +4964,16 @@ static void Html_grid_parse_track(DilloHtml *html, const char **pp,
             p++;
          t.minLen = a.minLen;
          t.minContent = a.minContent;
-         t.isAuto = a.isAuto;
+         /* isAuto must consider BOTH bounds: minmax(0, auto) has a
+          * non-auto min but an auto max, and the track sizing in
+          * dw::Table::calcGridColumnWidths() only uses the column's
+          * max-content width when isAuto is set. Taking the flag from
+          * the min bound alone made minmax(0, auto) tracks collapse
+          * to their min bound (0), e.g. the label column of GitHub's
+          * repo button grid (grid-template-columns: min-content
+          * minmax(0, auto) min-content), which left the star/fork
+          * counter with zero width. */
+         t.isAuto = a.isAuto || b.isAuto;
          t.minCalc = a.minCalc;
          t.minCalcPer = a.minCalcPer;
          t.minCalcAbs = a.minCalcAbs;
@@ -5200,20 +5209,44 @@ static void Html_grid_item_area(DilloHtml *html, DilloHtmlState *st,
 /* Create the grid container: a dw::Table with the track columns. */
 static void Html_display_grid_container(DilloHtml *html)
 {
-   HT2TB(html)->addParbreak(0, html->wordStyle());
+   DilloHtmlState *cont = html->stack->getRef(html->stack->size() - 2);
+   bool flex_parent = cont->flex_container && cont->flex;
+
    dw::Table *table = new dw::Table(prefs.limit_text_width);
    a_Html_set_widget_label (html, table);
 
    int colGapPx = Html_grid_len_px(html, html->style()->gridColumnGap);
    int rowGapPx = Html_grid_len_px(html, html->style()->gridRowGap);
-   Style *tstyle = Html_derive_style (html->style(), [=] (StyleAttrs *a) {
-      a->display = DISPLAY_BLOCK;
-      a->hBorderSpacing = colGapPx;
-      a->vBorderSpacing = rowGapPx;
-   });
-   HT2TB(html)->addWidget(table, tstyle);
-   HT2TB(html)->addParbreak(0, html->wordStyle());
-   tstyle->unref();
+   if (flex_parent) {
+      /* A grid container nested directly inside a flex container is
+       * itself a blockified flex item (CSS Flexbox §4): add the table
+       * straight to the parent dw::Flex. Previously it was added to the
+       * enclosing textblock instead, leaving the flex container with no
+       * items and the grid rendered outside the button (GitHub's repo
+       * Fork/Star buttons: <a display:flex> > <span display:grid>). */
+      Style *tstyle = Html_derive_style (html->style(), [=] (StyleAttrs *a) {
+         a->display = DISPLAY_BLOCK;
+         a->vloat = FLOAT_NONE;
+         a->hBorderSpacing = colGapPx;
+         a->vBorderSpacing = rowGapPx;
+      });
+      table->setStyle (tstyle);
+      tstyle->unref();
+      html->styleEngine->setBlockifiedItem ();
+      ((dw::Flex*)cont->flex)->add (table);
+      _MSG("Html_display_grid_container: grid as flex item %s\n",
+           table->getDebugLabel ());
+   } else {
+      HT2TB(html)->addParbreak(0, html->wordStyle());
+      Style *tstyle = Html_derive_style (html->style(), [=] (StyleAttrs *a) {
+         a->display = DISPLAY_BLOCK;
+         a->hBorderSpacing = colGapPx;
+         a->vBorderSpacing = rowGapPx;
+      });
+      HT2TB(html)->addWidget(table, tstyle);
+      HT2TB(html)->addParbreak(0, html->wordStyle());
+      tstyle->unref();
+   }
 
    DilloHtmlState *st = S_TOP(html);
    st->grid_container = true;

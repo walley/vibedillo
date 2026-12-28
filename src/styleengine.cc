@@ -2267,6 +2267,79 @@ void StyleEngine::resolveCssVariables (int i, CssPropertyList *props) {
    bool clipText = propsHaveBackgroundClipText (props);
    for (int j = 0; j < props->size (); j++) {
       CssProperty *p = props->getRef (j);
+      if (p->type == CSS_TYPE_VAR && p->value.strVal &&
+          strchr (p->value.strVal, '\x01')) {
+         /* Shorthand with var() anywhere in its value, stored by the
+          * parser as "shorthand-name\x01raw-value" (e.g. GitHub's
+          * counter pill border/padding). Resolve every var() in the raw
+          * value, re-parse the full shorthand declaration and copy back
+          * ALL resulting longhands (previously only the marker longhand
+          * was restored, so padding/border shorthands with var() lost
+          * most of their values). */
+         const char *v = p->value.strVal;
+         const char *sep = strchr (v, '\x01');
+         int nameLen = sep - v;
+         if (nameLen > 0 && nameLen < 64) {
+            char nameBuf[64];
+            memcpy (nameBuf, v, nameLen);
+            nameBuf[nameLen] = '\0';
+            char *resolvedRaw = resolveEmbeddedVars (sep + 1, &varNames,
+                                                      &varValues);
+            Dstr *decl = dStr_new(nameBuf);
+            dStr_append(decl, ": ");
+            dStr_append(decl, resolvedRaw);
+            dFree(resolvedRaw);
+            CssPropertyList tmpProps(true), tmpImportant(true);
+            CssParser::parseShorthandDeclaration(baseUrl, decl->str,
+                                                 (int)decl->len, &tmpProps,
+                                                 &tmpImportant);
+            dStr_free(decl, true);
+            _MSG("StyleEngine: shorthand '%s' resolved -> %d longhands\n",
+                 nameBuf, tmpProps.size());
+            /* Copy every re-parsed longhand back into props. String
+             * ownership moves to resolvedVarStrings (props does not own
+             * its strings); tmpProps is marked unused to avoid double
+             * free, mirroring the longhand var() path below. */
+            for (int k = 0; k < tmpProps.size(); k++) {
+               CssProperty *tp = tmpProps.getRef(k);
+               /* Skip still-unresolved var() entries: copying them back
+                * would append new "\x01" entries to props, which this
+                * same loop would then visit again (unbounded growth). */
+               if (tp->type == CSS_TYPE_VAR)
+                  continue;
+               CssValueType t = (CssValueType) tp->type;
+               CssPropertyValue cv = tp->value;
+               if (t == CSS_TYPE_STRING || t == CSS_TYPE_SYMBOL ||
+                   t == CSS_TYPE_URI || t == CSS_TYPE_GRID_VALUE ||
+                   t == CSS_TYPE_VAR) {
+                  resolvedVarStrings.increase ();
+                  resolvedVarStrings.set (resolvedVarStrings.size () - 1,
+                                          tp->value.strVal);
+                  tp->type = CSS_TYPE_UNUSED;
+                  tp->value.intVal = 0;
+               }
+               props->set ((CssPropertyName) tp->name, t, cv);
+            }
+            for (int k = 0; k < tmpImportant.size(); k++) {
+               CssProperty *tp = tmpImportant.getRef(k);
+               if (tp->type == CSS_TYPE_VAR)
+                  continue;
+               CssValueType t = (CssValueType) tp->type;
+               CssPropertyValue cv = tp->value;
+               if (t == CSS_TYPE_STRING || t == CSS_TYPE_SYMBOL ||
+                   t == CSS_TYPE_URI || t == CSS_TYPE_GRID_VALUE ||
+                   t == CSS_TYPE_VAR) {
+                  resolvedVarStrings.increase ();
+                  resolvedVarStrings.set (resolvedVarStrings.size () - 1,
+                                          tp->value.strVal);
+                  tp->type = CSS_TYPE_UNUSED;
+                  tp->value.intVal = 0;
+               }
+               props->set ((CssPropertyName) tp->name, t, cv);
+            }
+         }
+         continue;
+      }
       if (p->type == CSS_TYPE_GRID_VALUE && p->value.strVal &&
           strstr (p->value.strVal, "var(")) {
          /* Grid track lists / placements with embedded var() references,

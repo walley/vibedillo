@@ -548,6 +548,12 @@ const CssPropertyName Css_font_properties[] = {
    CSS_PROPERTY_END
 };
 
+/* Guard against infinite recursion when a shorthand value without var()
+ * is re-parsed through parseDeclarationBlock() (see parseDeclaration):
+ * while set, the shorthand branch skips the raw-value capture and uses
+ * the classic value parsers. */
+static bool shorthandRawCapture = false;
+
 static const CssShorthandInfo Css_shorthand_info[] = {
    {"background", CssShorthandInfo::CSS_SHORTHAND_MULTIPLE,
     Css_background_properties},
@@ -1701,11 +1707,12 @@ void CssParser::parseDeclaration(CssPropertyList *props,
                   parenDepth++;
                if (ttype == CSS_TK_CHAR && tval[0] == ')')
                   parenDepth--;
-               if (ttype == CSS_TK_CHAR && tval[0] == ' ' && rawVal->len > 0 &&
+               /* The tokenizer skips whitespace and only flags it via
+                * spaceSeparated; rebuild spaces between tokens here. */
+               if (spaceSeparated && rawVal->len > 0 &&
                    rawVal->str[rawVal->len - 1] != ' ')
                   dStr_append_c(rawVal, ' ');
-               else if (ttype != CSS_TK_CHAR || tval[0] != ' ')
-                  dStr_append(rawVal, tval);
+               dStr_append(rawVal, tval);
                nextToken();
             }
             dStrstrip(rawVal->str);
@@ -1949,8 +1956,69 @@ void CssParser::parseDeclaration(CssPropertyList *props,
             if (ttype == CSS_TK_CHAR && tval[0] == ':') {
                nextToken();
 
-               /* Check for var() in shorthand - store as unresolved */
-               if (ttype == CSS_TK_SYMBOL && dStrAsciiCasecmp(tval, "var") == 0) {
+               if (!shorthandRawCapture) {
+                  /* Capture the whole raw value first, so that var()
+                   * anywhere in a shorthand value (first, middle or last
+                   * component) can be stored unresolved and resolved
+                   * later by the style engine. Previously the value was
+                   * truncated at the first var()'s closing paren (losing
+                   * e.g. "solid var(--x)"), or the whole declaration
+                   * was dropped for a mid-value var(), e.g. GitHub's
+                   * counter pill:
+                   *   border:var(--borderWidth-thin,.0625rem) solid var(--counter-borderColor,#fff0);
+                   *   padding:var(--base-size-2,.125rem) var(--base-size-6,.375rem);
+                   */
+                  Dstr *rawVal = dStr_new("");
+                  int parenDepth = 0;
+                  while (ttype != CSS_TK_END) {
+                     if (ttype == CSS_TK_CHAR && tval[0] == ';' && parenDepth == 0)
+                        break;
+                     if (ttype == CSS_TK_CHAR && tval[0] == '}' && parenDepth == 0)
+                        break;
+                     if (ttype == CSS_TK_CHAR && tval[0] == '!' && parenDepth == 0)
+                        break;
+                     if (ttype == CSS_TK_CHAR && tval[0] == '(')
+                        parenDepth++;
+                     if (ttype == CSS_TK_CHAR && tval[0] == ')')
+                        parenDepth--;
+                     /* The tokenizer skips whitespace and only flags it
+                      * via spaceSeparated, so rebuild spaces between
+                      * tokens here (tval never contains ' '). */
+                     if (spaceSeparated && rawVal->len > 0 &&
+                         rawVal->str[rawVal->len - 1] != ' ' &&
+                         rawVal->str[rawVal->len - 1] != '(')
+                        dStr_append_c(rawVal, ' ');
+                     dStr_append(rawVal, tval);
+                     nextToken();
+                  }
+                  dStrstrip(rawVal->str);
+                  weight = parseWeight();
+                  CssPropertyList *target =
+                     (weight && importantProps) ? importantProps : props;
+                  if (strstr(rawVal->str, "var(")) {
+                     /* Store unresolved, prefixed with the shorthand name
+                      * ('\x01' separator) so the style engine can re-parse
+                      * the full shorthand once variables are resolved. */
+                     Dstr *stored = dStr_new(Css_shorthand_info[sh_index].symbol);
+                     dStr_append_c(stored, '\x01');
+                     dStr_append(stored, rawVal->str);
+                     val.strVal = dStrdup(stored->str);
+                     dStr_free(stored, true);
+                     target->set(Css_shorthand_info[sh_index].properties[0],
+                                 CSS_TYPE_VAR, val);
+                  } else {
+                     /* No var(): re-parse through the normal declaration
+                      * parser (with the capture guard set, so it uses the
+                      * classic value parsers). */
+                     Dstr *decl = dStr_new(Css_shorthand_info[sh_index].symbol);
+                     dStr_append(decl, ": ");
+                     dStr_append(decl, rawVal->str);
+                     parseShorthandDeclaration(baseUrl, decl->str,
+                                               (int)decl->len, target, target);
+                     dStr_free(decl, true);
+                  }
+                  dStr_free(rawVal, true);
+               } else if (ttype == CSS_TK_SYMBOL && dStrAsciiCasecmp(tval, "var") == 0) {
                   Dstr *rawVal = dStr_new("var");
                   int parenDepth = 0;
                   nextToken();
@@ -3449,4 +3517,14 @@ void CssParser::parseDeclarationBlock(const DilloUrl *baseUrl,
       parser.parseDeclaration(props, propsImortant);
    while (!(parser.ttype == CSS_TK_END ||
          (parser.ttype == CSS_TK_CHAR && parser.tval[0] == '}')));
+}
+
+void CssParser::parseShorthandDeclaration(const DilloUrl *baseUrl,
+                                          const char *buf, int buflen,
+                                          CssPropertyList *props,
+                                          CssPropertyList *propsImortant)
+{
+   shorthandRawCapture = true;
+   parseDeclarationBlock(baseUrl, buf, buflen, props, propsImortant);
+   shorthandRawCapture = false;
 }
