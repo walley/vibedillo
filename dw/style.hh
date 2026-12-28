@@ -659,6 +659,9 @@ public:
 
    Position position;
    Length top, bottom, left, right;
+   /* Raw CSS transform value (only translate() is applied, by the
+    * out-of-flow position managers; owned like the grid strings). */
+   char *transform;
 
    int hBorderSpacing, vBorderSpacing, wordSpacing;
    Length width, height, lineHeight, textIndent;

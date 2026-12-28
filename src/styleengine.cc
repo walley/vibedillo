@@ -1580,6 +1580,9 @@ void StyleEngine::apply (int i, StyleAttrs *attrs, CssPropertyList *props,
          case CSS_PROPERTY_POSITION:
             attrs->position = (Position) p->value.intVal;
             break;
+         case CSS_PROPERTY_TRANSFORM:
+            attrs->transform = dStrdup (p->value.strVal);
+            break;
          case CSS_PROPERTY_RIGHT:
             computeLength (&attrs->right, p->value.lenVal, attrs->font);
             break;

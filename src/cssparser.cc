@@ -394,6 +394,7 @@ extern const CssPropertyInfo Css_property_info[CSS_PROPERTY_LAST] = {
    {"text-transform", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED},
     Css_text_transform_enum_vals},
    {"top", {CSS_TYPE_LENGTH_PERCENTAGE, CSS_TYPE_SIGNED_LENGTH, CSS_TYPE_UNUSED}, NULL},
+   {"transform", {CSS_TYPE_GRID_VALUE, CSS_TYPE_UNUSED}, NULL},
    {"unicode-bidi", {CSS_TYPE_UNUSED}, NULL},
    {"vertical-align",{CSS_TYPE_ENUM, CSS_TYPE_UNUSED},Css_vertical_align_vals},
    {"visibility", {CSS_TYPE_ENUM, CSS_TYPE_UNUSED}, Css_visibility_enum_vals},

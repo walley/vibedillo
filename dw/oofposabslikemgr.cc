@@ -19,6 +19,8 @@
 
 #include "oofposabslikemgr.hh"
 #include "../lout/msg.h"
+#include <stdlib.h>
+#include <string.h>
 
 using namespace dw::core;
 using namespace lout::misc;
@@ -26,6 +28,60 @@ using namespace lout::misc;
 namespace dw {
 
 namespace oof {
+
+/* Parse the translate() function of a raw CSS transform value and
+ * return the offset in pixels. Supports "translate(tx)" and
+ * "translate(tx, ty)" with px lengths and percentages (of the
+ * widget's own size, refW/refH); other transform functions (rotate,
+ * scale, matrix, translateX/Y, ...) are ignored. Returns true when a
+ * translate() was found. This implements the classic centering trick
+ * "top:50%; left:50%; transform:translate(-50%,-50%)" for out-of-flow
+ * positioned widgets — without the compensating offset such widgets
+ * land half outside their container (e.g. root.cz article images,
+ * clipped away by the container's overflow:hidden). */
+static bool parseTranslateOffset (const char *transform, int refW, int refH,
+                                  int *tx, int *ty)
+{
+   *tx = *ty = 0;
+   if (!transform)
+      return false;
+   const char *p = strstr (transform, "translate");
+   if (!p)
+      return false;
+   p += strlen ("translate");
+   /* translateX/Y are separate functions; only plain translate() */
+   if (*p == 'X' || *p == 'Y' || *p == 'x' || *p == 'y')
+      return false;
+   while (*p == ' ')
+      p++;
+   if (*p != '(')
+      return false;
+   p++;
+
+   int *out[2] = { tx, ty };
+   int refs[2] = { refW, refH };
+   for (int i = 0; i < 2; i++) {
+      while (*p == ' ' || *p == ',')
+         p++;
+      if (*p == ')' || *p == '\0')
+         break; /* no (more) arguments: ty stays 0 */
+      char *end;
+      double v = strtod (p, &end);
+      if (end == p)
+         return false; /* unparseable argument */
+      p = end;
+      if (p[0] == '%') {
+         *out[i] = (int) (v * refs[i] / 100.0);
+         p++;
+      } else {
+         /* px (or unitless zero); other units are treated as px */
+         if (p[0] == 'p' && p[1] == 'x')
+            p += 2;
+         *out[i] = (int) v;
+      }
+   }
+   return true;
+}
 
 OOFPosAbsLikeMgr::OOFPosAbsLikeMgr (OOFAwareWidget *container) :
    OOFPositionedMgr (container)
@@ -89,6 +145,18 @@ void OOFPosAbsLikeMgr::sizeAllocateChildren ()
       childAllocation.width = width;
       childAllocation.ascent = ascent;
       childAllocation.descent = descent;
+
+      /* Apply a CSS transform: translate() offset (percentages refer
+       * to the widget's own border box size). */
+      int tx, ty;
+      if (parseTranslateOffset (child->widget->getStyle ()->transform,
+                                width, ascent + descent, &tx, &ty)) {
+         childAllocation.x += tx;
+         childAllocation.y += ty;
+         _MSG_VERBOSE("OOFPosAbsLikeMgr: translate(%d,%d) applied to %s[%s]\n",
+                      tx, ty, child->widget->getClassName (),
+                      child->widget->getDebugLabel ());
+      }
 
       _MSG_VERBOSE("OOFPosAbsLikeMgr::sizeAllocateChildren container %s[%s] alloc=%d,%d %dx%d+%d child %s[%s] -> x=%d y=%d w=%d h=%d+%d refW=%d refH=%d xAbs=%d yAbs=%d\n",
            container->getClassName (), container->getDebugLabel (),

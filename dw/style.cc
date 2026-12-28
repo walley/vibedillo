@@ -85,6 +85,7 @@ void StyleAttrs::initValues ()
    boxSizing = BOX_SIZING_CONTENT_BOX;
    position = POSITION_STATIC;
    top = bottom = left = right = LENGTH_AUTO;
+   transform = NULL;
    textIndent = 0;
    margin.setVal (0);
    marginLeftAuto = marginRightAuto = false;
@@ -138,6 +139,7 @@ void StyleAttrs::resetValues ()
    position = POSITION_STATIC; /** \todo Correct? Check specification. */
    top = bottom = left = right = LENGTH_AUTO; /** \todo Correct? Check
                                                   specification. */
+   transform = NULL;
    backgroundColor = NULL;
    backgroundImage = NULL;
    backgroundRepeat = BACKGROUND_REPEAT;
@@ -283,6 +285,9 @@ bool StyleAttrs::equals (object::Object *other) {
        overflow == otherAttrs->overflow &&
        boxSizing == otherAttrs->boxSizing &&
        position == otherAttrs->position &&
+       (transform == otherAttrs->transform ||
+        (transform && otherAttrs->transform &&
+         strcmp (transform, otherAttrs->transform) == 0)) &&
        top == otherAttrs->top &&
        bottom == otherAttrs->bottom &&
        left == otherAttrs->left &&
@@ -383,6 +388,7 @@ int StyleAttrs::hashValue () {
       overflow +
       boxSizing +
       position +
+      (transform ? object::String::hashValue (transform) : 0) +
       top +
       bottom +
       left +
@@ -540,6 +546,7 @@ void Style::copyAttrs (StyleAttrs *attrs)
    overflow = attrs->overflow;
    boxSizing = attrs->boxSizing;
    position = attrs->position;
+   transform = attrs->transform ? dStrdup (attrs->transform) : NULL;
    top = attrs->top;
    bottom = attrs->bottom;
    left = attrs->left;
