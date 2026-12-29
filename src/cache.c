@@ -43,6 +43,7 @@
 #include <stdbool.h>
 #include "proto_about.h"
 #include "proto_dev.hh"
+#include "proto_bookmarks.hh"
 
 /** Maximum initial size for the automatically-growing data buffer */
 #define MAX_INIT_BUF  1024*1024
@@ -439,9 +440,11 @@ int a_Cache_open_url(void *web, CA_Callback_t Call, void *CbData)
                     /* legacy dpi:/vsource/: URLs, now in-process */
                     (dStrAsciiCasecmp(URL_SCHEME(Url), "dpi") == 0 &&
                      strncmp(URL_PATH(Url), "/vsource/", 9) == 0);
+   int isProtoBookmarks = dStrAsciiCasecmp(URL_SCHEME(Url), "bookmarks") == 0;
 
    _MSG("a_Cache_open_url: scheme='%s', url='%s'\n", URL_SCHEME(Url), URL_STR(Url));
-   if (dStrAsciiCasecmp(URL_SCHEME(Url), "about") == 0 || isProtoDev) {
+   if (dStrAsciiCasecmp(URL_SCHEME(Url), "about") == 0 || isProtoDev ||
+       isProtoBookmarks) {
       _MSG("got internal URL: %s\n", URL_STR(Url));
       isInternal = 1;
       Cache_entry_remove(NULL, Url);
@@ -470,6 +473,8 @@ int a_Cache_open_url(void *web, CA_Callback_t Call, void *CbData)
          _MSG("handling internal: %s\n", URL_STR(Url));
          if (isProtoDev)
             proto_dev_dispatcher(entry, Web);
+         else if (isProtoBookmarks)
+            proto_bookmarks_dispatcher(entry, Web);
          else
             proto_about_dispatcher(entry, Web);
          ClientKey = Cache_client_enqueue(entry->Url, Web, Call, CbData);

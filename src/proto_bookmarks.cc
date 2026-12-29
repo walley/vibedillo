@@ -1,7 +1,15 @@
 /*
- * File: bookmarks_store.c
- * In-process bookmarks store for vibedillo.
- * Ported from dpi/bookmarks.c (original Dillo bookmarks DPI).
+ * File: proto_bookmarks.cc
+ *
+ * Bookmarks protocol handler for vibedillo. Merged from the former
+ * dpi/bookmarks.c plugin and src/bookmark.c + src/bookmarks_store.c;
+ * serves the bookmarks: protocol in-process (no DPI plugin needed),
+ * the same way proto_about.cc serves about: and proto_dev.cc serves
+ * view-source:/page-info:.
+ *
+ * Storage: ~/.config/vibedillo/bm.txt (classic dillo bm.txt format:
+ * ":s<N>: <section title>" lines and "s<N> <url> <title>" lines).
+ * The file is created on start if missing.
  *
  * Copyright 2002-2007 Jorge Arellano Cid <jcid@dillo.org>
  * Copyright 2024 Rodrigo Arias Mallo <rodarima@gmail.com>
@@ -11,22 +19,6 @@
  * the Free Software Foundation; either version 3 of the License, or
  * (at your option) any later version.
  */
-
-#ifdef DISABLE_COOKIES
-
-void bookmarks_store_init(void) { MSG("Bookmarks: disabled at compile time.\n"); }
-void bookmarks_store_free(void *store) { (void)store; }
-void bookmarks_store_add(void *store, const char *url, const char *title) { (void)store; (void)url; (void)title; }
-char *bookmarks_store_get_page(void *store) { (void)store; return dStrdup(""); }
-char *bookmarks_store_get_modify_page(void *store) { (void)store; return dStrdup(""); }
-char *bookmarks_store_get_add_section_page(void *store) { (void)store; return dStrdup(""); }
-char *bookmarks_store_get_add_url_page(void *store) { (void)store; return dStrdup(""); }
-char *bookmarks_store_get_update_page(void *store, const char *q) { (void)store; (void)q; return dStrdup(""); }
-int bookmarks_store_process_modify(void *store, const char *q) { (void)store; (void)q; return -1; }
-int bookmarks_store_check_modify(void *store, const char *q) { (void)store; (void)q; return -1; }
-const char *bookmarks_store_get_file_path(void) { return ""; }
-
-#else
 
 #include <stdlib.h>
 #include <string.h>
@@ -38,11 +30,25 @@ const char *bookmarks_store_get_file_path(void) { return ""; }
 
 #include "msg.h"
 #include "list.h"
-#include "bookmarks_store.h"
 #include "dlib/dlib.h"
+#include "cache.h"
+#include "url.h"
+#include "history.h"
+#include "proto_bookmarks.hh"
 
+typedef struct BookmarkStore BookmarkStore;
 
-/* Opaque structures */
+/* The single bookmarks store (created lazily, freed at exit). */
+static BookmarkStore *g_store = NULL;
+
+/* Take ownership of a Dstr's buffer, freeing the Dstr header. */
+static char *bm_dstr_take(Dstr *dstr)
+{
+   char *s = dstr->str;
+   dStr_free(dstr, 0);
+   return s;
+}
+
 struct BookmarkStore {
     char *BmFile;
     time_t BmFileTimeStamp;
@@ -98,7 +104,6 @@ static int Bmsrv_modify_update(BookmarkStore *store, char *url);
 static int Bmsrv_modify_add_section(BookmarkStore *store, char *url);
 static int Bmsrv_modify_add_url(BookmarkStore *store, char *url);
 static int Bmsrv_check_modify_request(BookmarkStore *store, char *url);
-static int Bmsrv_process_modify_request(BookmarkStore *store, char *url);
 static char *send_bm_page(BookmarkStore *store);
 static char *send_modify_page(BookmarkStore *store);
 static char *send_modify_add_section_page(void);
@@ -122,7 +127,7 @@ CSS_STYLE
 "\n"
 "  <h1>Bookmarks</h1>\n"
 "  <div style='float: right; padding: 1em'>\n"
-"    [<a href='dpi:/bm/modify'>Modify</a>]\n"
+"    [<a href='bookmarks:modify'>Modify</a>]\n"
 "  </div>\n";
 
 static const char *modifypage_header =
@@ -136,10 +141,10 @@ CSS_STYLE
 "<body id='dillo_bm'>\n"
 "  <h1>Bookmarks</h1>\n"
 "\n"
-"<form action='modify'>\n"
+"<form action='bookmarks:modify' method='get'>\n"
 "<div class='modify-menu'>\n"
 "  <div style='float: right'>\n"
-"    [<a href='dpi:/bm/'>Dismiss</a>]\n"
+"    [<a href='bookmarks:'>Dismiss</a>]\n"
 "  </div>\n"
 "  <p>Select an operation\n"
 "  <select name='operation'>\n"
@@ -224,13 +229,13 @@ CSS_STYLE
 "</head>\n"
 "<body id='dillo_bm'>\n"
 "<h1>Bookmarks: New section</h1>\n"
-"<form action='modify'>\n"
+"<form action='bookmarks:modify' method='get'>\n"
 "  <input type='hidden' name='operation' value='add_section'>\n"
 "  <p>\n"
 "   New section title:\n"
 "   <input type='text' name='title' size='32'>\n"
 "   <input type='submit' name='submit' value='Submit'>\n"
-"   or <a href='dpi:/bm/'>Cancel</a>\n"
+"   or <a href='bookmarks:'>Cancel</a>\n"
 "  </p>\n"
 "</form>\n"
 "</body>\n"
@@ -246,7 +251,7 @@ CSS_STYLE
 "</head>\n"
 "<body id='dillo_bm'>\n"
 "<h1>Bookmarks: Update</h1>\n"
-"<form action='modify'>\n"
+"<form action='bookmarks:modify' method='get'>\n"
 "<input type='hidden' name='operation' value='modify2'>\n";
 
 static const char *modifypage_update_title =
@@ -285,7 +290,7 @@ CSS_STYLE
 "</head>\n"
 "<body id='dillo_bm'>\n"
 "<h1>Bookmarks: Add URL</h1>\n"
-"<form action='modify'>\n"
+"<form action='bookmarks:modify' method='get'>\n"
 "<input type='hidden' name='operation' value='add_url2'>\n"
 "<p>Title:\n"
 "  <input type='text' name='title' size='64'>\n"
@@ -295,7 +300,7 @@ CSS_STYLE
 "</p>\n"
 "<p>\n"
 "  <input type='submit' name='submit' value='Submit'>\n"
-"  or <a href='dpi:/bm/'>Cancel</a>\n"
+"  or <a href='bookmarks:'>Cancel</a>\n"
 "</p>\n"
 "</form>\n"
 "</body>\n"
@@ -320,12 +325,12 @@ static int Bms_sec_by_number_cmp(const void *node, const void *key)
 
 static BmRec *Bms_get(BookmarkStore *store, int key)
 {
-   return dList_find_custom(store->B_bms, INT2VOIDP(key), Bms_node_by_key_cmp);
+   return (BmRec *)dList_find_custom(store->B_bms, INT2VOIDP(key), Bms_node_by_key_cmp);
 }
 
 static BmSec *Bms_get_sec(BookmarkStore *store, int key)
 {
-   return dList_find_custom(store->B_secs, INT2VOIDP(key), Bms_sec_by_number_cmp);
+   return (BmSec *)dList_find_custom(store->B_secs, INT2VOIDP(key), Bms_sec_by_number_cmp);
 }
 
 static void Bms_add(BookmarkStore *store, int section, char *url, char *title)
@@ -348,7 +353,7 @@ static void Bms_sec_add(BookmarkStore *store, char *title)
 
 static void Bms_del(BookmarkStore *store, int key)
 {
-   BmRec *bm_node = dList_find_custom(store->B_bms, INT2VOIDP(key), Bms_node_by_key_cmp);
+   BmRec *bm_node = (BmRec *)dList_find_custom(store->B_bms, INT2VOIDP(key), Bms_node_by_key_cmp);
    if (bm_node) {
       dList_remove(store->B_bms, bm_node);
       dFree(bm_node->title);
@@ -361,14 +366,14 @@ static void Bms_del(BookmarkStore *store, int key)
 
 static void Bms_sec_del(BookmarkStore *store, int section)
 {
-   BmSec *sec_node = dList_find_custom(store->B_secs, INT2VOIDP(section), Bms_sec_by_number_cmp);
+   BmSec *sec_node = (BmSec *)dList_find_custom(store->B_secs, INT2VOIDP(section), Bms_sec_by_number_cmp);
    if (sec_node) {
       dList_remove(store->B_secs, sec_node);
       dFree(sec_node->title);
       dFree(sec_node);
 
       BmRec *bm_node;
-      while ((bm_node = dList_find_custom(store->B_bms, INT2VOIDP(section), Bms_node_by_section_cmp))) {
+      while ((bm_node = (BmRec *)dList_find_custom(store->B_bms, INT2VOIDP(section), Bms_node_by_section_cmp))) {
          Bms_del(store, bm_node->key);
       }
    }
@@ -378,7 +383,7 @@ static void Bms_sec_del(BookmarkStore *store, int section)
 
 static void Bms_move(BookmarkStore *store, int key, int target_section)
 {
-   BmRec *bm_node = dList_find_custom(store->B_bms, INT2VOIDP(key), Bms_node_by_key_cmp);
+   BmRec *bm_node = (BmRec *)dList_find_custom(store->B_bms, INT2VOIDP(key), Bms_node_by_key_cmp);
    if (bm_node) {
       bm_node->section = target_section;
    }
@@ -386,7 +391,7 @@ static void Bms_move(BookmarkStore *store, int key, int target_section)
 
 static void Bms_update_title(BookmarkStore *store, int key, char *n_title)
 {
-   BmRec *bm_node = dList_find_custom(store->B_bms, INT2VOIDP(key), Bms_node_by_key_cmp);
+   BmRec *bm_node = (BmRec *)dList_find_custom(store->B_bms, INT2VOIDP(key), Bms_node_by_key_cmp);
    if (bm_node) {
       dFree(bm_node->title);
       bm_node->title = Escape_html_str(n_title);
@@ -395,7 +400,7 @@ static void Bms_update_title(BookmarkStore *store, int key, char *n_title)
 
 static void Bms_update_sec_title(BookmarkStore *store, int key, char *n_title)
 {
-   BmSec *sec_node = dList_find_custom(store->B_secs, INT2VOIDP(key), Bms_sec_by_number_cmp);
+   BmSec *sec_node = (BmSec *)dList_find_custom(store->B_secs, INT2VOIDP(key), Bms_sec_by_number_cmp);
    if (sec_node) {
       dFree(sec_node->title);
       sec_node->title = Escape_html_str(n_title);
@@ -407,10 +412,10 @@ static void Bms_free(BookmarkStore *store)
    BmRec *bm_node;
    BmSec *sec_node;
 
-   while ((bm_node = dList_nth_data(store->B_bms, 0))) {
+   while ((bm_node = (BmRec *)dList_nth_data(store->B_bms, 0))) {
       Bms_del(store, bm_node->key);
    }
-   while ((sec_node = dList_nth_data(store->B_secs, 0))) {
+   while ((sec_node = (BmSec *)dList_nth_data(store->B_secs, 0))) {
       Bms_sec_del(store, sec_node->section);
    }
 }
@@ -422,16 +427,16 @@ static void Bms_normalize(BookmarkStore *store)
    int i, j;
 
    if (dList_length(store->B_secs) == 0)
-      Bms_sec_add(store, "Unclassified");
+      Bms_sec_add(store, (char *)"Unclassified");
 
-   for (i = 0; (sec_node = dList_nth_data(store->B_secs, i)); ++i) {
+   for (i = 0; (sec_node = (BmSec *)dList_nth_data(store->B_secs, i)); ++i) {
       sec_node->o_sec = sec_node->section;
       sec_node->section = i;
    }
 
-   for (i = 0; (sec_node = dList_nth_data(store->B_secs, i)); ++i) {
+   for (i = 0; (sec_node = (BmSec *)dList_nth_data(store->B_secs, i)); ++i) {
       if (sec_node->section != sec_node->o_sec) {
-         for (j = 0; (bm_node = dList_nth_data(store->B_bms, j)); ++j) {
+         for (j = 0; (bm_node = (BmRec *)dList_nth_data(store->B_bms, j)); ++j) {
             if (bm_node->section == sec_node->o_sec)
                bm_node->section = sec_node->section;
          }
@@ -442,8 +447,8 @@ static void Bms_normalize(BookmarkStore *store)
 static void Bms_check_import(BookmarkStore *store)
 {
    char *OldBmFile;
-   char *cmd1 = "echo \":s0: Unclassified\" > %s";
-   char *cmd2 = "grep -i \"href\" %s | sed -e 's/<li><A HREF=\"/s0 /' -e 's/\">/ /' -e 's/<.*$//' >> %s";
+   const char *cmd1 = "echo \":s0: Unclassified\" > %s";
+   const char *cmd2 = "grep -i \"href\" %s | sed -e 's/<li><A HREF=\"/s0 /' -e 's/\">/ /' -e 's/<.*$//' >> %s";
    Dstr *dstr = dStr_new("");
    int rc;
 
@@ -566,15 +571,15 @@ static int Bms_save(BookmarkStore *store)
 
    Bms_normalize(store);
 
-   for (i = 0; (sec_node = dList_nth_data(store->B_secs, i)); ++i) {
+   for (i = 0; (sec_node = (BmSec *)dList_nth_data(store->B_secs, i)); ++i) {
       u_title = Unescape_html_str(sec_node->title);
       dStr_sprintf(dstr, ":s%d: %s\n", sec_node->section, u_title);
       fwrite(dstr->str, (size_t)dstr->len, 1, BmTxt);
       dFree(u_title);
    }
 
-   for (i = 0; (sec_node = dList_nth_data(store->B_secs, i)); ++i) {
-      for (j = 0; (bm_node = dList_nth_data(store->B_bms, j)); ++j) {
+   for (i = 0; (sec_node = (BmSec *)dList_nth_data(store->B_secs, i)); ++i) {
+      for (j = 0; (bm_node = (BmRec *)dList_nth_data(store->B_bms, j)); ++j) {
          if (bm_node->section == sec_node->section) {
             u_title = Unescape_html_str(bm_node->title);
             dStr_sprintf(dstr, "s%d %s %s\n",
@@ -710,25 +715,31 @@ static char *Unescape_html_str(const char *str)
 
 static char *Escape_uri_str(const char *url, const char *chars)
 {
-   if (!url) return dStrdup("");
-   static const char hex[] = "0123456789ABCDEF";
-   size_t len = strlen(url);
-   char *out = dNew(char, len * 3 + 1);
-   size_t j = 0;
-   for (size_t i = 0; i < len; i++) {
-      unsigned char c = url[i];
-      if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-          (c >= '0' && c <= '9') || strchr("-_.~", c) ||
-          (chars && strchr(chars, c))) {
-         out[j++] = c;
+   /* Same semantics as dpi/dpiutil.c Escape_uri_str(): only control
+    * characters and the characters in "chars" are percent-encoded,
+    * so URLs stay readable in bm.txt and loading is idempotent. */
+   static const char *hex = "0123456789ABCDEF";
+   const char *esc_set = (chars) ? chars : "%#:' ";
+   Dstr *dstr;
+   int i;
+
+   if (!url)
+      return dStrdup("");
+   dstr = dStr_sized_new(64);
+   for (i = 0; url[i]; ++i) {
+      if (url[i] <= 0x1F || url[i] == 0x7F || strchr(esc_set, url[i])) {
+         dStr_append_c(dstr, '%');
+         dStr_append_c(dstr, hex[(url[i] >> 4) & 15]);
+         dStr_append_c(dstr, hex[url[i] & 15]);
       } else {
-         out[j++] = '%';
-         out[j++] = hex[c >> 4];
-         out[j++] = hex[c & 0xF];
+         dStr_append_c(dstr, url[i]);
       }
    }
-   out[j] = 0;
-   return out;
+   {
+      char *p = dstr->str;
+      dStr_free(dstr, FALSE);
+      return p;
+   }
 }
 
 static int Bmsrv_modify_delete(BookmarkStore *store, char *url)
@@ -899,31 +910,6 @@ static int Bmsrv_check_modify_request(BookmarkStore *store, char *url)
    return 1;
 }
 
-static int Bmsrv_process_modify_request(BookmarkStore *store, char *url)
-{
-   if (Bmsrv_check_modify_request(store, url) != 0)
-      return 1;
-
-   if (strstr(url, "operation=delete&")) {
-      Bmsrv_modify_delete(store, url);
-   } else if (strstr(url, "operation=move&")) {
-      Bmsrv_modify_move(store, url);
-   } else if (strstr(url, "operation=modify&")) {
-      /* prepare update page */
-   } else if (strstr(url, "operation=modify2&")) {
-      Bmsrv_modify_update(store, url);
-   } else if (strstr(url, "operation=add_sec&")) {
-      /* prepare add section page */
-   } else if (strstr(url, "operation=add_section&")) {
-      Bmsrv_modify_add_section(store, url);
-   } else if (strstr(url, "operation=add_url&")) {
-      Bmsrv_modify_add_url(store, url);
-   } else if (strstr(url, "operation=add_url2&")) {
-      Bmsrv_modify_add_url(store, url);
-   }
-   return 0;
-}
-
 static char *send_bm_page(BookmarkStore *store)
 {
    Dstr *dstr = dStr_new("");
@@ -937,22 +923,22 @@ static char *send_bm_page(BookmarkStore *store)
    dStr_sprintfa(dstr, "%s", mainpage_header);
 
    dStr_sprintfa(dstr, "%s", mainpage_sections_header);
-   for (i = 0; (sec_node = dList_nth_data(store->B_secs, i)); ++i) {
+   for (i = 0; (sec_node = (BmSec *)dList_nth_data(store->B_secs, i)); ++i) {
       if (i > 0) dStr_sprintfa(dstr, "%s", sections_sep);
-      dStr_sprintf(dstr, mainpage_sections_item, sec_node->section, sec_node->title);
+      dStr_sprintfa(dstr, mainpage_sections_item, sec_node->section, sec_node->title);
    }
    dStr_sprintfa(dstr, "%s", mainpage_sections_footer);
 
    dStr_sprintfa(dstr, "%s", mainpage_middle1);
 
-   for (i = 0; (sec_node = dList_nth_data(store->B_secs, i)); ++i) {
+   for (i = 0; (sec_node = (BmSec *)dList_nth_data(store->B_secs, i)); ++i) {
       l_title = make_one_line_str(sec_node->title);
-      dStr_sprintf(dstr, mainpage_section_card_header, sec_node->section, l_title);
+      dStr_sprintfa(dstr, mainpage_section_card_header, sec_node->section, l_title);
       dFree(l_title);
 
-      for (j = 0; (bm_node = dList_nth_data(store->B_bms, j)); ++j) {
+      for (j = 0; (bm_node = (BmRec *)dList_nth_data(store->B_bms, j)); ++j) {
          if (bm_node->section == sec_node->section) {
-            dStr_sprintf(dstr, mainpage_section_card_item, bm_node->url, bm_node->title);
+            dStr_sprintfa(dstr, mainpage_section_card_item, bm_node->url, bm_node->title);
          }
       }
       dStr_sprintfa(dstr, "%s", mainpage_section_card_footer);
@@ -960,7 +946,7 @@ static char *send_bm_page(BookmarkStore *store)
 
    dStr_sprintfa(dstr, "%s", mainpage_footer);
 
-   return dstr->str;
+   return bm_dstr_take(dstr);
 }
 
 static char *send_modify_page(BookmarkStore *store)
@@ -976,22 +962,22 @@ static char *send_modify_page(BookmarkStore *store)
    dStr_sprintfa(dstr, "%s", modifypage_header);
    dStr_sprintfa(dstr, "%s", modifypage_sections_header);
 
-   for (i = 0; (sec_node = dList_nth_data(store->B_secs, i)); ++i) {
+   for (i = 0; (sec_node = (BmSec *)dList_nth_data(store->B_secs, i)); ++i) {
       if (i > 0) dStr_sprintfa(dstr, "%s", sections_sep);
-      dStr_sprintf(dstr, modifypage_sections_item,
+      dStr_sprintfa(dstr, modifypage_sections_item,
                    sec_node->section, sec_node->section, sec_node->title);
    }
    dStr_sprintfa(dstr, "%s", modifypage_sections_footer);
    dStr_sprintfa(dstr, "%s", modifypage_middle1);
 
-   for (i = 0; (sec_node = dList_nth_data(store->B_secs, i)); ++i) {
+   for (i = 0; (sec_node = (BmSec *)dList_nth_data(store->B_secs, i)); ++i) {
       l_title = make_one_line_str(sec_node->title);
-      dStr_sprintf(dstr, modifypage_section_card_header, sec_node->section, l_title);
+      dStr_sprintfa(dstr, modifypage_section_card_header, sec_node->section, l_title);
       dFree(l_title);
 
-      for (j = 0; (bm_node = dList_nth_data(store->B_bms, j)); ++j) {
+      for (j = 0; (bm_node = (BmRec *)dList_nth_data(store->B_bms, j)); ++j) {
          if (bm_node->section == sec_node->section) {
-            dStr_sprintf(dstr, modifypage_section_card_item,
+            dStr_sprintfa(dstr, modifypage_section_card_item,
                          bm_node->key, bm_node->url, bm_node->title);
          }
       }
@@ -1000,7 +986,7 @@ static char *send_modify_page(BookmarkStore *store)
 
    dStr_sprintfa(dstr, "%s", modifypage_footer);
 
-   return dstr->str;
+   return bm_dstr_take(dstr);
 }
 
 static char *send_modify_add_section_page(void)
@@ -1032,7 +1018,7 @@ static char *send_modify_update_page(BookmarkStore *store, char *url)
    Bmsrv_count_urls_and_sections(url1, &n_sec, &n_url);
 
    if (n_sec) {
-      dStr_sprintf(dstr, modifypage_update_title, "Update sections");
+      dStr_sprintfa(dstr, modifypage_update_title, "Update sections");
       dStr_sprintfa(dstr, "%s", modifypage_update_item_header);
       p = strchr(url1, '?');
       for (q = p; (q = strstr(q, "&s")); ++q) {
@@ -1040,7 +1026,7 @@ static char *send_modify_update_page(BookmarkStore *store, char *url)
          if (q[2+i] == '=') {
             key = strtol(q + 2, NULL, 10);
             if ((sec_node = Bms_get_sec(store, key))) {
-               dStr_sprintf(dstr, modifypage_update_item2,
+               dStr_sprintfa(dstr, modifypage_update_item2,
                             sec_node->section, sec_node->title);
             }
          }
@@ -1049,7 +1035,7 @@ static char *send_modify_update_page(BookmarkStore *store, char *url)
    }
 
    if (n_url) {
-      dStr_sprintf(dstr, modifypage_update_title, "Update titles");
+      dStr_sprintfa(dstr, modifypage_update_title, "Update titles");
       dStr_sprintfa(dstr, "%s", modifypage_update_item_header);
       p = strchr(url1, '?');
       for (q = p; (q = strstr(q, "&url")); ++q) {
@@ -1057,7 +1043,7 @@ static char *send_modify_update_page(BookmarkStore *store, char *url)
          if (q[4+i] == '=') {
             key = strtol(q + 4, NULL, 10);
             if ((bm_node = Bms_get(store, key))) {
-               dStr_sprintf(dstr, modifypage_update_item,
+               dStr_sprintfa(dstr, modifypage_update_item,
                             bm_node->key, bm_node->title, bm_node->url);
             }
          }
@@ -1067,83 +1053,156 @@ static char *send_modify_update_page(BookmarkStore *store, char *url)
 
    dStr_sprintfa(dstr, "%s", modifypage_update_footer);
 
-   return dstr->str;
+   return bm_dstr_take(dstr);
 }
 
 /* --- Public API --- */
 
-BookmarkStore *bookmarks_store_init(void)
+/**
+ * Create the store, creating the bookmarks file first if missing
+ * (after trying the legacy ~/.dillo/bookmarks.html import).
+ */
+static void bm_ensure_store(void)
 {
-   BookmarkStore *store = dNew0(BookmarkStore, 1);
-   store->B_bms = dList_new(512);
-   store->B_secs = dList_new(32);
-   store->BmFile = dStrconcat(dGethomedir(), "/.config/vibedillo/bm.txt", NULL);
-   store->modify_page_num = 1;
-   Bms_cond_load(store);
-   return store;
+   if (g_store)
+      return;
+
+   g_store = dNew0(BookmarkStore, 1);
+   g_store->B_bms = dList_new(512);
+   g_store->B_secs = dList_new(32);
+   g_store->BmFile = dStrconcat(dGethomedir(), "/.config/vibedillo/bm.txt", NULL);
+   g_store->modify_page_num = 1;
+
+   if (access(g_store->BmFile, F_OK) != 0) {
+      /* Legacy import from the old dillo location, if present */
+      Bms_check_import(g_store);
+      if (access(g_store->BmFile, F_OK) != 0) {
+         /* Create the file on start if still missing, with the default
+          * section so the store always has a valid file to load. */
+         FILE *f = fopen(g_store->BmFile, "w");
+         if (f) {
+            fputs(":s0: Unclassified\n", f);
+            fclose(f);
+            _MSG("Bookmarks: created %s\n", g_store->BmFile);
+         } else {
+            MSG_WARN("Bookmarks: cannot create %s: %s\n",
+                     g_store->BmFile, dStrerror(errno));
+         }
+      }
+   }
+   Bms_cond_load(g_store);
 }
 
-void bookmarks_store_free(BookmarkStore *store)
+/**
+ * Initialize the bookmarks store on start (creates bm.txt if missing).
+ */
+void proto_bookmarks_init(void)
 {
-   if (!store) return;
-   Bms_save(store);
-   Bms_free(store);
-   dFree(store->BmFile);
-   dList_free(store->B_bms);
-   dList_free(store->B_secs);
-   dFree(store);
+   bm_ensure_store();
 }
 
-void bookmarks_store_add(BookmarkStore *store, const char *url, const char *title)
+/**
+ * Save and free the bookmarks store at exit.
+ */
+void proto_bookmarks_free(void)
 {
-   Bmsrv_add_bm(store, (char *)url, (char *)title);
+   if (g_store) {
+      Bms_save(g_store);
+      Bms_free(g_store);
+      dFree(g_store->BmFile);
+      dList_free(g_store->B_bms);
+      dList_free(g_store->B_secs);
+      dFree(g_store);
+      g_store = NULL;
+   }
 }
 
-char *bookmarks_store_get_page(BookmarkStore *store)
+/**
+ * Add a bookmark for url (title taken from history, else the URL string).
+ */
+void a_Bookmarks_add(BrowserWindow *bw, const DilloUrl *url)
 {
-   Bms_cond_load(store);
-   return send_bm_page(store);
+   const char *title;
+
+   (void)bw; /* unused */
+   dReturn_if_fail(url != NULL);
+
+   bm_ensure_store();
+
+   /* if the page has no title, we'll use the url string */
+   title = a_History_get_title_by_url(url, 1);
+   Bmsrv_add_bm(g_store, (char *)URL_STR(url), (char *)title);
 }
 
-char *bookmarks_store_get_modify_page(BookmarkStore *store)
+/**
+ * Inject a generated HTML page into the cache entry.
+ */
+static void bm_inject_page(CacheEntry_t *entry, char *html)
 {
-   Bms_cond_load(store);
-   return send_modify_page(store);
+   if (!html)
+      return;
+   a_Cache_entry_inject(entry->Url, html, strlen(html),
+                        CA_GotHeader | CA_GotLength);
+   /* Ensure text/html content type so the HTML parser is invoked */
+   a_Cache_set_content_type(entry->Url, "text/html", "h");
+   dFree(html);
 }
 
-char *bookmarks_store_get_add_section_page(BookmarkStore *store)
+/**
+ * Dispatcher for bookmarks: internal URLs.
+ *
+ *   bookmarks:                    main bookmarks page
+ *   bookmarks:modify              modify page
+ *   bookmarks:modify?<query>     process a modify request, then show the
+ *                                 resulting page (modify/update/add*)
+ */
+int proto_bookmarks_dispatcher(CacheEntry_t *entry, DilloWeb *web)
 {
-   return send_modify_add_section_page();
-}
+   const char *url_str = URL_STR(entry->Url);
+   const char *path = URL_PATH(entry->Url);
+   const char *query = URL_QUERY(entry->Url);
+   char *html = NULL;
 
-char *bookmarks_store_get_add_url_page(BookmarkStore *store)
-{
-   return send_modify_add_url_page();
-}
+   (void)web;
+   bm_ensure_store();
 
-char *bookmarks_store_get_update_page(BookmarkStore *store, const char *query_string)
-{
-   Bms_cond_load(store);
-   return send_modify_update_page(store, (char *)query_string);
-}
+   if (!path || !*path || strcmp(path, "/") == 0) {
+      html = send_bm_page(g_store);
+   } else if (strcmp(path, "modify") == 0) {
+      if (!query || !*query) {
+         html = send_modify_page(g_store);
+      } else if (Bmsrv_check_modify_request(g_store, (char *)url_str) != 0) {
+         /* invalid request (e.g. nothing marked): back to modify page */
+         html = send_modify_page(g_store);
+      } else if (strstr(query, "operation=delete&")) {
+         Bmsrv_modify_delete(g_store, (char *)url_str);
+         html = send_modify_page(g_store);
+      } else if (strstr(query, "operation=move&")) {
+         Bmsrv_modify_move(g_store, (char *)url_str);
+         html = send_modify_page(g_store);
+      } else if (strstr(query, "operation=modify&")) {
+         html = send_modify_update_page(g_store, (char *)url_str);
+      } else if (strstr(query, "operation=modify2&")) {
+         Bmsrv_modify_update(g_store, (char *)url_str);
+         html = send_modify_page(g_store);
+      } else if (strstr(query, "operation=add_sec&")) {
+         html = send_modify_add_section_page();
+      } else if (strstr(query, "operation=add_section&")) {
+         Bmsrv_modify_add_section(g_store, (char *)url_str);
+         html = send_modify_page(g_store);
+      } else if (strstr(query, "operation=add_url&")) {
+         html = send_modify_add_url_page();
+      } else if (strstr(query, "operation=add_url2&")) {
+         Bmsrv_modify_add_url(g_store, (char *)url_str);
+         html = send_modify_page(g_store);
+      } else {
+         html = send_modify_page(g_store);
+      }
+   } else {
+      /* unknown path: main page */
+      html = send_bm_page(g_store);
+   }
 
-int bookmarks_store_process_modify(BookmarkStore *store, const char *query_string)
-{
-   Bms_cond_load(store);
-   return Bmsrv_process_modify_request(store, (char *)query_string);
+   bm_inject_page(entry, html);
+   return 0;
 }
-
-int bookmarks_store_check_modify(BookmarkStore *store, const char *query_string)
-{
-   Bms_cond_load(store);
-   return Bmsrv_check_modify_request(store, (char *)query_string) == 0 ? 0 : 1;
-}
-
-const char *bookmarks_store_get_file_path(void)
-{
-   static char *path = NULL;
-   if (!path) path = dStrconcat(dGethomedir(), "/.config/vibedillo/bm.txt", NULL);
-   return path;
-}
-
-#endif /* !DISABLE_COOKIES */

@@ -42,6 +42,7 @@
 #include "uicmd.hh"
 
 #include "settings.hh"
+#include "proto_bookmarks.hh"
 #include "keys.hh"
 #include "bw.h"
 #include "misc.h"
@@ -532,6 +533,9 @@ int main(int argc, char **argv)
    // create ~/.dillo if not present
    Paths::init();
 
+   // create the bookmarks file if missing and load the store
+   proto_bookmarks_init();
+
    // initialize default key bindings
    Keys::init();
 
@@ -712,6 +716,7 @@ int main(int argc, char **argv)
    a_Tls_freeall();
    a_Dns_freeall();
    a_History_freeall();
+   proto_bookmarks_free();
    Settings::freeAll();
    Keys::free();
    Paths::free();

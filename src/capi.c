@@ -32,13 +32,10 @@
 #include "dpiapi.h"
 #include "uicmd.hh"
 #include "domain.h"
-#include "bookmarks_store.h"
 #include "../dpip/dpip.h"
 #include "prefs.h"
 #include "proto_data.hh"
-
-/* for testing dpi chat */
-#include "bookmark.h"
+#include "proto_bookmarks.hh"
 
 typedef struct {
    DilloUrl *url;           /**< local copy of web->url */
@@ -284,6 +281,7 @@ static int Capi_url_uses_dpi(DilloUrl *url, char **server_ptr)
        (dStrnAsciiCasecmp(url_str, "view-source:", 12) == 0) ||
        (dStrnAsciiCasecmp(url_str, "page-info:", 10) == 0) ||
        (dStrnAsciiCasecmp(url_str, "data:", 5) == 0) ||
+       (dStrnAsciiCasecmp(url_str, "bookmarks:", 10) == 0) ||
        /* legacy view-source URLs are handled in-process by proto_dev */
        (dStrnAsciiCasecmp(url_str, "dpi:/vsource/", 13) == 0)) {
       /* URL doesn't use dpi (server = NULL) */
@@ -293,10 +291,6 @@ static int Capi_url_uses_dpi(DilloUrl *url, char **server_ptr)
          server = dStrndup(url_str + 5, (uint_t)(p - url_str - 5));
       } else {
          server = dStrdup("?");
-      }
-      if (strcmp(server, "bm") == 0) {
-         dFree(server);
-         server = dStrdup("bookmarks");
       }
    } else if ((p = strchr(url_str, ':')) != NULL) {
       tmp = dStr_new("proto.");
@@ -326,40 +320,6 @@ static char *Capi_dpi_build_cmd(DilloWeb *web, char *server)
       cmd = a_Dpip_build_cmd("cmd=%s url=%s", "open_url", URL_STR(web->url));
    }
    return cmd;
-}
-
-/* Handle bookmarks requests in-process */
-static void Capi_handle_bookmarks_request(DilloUrl *url, BrowserWindow *bw)
-{
-   char *page = NULL;
-   const char *url_str = URL_STR(url);
-   char *p = strchr(url_str + 5, '/'); /* skip "dpi:/" */
-   
-   if (!p) return;
-   p++; /* skip '/' */
-   
-   if (strcmp(p, "bm/") == 0 || strcmp(p, "bm") == 0) {
-      page = a_Bookmarks_get_page();
-   } else if (strncmp(p, "bm/modify", 9) == 0) {
-      if (strcmp(p, "bm/modify") == 0) {
-         page = a_Bookmarks_get_modify_page();
-      } else if (strncmp(p, "bm/modify?", 10) == 0) {
-         page = a_Bookmarks_get_update_page(p + 10);
-      }
-   } else if (strcmp(p, "bm/add_section") == 0) {
-      page = a_Bookmarks_get_add_section_page();
-   } else if (strcmp(p, "bm/add_url") == 0) {
-      page = a_Bookmarks_get_add_url_page();
-   }
-   
-   if (page) {
-      /* Inject the page into cache and display it */
-      DilloUrl *new_url = a_Url_new(url_str, NULL);
-      a_Cache_entry_inject(new_url, page, strlen(page),
-                           CA_GotHeader | CA_GotLength | CA_InternalUrl);
-      a_Cache_set_content_type(new_url, dStrdup("text/html"), "h");
-      a_Url_free(new_url);
-   }
 }
 
 /**
@@ -456,17 +416,11 @@ int a_Capi_open_url(DilloWeb *web, CA_Callback_t Call, void *CbData)
             }
                         if (reload) {
                a_Capi_conn_abort_by_url(web->url);
-               /* Handle bookmarks in-process, others via dpid */
-               if (strcmp(server, "bookmarks") == 0) {
-                  /* Handle bookmarks in-process */
-                  Capi_handle_bookmarks_request(web->url, web->bw);
-               } else {
-                  /* Send dpip command */
-                  _MSG("a_Capi_open_url, reload url='%s'", URL_STR(web->url));
-                  cmd = Capi_dpi_build_cmd(web, server);
-                  a_Capi_dpi_send_cmd(web->url, web->bw, cmd, server, 1);
-                  dFree(cmd);
-               }
+               /* Send dpip command */
+               _MSG("a_Capi_open_url, reload url='%s'", URL_STR(web->url));
+               cmd = Capi_dpi_build_cmd(web, server);
+               a_Capi_dpi_send_cmd(web->url, web->bw, cmd, server, 1);
+               dFree(cmd);
             }
             use_cache = 1;
          }
@@ -499,10 +453,11 @@ int a_Capi_open_url(DilloWeb *web, CA_Callback_t Call, void *CbData)
       } else if (!dStrAsciiCasecmp(scheme, "about") ||
                  !dStrAsciiCasecmp(scheme, "view-source") ||
                  !dStrAsciiCasecmp(scheme, "page-info") ||
+                 !dStrAsciiCasecmp(scheme, "bookmarks") ||
                  (!dStrAsciiCasecmp(scheme, "dpi") &&
                   strncmp(URL_PATH(web->url), "/vsource/", 9) == 0)) {
          /* internal request (legacy dpi:/vsource/: URLs included,
-          * handled in-process by proto_dev) */
+          * handled in-process by proto_dev/proto_bookmarks) */
          use_cache = 1;
 
       } else if (!dStrAsciiCasecmp(scheme, "file")) {

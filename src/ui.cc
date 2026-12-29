@@ -342,6 +342,17 @@ static void editmenu_cb(Fl_Widget *wid, void *)
 }
 
 /**
+ * Callback for the Bookmarks menu button.
+ */
+static void bookmarksmenu_btn_cb(Fl_Widget *wid, void *)
+{
+   int b = Fl::event_button();
+   if (b == FL_LEFT_MOUSE || b == FL_RIGHT_MOUSE) {
+      a_UIcmd_bookmarks_popup(a_UIcmd_get_bw_by_widget(wid), wid);
+   }
+}
+
+/**
  * Callback for the location's clear-button.
  */
 static void clear_cb(Fl_Widget *w, void *data)
@@ -662,6 +673,29 @@ void UI::make_editmenu_button()
    btn->clear_visible_focus();
 }
 
+/**
+ * Create the "Bookmarks" menu button (next to File and Edit).
+ */
+void UI::make_bookmarksmenu_button()
+{
+   CustButton *btn;
+   int w = 0, h = 0, padding;
+
+   BookmarksMenuButton = btn = new CustButton(p_xpos,0,bw,bh,"W");
+   btn->labeltype(FL_FREE_LABELTYPE);
+   btn->measure_label(w, h);
+   padding = w;
+   btn->copy_label(PanelSize == P_tiny ? "&B" : "&Bookmarks");
+   btn->measure_label(w,h);
+   h = (PanelSize == P_tiny) ? bh : lh;
+   btn->size(w+padding, h);
+   p_xpos += btn->w();
+   btn->box(FL_THIN_UP_BOX);
+   btn->callback(bookmarksmenu_btn_cb, this);
+   btn->set_tooltip("Bookmarks menu");
+   btn->clear_visible_focus();
+}
+
 
 /**
  * Create the control panel
@@ -703,6 +737,7 @@ void UI::make_panel(int ww)
        make_toolbar(ww,bh);
        make_filemenu_button();
        make_editmenu_button();
+       make_bookmarksmenu_button();
        make_location(ww);
        NavBar->resizable(LocationGroup);
        make_progress_bars(0,1);
@@ -718,6 +753,7 @@ void UI::make_panel(int ww)
         p_xpos = 0;
         make_filemenu_button();
         make_editmenu_button();
+        make_bookmarksmenu_button();
         make_location(ww);
         LocBar->resizable(LocationGroup);
        LocBar->end();

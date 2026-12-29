@@ -49,7 +49,7 @@
 #include "menu.hh"
 #include "dialog.hh"
 #include "xembed.hh"
-#include "bookmark.h"
+#include "proto_bookmarks.hh"
 #include "history.h"
 #include "msg.h"
 #include "settings.hh"
@@ -1518,7 +1518,7 @@ void a_UIcmd_save_link(BrowserWindow *bw, const DilloUrl *url, char *filename)
  */
 void a_UIcmd_book(void *vbw, int nt)
 {
-   DilloUrl *url = a_Url_new("dpi:/bm/", NULL);
+   DilloUrl *url = a_Url_new("bookmarks:", NULL);
 
    if (nt)
       a_UIcmd_open_url_nt((BrowserWindow*)vbw, url, 1);
@@ -1534,6 +1534,15 @@ void a_UIcmd_book(void *vbw, int nt)
 void a_UIcmd_add_bookmark(BrowserWindow *bw, const DilloUrl *url)
 {
    a_Bookmarks_add(bw, url);
+   a_UIcmd_set_msg(bw, "Bookmark added");
+}
+
+/*
+ * Pop up the bookmarks menu
+ */
+void a_UIcmd_bookmarks_popup(void *vbw, void *v_wid)
+{
+   a_Menu_bookmarks_popup((BrowserWindow*)vbw, v_wid);
 }
 
 

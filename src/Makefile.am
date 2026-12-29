@@ -123,10 +123,8 @@ vibedillo_SOURCES = \
 	form.hh \
 	table.cc \
 	table.hh \
-	bookmark.c \
-	bookmark.h \
-	bookmarks_store.c \
-	bookmarks_store.h \
+	proto_bookmarks.cc \
+	proto_bookmarks.hh \
 	dns.c \
 	dns.h \
 	gif.c \

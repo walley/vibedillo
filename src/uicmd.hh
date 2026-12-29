@@ -78,6 +78,7 @@ void a_UIcmd_file_popup(void *vbw, void *v_wid);
 /* Return the window-level menu bar widget for the UI's tab group */
 void *a_UIcmd_get_menubar(void *v_ui);
 void a_UIcmd_edit_popup(void *vbw, void *v_wid);
+void a_UIcmd_bookmarks_popup(void *vbw, void *v_wid);
 void a_UIcmd_print(void *vbw);
 void a_UIcmd_select_all(void *vbw);
 void a_UIcmd_copy_urlstr(BrowserWindow *bw, const char *urlstr, int destination);

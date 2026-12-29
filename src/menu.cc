@@ -24,6 +24,7 @@
 #include "actions.h"
 #include "uicmd.hh"
 #include "history.h"
+#include "nav.h"
 #include "html.hh"
 #include "ui.hh" // for (UI *)
 #include "keys.hh"
@@ -811,6 +812,48 @@ void a_Menu_edit_popup(BrowserWindow *bw, void *v_wid)
        (void*)"findprev",FL_MENU_DIVIDER,0,0,0,0},
       {"Settings", 0, editmenu_cb,
        (void*)"settings",0,0,0,0,0},
+      {0,0,0,0,0,0,0,0,0}
+   };
+
+   popup_bw = bw;
+   popup_x = wid->x();
+   popup_y = wid->y() + wid->h();
+   a_Url_free(popup_url);
+   popup_url = NULL;
+
+   a_Timeout_add(0.0, Menu_simple_popup_cb, (void*)pm);
+}
+
+/**
+ * Bookmarks menu callback.
+ */
+static void bookmarksmenu_cb(Fl_Widget*, void *data)
+{
+   if (strcmp((char*)data, "show") == 0) {
+      DilloUrl *url = a_Url_new("bookmarks:", NULL);
+      int focus = prefs.focus_new_tab ? 1 : 0;
+      if (Fl::event_state(FL_SHIFT)) focus = !focus;
+      a_UIcmd_open_url_nt(popup_bw, url, focus);
+      a_Url_free(url);
+   } else if (strcmp((char*)data, "add") == 0) {
+      const DilloUrl *url = a_History_get_url(NAV_TOP_UIDX(popup_bw));
+      if (url)
+         a_UIcmd_add_bookmark(popup_bw, url);
+   }
+}
+
+/**
+ * Bookmarks popup menu (construction & popup)
+ */
+void a_Menu_bookmarks_popup(BrowserWindow *bw, void *v_wid)
+{
+   Fl_Widget *wid = (Fl_Widget*)v_wid;
+
+   static Fl_Menu_Item pm[] = {
+      {"Show bookmarks", 0, bookmarksmenu_cb,
+       (void*)"show",0,0,0,0,0},
+      {"Bookmark this tab", 0, bookmarksmenu_cb,
+       (void*)"add",0,0,0,0,0},
       {0,0,0,0,0,0,0,0,0}
    };
 
