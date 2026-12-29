@@ -60,6 +60,7 @@ OOFFloatsMgr::Float::Float (OOFFloatsMgr *oofm, Widget *widget,
    yReq = yReal = size.width = size.ascent = size.descent = 0;
    xReal = XREAL_UNSET;
    dirty = true;
+   sizing = false;
    index = -1;
 
    // Sometimes a float with widget = NULL is created as a key; this
@@ -1512,10 +1513,26 @@ void OOFFloatsMgr::ensureFloatSize (Float *vloat)
    DBG_OBJ_ENTER ("resize.oofm", 0, "ensureFloatSize", "%p",
                   vloat->getWidget ());
 
-   if (vloat->dirty)  {
+   if (vloat->dirty && !vloat->sizing)  {
       DBG_OBJ_MSG ("resize.oofm", 1, "dirty: recalculation");
 
+      /* Guard against re-entrancy: a size request can call back into
+       * ensureFloatSize() for this same float (Textblock size requests
+       * query float coverage via hasFloatLeft()/hasFloatRight(), which
+       * reach Float::covers() -> ensureFloatSize()). Without the guard
+       * that recursed infinitely and overflowed the stack (SIGSEGV).
+       * Re-entrant calls answer from the current (possibly stale) size;
+       * the outer call finishes with the correct size.
+       *
+       * dirty is cleared AFTER sizeRequest(), as originally:
+       * markSizeChange() sets dirty during sizeRequest() (via getSize()),
+       * and wiping those marks here preserves the original semantics.
+       * Clearing before instead would leave the float dirty forever,
+       * re-sizing it on every subsequent query and causing an endless
+       * relayout loop (insanely long redraws, unresponsive window). */
+      vloat->sizing = true;
       vloat->getWidget()->sizeRequest (&vloat->size);
+      vloat->sizing = false;
       vloat->dirty = false;
       DBG_OBJ_SET_BOOL_O (vloat->getWidget (), "<Float>.dirty", vloat->dirty);
 

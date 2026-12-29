@@ -77,6 +77,8 @@ private:
       int sideSpanningIndex;
       core::Requisition size;
       bool dirty;
+      bool sizing; // true while this float's sizeRequest() is running;
+                   // guards ensureFloatSize() against re-entrancy
 
       Float (OOFFloatsMgr *oofm, core::Widget *widget,
              OOFAwareWidget *generatingBlock, int externalIndex);
