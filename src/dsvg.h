@@ -13,6 +13,21 @@ void *a_Svg_new(DilloImage *Image, DilloUrl *url, int version);
 void a_Svg_callback(int Op, CacheClient_t *Client);
 
 /*
+ * Preprocess SVG text for the renderer: fix tag/attribute names
+ * lowercased by the HTML parser and resolve currentColor against
+ * fg_color. Returns a newly allocated string (free with dFree).
+ */
+char *a_Svg_preprocess_text(const char *data, int len, uint32_t fg_color);
+
+/*
+ * Render already-preprocessed SVG text to an Imgbuf (RGBA).
+ * Returns NULL on failure. Caller must unref the returned buffer.
+ * width/height are set to the rasterized dimensions.
+ */
+void *a_Svg_render_text(const char *text, void *layout,
+                        int *out_width, int *out_height);
+
+/*
  * Rasterize an inline SVG string to an Imgbuf.
  * Returns NULL on failure. Caller must unref the returned buffer.
  * width/height are set to the rasterized dimensions.

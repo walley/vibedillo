@@ -1,5 +1,6 @@
 AM_CPPFLAGS= \
 	-I$(top_srcdir) \
+	-I$(top_srcdir)/lunasvg/include \
 	-DDILLO_SYSCONF='"$(sysconfdir)/"' \
 	-DDILLO_DOCDIR='"$(docdir)/"' \
 	-DCUR_WORKING_DIR='"@BASE_CUR_WORKING_DIR@/src"' \
@@ -20,6 +21,7 @@ vibedillo_LDADD = \
 	$(top_builddir)/dw/libDw-fltk.a \
 	$(top_builddir)/dw/libDw-core.a \
 	$(top_builddir)/lout/liblout.a \
+	$(top_builddir)/lunasvg/liblunasvg.a \
 	@LIBSSL_LDFLAGS@ @LIBSSL_LIBS@ \
 	@FLTK_LIBS@ \
 	@CAIRO_LIBS@ \
@@ -135,9 +137,7 @@ vibedillo_SOURCES = \
 	dpng.h \
 	webp.c \
 	dwebp.h \
-	svg.c \
-	nanosvg.h \
-	nanosvgrast.h \
+	svg.cc \
 	dsvg.h \
 	imgbuf.cc \
 	imgbuf.hh \

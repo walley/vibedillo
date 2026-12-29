@@ -21,6 +21,8 @@
 #include <stdlib.h>
 #include <stdio.h>      /* for sprintf */
 #include <errno.h>
+#include <string>
+#include <vector>
 
 #include "bw.h"         /* for BrowserWindow */
 #include "msg.h"
@@ -3961,13 +3963,13 @@ public:
 /*
  * <SVG> — inline SVG element.
  * Collect the raw SVG markup (opening tag + children + closing tag) into
- * the stash, then rasterize with nanosvg on close and display as image.
+ * the stash, then rasterize with lunasvg on close and display as image.
  */
 static void Html_tag_open_svg(DilloHtml *html, const char *tag, int tagsize)
 {
    const char *attrbuf;
    a_Html_stash_init(html);
-   /* Save the opening tag itself so nanosvg sees <svg ...> ... </svg> */
+   /* Save the opening tag itself so the SVG parser sees <svg ...> ... </svg> */
    dStr_append_l(html->Stash, tag, tagsize);
    dStr_append_c(html->Stash, '\n');
    S_TOP(html)->parse_mode = DILLO_HTML_PARSE_MODE_VERBATIM;
@@ -3977,6 +3979,230 @@ static void Html_tag_open_svg(DilloHtml *html, const char *tag, int tagsize)
       html->styleEngine->setNonCssHint(CSS_PROPERTY_WIDTH,
                                        CSS_TYPE_LENGTH_PERCENTAGE, l);
    }
+}
+
+
+/* ------------------------------------------------------------------------- *
+ * Inline SVG with external resources (<image href="http...">)
+ *
+ * lunasvg loads <image> resources only from data: URIs and local files,
+ * so external (http/https) images are loaded through the vibedillo cache
+ * asynchronously and substituted into the SVG text as data: URIs; the
+ * SVG is re-rendered as each resource arrives.
+ * ------------------------------------------------------------------------- */
+
+static char *svg_base64_encode (const unsigned char *data, int len)
+{
+   static const char tbl[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+   char *out = dNew (char, 4 * ((len + 2) / 3) + 1);
+   int i, o = 0;
+
+   for (i = 0; i < len; i += 3) {
+      unsigned v = data[i] << 16;
+      if (i + 1 < len) v |= data[i + 1] << 8;
+      if (i + 2 < len) v |= data[i + 2];
+      out[o++] = tbl[(v >> 18) & 63];
+      out[o++] = tbl[(v >> 12) & 63];
+      out[o++] = (i + 1 < len) ? tbl[(v >> 6) & 63] : '=';
+      out[o++] = (i + 2 < len) ? tbl[v & 63] : '=';
+   }
+   out[o] = '\0';
+   return out;
+}
+
+static const char *svg_sniff_mime (const unsigned char *data, int len)
+{
+   if (len >= 8 && !memcmp (data, "\x89PNG\r\n\x1a\n", 8))
+      return "image/png";
+   if (len >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF)
+      return "image/jpeg";
+   if (len >= 4 && !memcmp (data, "GIF8", 4))
+      return "image/gif";
+   if (len >= 12 && !memcmp (data, "RIFF", 4) && !memcmp (data + 8, "WEBP", 4))
+      return "image/webp";
+   return "application/octet-stream";
+}
+
+class HtmlSvgResourceImage;
+
+struct SvgResourceLoad {
+   HtmlSvgResourceImage *widget; /* NULL once the widget is destroyed */
+   std::string url;              /* original href, for substitution */
+   std::string accum;            /* raw response bytes */
+};
+
+class HtmlSvgResourceImage : public dw::Image
+{
+private:
+   std::string svgText;                  /* preprocessed SVG template */
+   std::vector<SvgResourceLoad *> loads; /* pending resource loads */
+   int lastW, lastH;
+
+   void render ()
+   {
+      int w = 0, h = 0;
+      void *imgbuf = a_Svg_render_text (svgText.c_str (), layout, &w, &h);
+      if (imgbuf && w > 0 && h > 0) {
+         if (w != lastW || h != lastH) {
+            /* Intrinsic size changed (it may depend on a resource):
+             * setBuffer() updates the layout requisition. */
+            setBuffer ((dw::core::Imgbuf *)imgbuf, true);
+            lastW = w;
+            lastH = h;
+         } else {
+            replaceBuffer ((dw::core::Imgbuf *)imgbuf);
+         }
+         queueDraw ();
+      }
+      if (imgbuf)
+         a_Imgbuf_unref (imgbuf);
+   }
+
+   void forgetLoad (SvgResourceLoad *load)
+   {
+      for (std::vector<SvgResourceLoad *>::iterator it = loads.begin ();
+           it != loads.end (); ++it) {
+         if (*it == load) {
+            loads.erase (it);
+            break;
+         }
+      }
+   }
+
+public:
+   HtmlSvgResourceImage (const char *alt, const std::string &text,
+                         int w, int h)
+      : dw::Image (alt, false), svgText (text), lastW (w), lastH (h)
+   { }
+
+   ~HtmlSvgResourceImage ()
+   {
+      /* Detach pending loads so their callbacks become no-ops. */
+      for (size_t i = 0; i < loads.size (); i++)
+         loads[i]->widget = NULL;
+   }
+
+   void addLoad (SvgResourceLoad *load)
+   {
+      loads.push_back (load);
+      load->widget = this;
+   }
+
+   void resourceArrived (SvgResourceLoad *load, const char *dataURI)
+   {
+      std::string::size_type pos = 0;
+      size_t uriLen = strlen (dataURI);
+
+      /* Substitute the original URL with the data: URI and re-render. */
+      while ((pos = svgText.find (load->url, pos)) != std::string::npos) {
+         svgText.replace (pos, load->url.length (), dataURI);
+         pos += uriLen;
+      }
+      forgetLoad (load);
+      render ();
+   }
+
+   void loadAborted (SvgResourceLoad *load)
+   {
+      forgetLoad (load);
+   }
+};
+
+static void svg_resource_callback (int Op, CacheClient_t *Client)
+{
+   SvgResourceLoad *load = (SvgResourceLoad *)Client->CbData;
+
+   if (Op == CA_Send) {
+      /* The cache hands over the whole buffer received so far on every
+       * CA_Send (Client->BufSize = entry data length), so assign rather
+       * than append. */
+      load->accum.assign ((const char *)Client->Buf, Client->BufSize);
+   } else if (Op == CA_Close) {
+      if (load->widget) {
+         const char *mime = svg_sniff_mime (
+            (const unsigned char *)load->accum.data (), load->accum.size ());
+         char *b64 = svg_base64_encode (
+            (const unsigned char *)load->accum.data (), load->accum.size ());
+         std::string dataURI = std::string ("data:") + mime + ";base64," + b64;
+         dFree (b64);
+         _MSG ("svg_resource_callback: %s arrived (%d bytes)\n",
+               load->url.c_str (), (int)load->accum.size ());
+         load->widget->resourceArrived (load, dataURI.c_str ());
+      }
+      delete load;
+   } else if (Op == CA_Abort) {
+      if (load->widget)
+         load->widget->loadAborted (load);
+      delete load;
+   }
+}
+
+/* Collect the hrefs of <image> elements that point outside the document
+ * (http/https); data: URIs and fragment references need no loading. */
+static void svg_find_external_images (const std::string &text,
+                                      std::vector<std::string> &urls)
+{
+   std::string::size_type pos = 0;
+
+   while ((pos = text.find ("<image", pos)) != std::string::npos) {
+      std::string::size_type tagEnd = text.find ('>', pos);
+      if (tagEnd == std::string::npos)
+         break;
+      std::string tag = text.substr (pos, tagEnd - pos);
+      const char *keys[] = { "xlink:href=", "href=" };
+      for (int k = 0; k < 2; k++) {
+         std::string::size_type h = tag.find (keys[k]);
+         if (h == std::string::npos)
+            continue;
+         h += strlen (keys[k]);
+         if (h >= tag.size ())
+            continue;
+         char q = tag[h];
+         if (q != '"' && q != '\'')
+            continue;
+         std::string::size_type e = tag.find (q, h + 1);
+         if (e == std::string::npos)
+            continue;
+         std::string val = tag.substr (h + 1, e - h - 1);
+         if (val.compare (0, 7, "http://") == 0 ||
+             val.compare (0, 8, "https://") == 0)
+            urls.push_back (val);
+         break;
+      }
+      pos = tagEnd + 1;
+   }
+}
+
+static void svg_start_resource_load (DilloHtml *html,
+                                     HtmlSvgResourceImage *widget,
+                                     const std::string &urlStr)
+{
+   DilloUrl *url = a_Url_new (urlStr.c_str (), URL_STR (html->page_url));
+   SvgResourceLoad *load;
+   DilloWeb *Web;
+   int ClientKey;
+
+   if (!url) {
+      MSG_WARN ("svg_start_resource_load: bad URL '%s'\n", urlStr.c_str ());
+      return;
+   }
+   load = new SvgResourceLoad;
+   load->widget = NULL;
+   load->url = urlStr;
+
+   Web = a_Web_new (html->bw, url, html->page_url);
+   Web->flags |= WEB_Image;
+   ClientKey = a_Capi_open_url (Web, svg_resource_callback, load);
+   if (ClientKey) {
+      widget->addLoad (load);
+      a_Bw_add_client (html->bw, ClientKey, 0);
+      a_Bw_add_url (html->bw, url);
+      _MSG ("svg_start_resource_load: loading '%s'\n", urlStr.c_str ());
+   } else {
+      delete load;
+   }
+   a_Url_free (url);
 }
 
 static void Html_tag_close_svg(DilloHtml *html)
@@ -4006,12 +4232,28 @@ static void Html_tag_close_svg(DilloHtml *html)
    _MSG("Html_tag_close_svg: currentColor fg=0x%06x\n", fg_color);
 
    int w = 0, h = 0;
-   void *imgbuf = a_Svg_rasterize_inline(html->dw->getLayout(),
-                                         html->Stash->str, html->Stash->len,
-                                         &w, &h, fg_color);
+   char *svgText = a_Svg_preprocess_text (html->Stash->str,
+                                          html->Stash->len, fg_color);
+   std::vector<std::string> extUrls;
+   void *imgbuf;
+   size_t i;
+
+   svg_find_external_images (svgText, extUrls);
+   _MSG ("Html_tag_close_svg: %d external image resources\n",
+         (int)extUrls.size ());
+
+   imgbuf = a_Svg_render_text (svgText, html->dw->getLayout (), &w, &h);
    if (imgbuf && w > 0 && h > 0) {
       dw::Image *dwi;
-      if (strstr (html->Stash->str, "currentColor"))
+      HtmlSvgResourceImage *rimg = NULL;
+
+      if (!extUrls.empty ()) {
+         /* lunasvg cannot fetch http(s) resources itself; they are
+          * loaded through the cache and substituted as data: URIs
+          * as they arrive (see HtmlSvgResourceImage). */
+         rimg = new HtmlSvgResourceImage ("[SVG]", svgText, w, h);
+         dwi = rimg;
+      } else if (strstr (html->Stash->str, "currentColor"))
          /* Keep the source and follow the context color (see
           * HtmlSvgImage), so the icon reverses on :hover. */
          dwi = new HtmlSvgImage ("[SVG]", html->Stash->str,
@@ -4021,10 +4263,14 @@ static void Html_tag_close_svg(DilloHtml *html)
       a_Html_set_widget_label (html, dwi);
       dwi->setBuffer((dw::core::Imgbuf*)imgbuf, true);
       Html_add_inline_widget(html, dwi);
+      if (rimg)
+         for (i = 0; i < extUrls.size (); i++)
+            svg_start_resource_load (html, rimg, extUrls[i]);
    } else {
       /* Fallback: show the text content inside <svg> */
       HT2TB(html)->addParbreak(0, html->style());
    }
+   dFree (svgText);
    if (imgbuf)
       a_Imgbuf_unref(imgbuf);
 #else

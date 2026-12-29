@@ -910,6 +910,7 @@ AC_CONFIG_FILES([
     doc/Makefile
     dw/Makefile
     lout/Makefile
+    lunasvg/Makefile
     src/Makefile
     src/IO/Makefile
     test/Makefile
