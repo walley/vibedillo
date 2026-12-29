@@ -42,7 +42,6 @@
 #include "uicmd.hh"
 
 #include "prefs.h"
-#include "prefsparser.hh"
 #include "settings.hh"
 #include "keys.hh"
 #include "bw.h"
@@ -110,7 +109,9 @@ static int queryDesktopPortalColorScheme() {
 static volatile sig_atomic_t sig_reload = 0;
 static volatile sig_atomic_t sig_exit = 0;
 static volatile sig_atomic_t sig_screenshot = 0;
-extern int vibedillo_debug_enabled;
+/* Defined here (was in prefs.c); declared extern in msg.h for the
+ * DBG()/DBG_VERBOSE() macros. Set from VIBEDILLO_DEBUG at startup. */
+int vibedillo_debug_enabled = 0;
 
 /**
  * Command line options structure
@@ -527,7 +528,7 @@ int main(int argc, char **argv)
    dFree(opt_argv);
 
    // set the default values for the preferences
-   a_Prefs_init();
+   Settings::init();
 
    // create ~/.dillo if not present
    Paths::init();
@@ -535,13 +536,7 @@ int main(int argc, char **argv)
    // initialize default key bindings
    Keys::init();
 
-   // parse dillorc
-   if ((fp = Paths::getPrefsFP(PATHS_RC_PREFS))) {
-      PrefsParser::parse(fp);
-   }
-   // unified settings handler (coexists with legacy prefs until removal:
-   // both load the same vibedillorc into identical stores)
-   Settings::init();
+   // parse vibedillorc into the settings store
    Settings::load();
    // parse keysrc
    if ((fp = Paths::getPrefsFP(PATHS_RC_KEYS))) {
@@ -718,7 +713,6 @@ int main(int argc, char **argv)
    a_Tls_freeall();
    a_Dns_freeall();
    a_History_freeall();
-   a_Prefs_freeall();
    Settings::freeAll();
    Keys::free();
    Paths::free();

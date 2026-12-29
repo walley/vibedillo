@@ -24,27 +24,27 @@
  * of a setting go through this class. It is declared in this public
  * header so the rest of the project can use it via #include "settings.hh".
  *
- * For now this coexists with the legacy handlers (the global `prefs`
- * plus a_Prefs_init()/PrefsParser::parse()); both hold identical data
- * (same DilloPrefs layout, same defaults, same rc syntax) until the old
- * one is removed.
+ * The store itself is the global `prefs` (DilloPrefs, declared in
+ * prefs.h with C linkage so C sources can use it directly); the
+ * `data` member below aliases that same storage for C++ code.
+ * settings.cc defines both.
  */
 class Settings {
 public:
-   /** The settings store; identical layout to the legacy global `prefs`. */
-   static DilloPrefs data;
+   /** Alias of the global `prefs` store (same storage, C++ access). */
+   static DilloPrefs &data;
 
    /** Optional override of the rc file name/path (used by tests only;
     *  NULL = the default ~/.config/vibedillo/vibedillorc). */
    static const char *rcFileOverride;
 
    /* --- lifecycle ------------------------------------------------- */
-   /** Set all defaults (mirrors a_Prefs_init, operates on data). */
+   /** Set all defaults (operates on the store). */
    static void init(void);
    /** Fill an arbitrary DilloPrefs with the defaults (allocates the
     *  owned strings/urls/lists; release with freePrefs). */
    static void initDefaults(DilloPrefs *p);
-   /** Release all owned strings/urls/lists (mirrors a_Prefs_freeall). */
+   /** Release all owned strings/urls/lists of the store. */
    static void freeAll(void);
    /** Release the owned strings/urls/lists of an arbitrary DilloPrefs
     *  previously filled with initDefaults(). */
@@ -55,8 +55,7 @@ public:
    /** Like load(), but from an explicit file path (mainly for tests;
     *  never touches the user's real config unless path says so). */
    static bool loadFrom(const char *path);
-   /** Parse an open rc file into data; closes fp (mirrors
-    *  PrefsParser::parse). */
+   /** Parse an open rc file into the store; closes fp. */
    static void parse(FILE *fp);
 
    /* --- access ---------------------------------------------------- */

@@ -16,9 +16,10 @@
  * Settings — holds all settings and configuration; loading, parsing and
  * access/changes are handled here.
  *
- * This mirrors the legacy handlers (prefs.c / prefsparser.cc) field by
- * field so that, while both exist, they hold identical data. The old
- * handlers are to be removed later; use this file preferably when get/set settings
+ * This file now exclusively owns the settings store (the global `prefs`,
+ * aliased as Settings::data): the legacy handlers prefs.c/prefsparser.cc
+ * were removed after this file was verified to mirror them field by
+ * field (defaults, rc keyword table, parser, persistence).
  */
 
 #include <sys/types.h>
@@ -60,141 +61,146 @@
 /*-----------------------------------------------------------------------------
  * Global Data
  *---------------------------------------------------------------------------*/
-DilloPrefs Settings::data;
+/* The single settings store. prefs.h declares it with C linkage so C
+ * sources keep using `prefs` directly; Settings::data (settings.hh)
+ * aliases the same storage for C++ code. Defined here since prefs.c
+ * was removed. */
+DilloPrefs prefs;
+DilloPrefs &Settings::data = ::prefs;
 const char *Settings::rcFileOverride = 0;
 
 typedef struct {
    const char *name;
-   void *pref;             /* pointer to the field inside Settings::data */
+   void *pref;             /* pointer to the field inside prefs */
    int type;               /* SettingsType */
    int count;
 } SymNode_t;
 
 /* Symbol table, sorted alphabetically (same names/types as the legacy
- * PrefsParser table, but pointing into Settings::data). */
+ * rc keyword table, pointing into the prefs store). */
 static SymNode_t symbols[] = {
-   { "allow_white_bg", &Settings::data.allow_white_bg, SETTINGS_BOOL, 0 },
-   { "white_bg_replacement", &Settings::data.white_bg_replacement,
+   { "allow_white_bg", &prefs.allow_white_bg, SETTINGS_BOOL, 0 },
+   { "white_bg_replacement", &prefs.white_bg_replacement,
      SETTINGS_COLOR, 0 },
-   { "bg_color", &Settings::data.bg_color, SETTINGS_COLOR, 0 },
-   { "buffered_drawing", &Settings::data.buffered_drawing, SETTINGS_INT32, 0 },
-   { "contrast_visited_color", &Settings::data.contrast_visited_color,
+   { "bg_color", &prefs.bg_color, SETTINGS_COLOR, 0 },
+   { "buffered_drawing", &prefs.buffered_drawing, SETTINGS_INT32, 0 },
+   { "contrast_visited_color", &prefs.contrast_visited_color,
      SETTINGS_BOOL, 0 },
-   { "enterpress_forces_submit", &Settings::data.enterpress_forces_submit,
+   { "enterpress_forces_submit", &prefs.enterpress_forces_submit,
      SETTINGS_BOOL, 0 },
-   { "focus_new_tab", &Settings::data.focus_new_tab, SETTINGS_BOOL, 0 },
-   { "font_cursive", &Settings::data.font_cursive, SETTINGS_STRING, 0 },
-   { "font_factor", &Settings::data.font_factor, SETTINGS_DOUBLE, 0 },
-   { "font_fantasy", &Settings::data.font_fantasy, SETTINGS_STRING, 0 },
-   { "font_max_size", &Settings::data.font_max_size, SETTINGS_INT32, 0 },
-   { "font_min_size", &Settings::data.font_min_size, SETTINGS_INT32, 0 },
-   { "font_monospace", &Settings::data.font_monospace, SETTINGS_STRING, 0 },
-   { "font_sans_serif", &Settings::data.font_sans_serif, SETTINGS_STRING, 0 },
-   { "font_serif", &Settings::data.font_serif, SETTINGS_STRING, 0 },
-   { "fullwindow_start", &Settings::data.fullwindow_start, SETTINGS_BOOL, 0 },
+   { "focus_new_tab", &prefs.focus_new_tab, SETTINGS_BOOL, 0 },
+   { "font_cursive", &prefs.font_cursive, SETTINGS_STRING, 0 },
+   { "font_factor", &prefs.font_factor, SETTINGS_DOUBLE, 0 },
+   { "font_fantasy", &prefs.font_fantasy, SETTINGS_STRING, 0 },
+   { "font_max_size", &prefs.font_max_size, SETTINGS_INT32, 0 },
+   { "font_min_size", &prefs.font_min_size, SETTINGS_INT32, 0 },
+   { "font_monospace", &prefs.font_monospace, SETTINGS_STRING, 0 },
+   { "font_sans_serif", &prefs.font_sans_serif, SETTINGS_STRING, 0 },
+   { "font_serif", &prefs.font_serif, SETTINGS_STRING, 0 },
+   { "fullwindow_start", &prefs.fullwindow_start, SETTINGS_BOOL, 0 },
    { "geometry", NULL, SETTINGS_GEOMETRY, 0 },
-   { "home", &Settings::data.home, SETTINGS_URL, 0 },
-   { "new_tab_page", &Settings::data.new_tab_page, SETTINGS_URL, 0 },
-   { "http_language", &Settings::data.http_language, SETTINGS_STRING, 0 },
-   { "http_max_conns", &Settings::data.http_max_conns, SETTINGS_INT32, 0 },
-   { "http_persistent_conns", &Settings::data.http_persistent_conns,
+   { "home", &prefs.home, SETTINGS_URL, 0 },
+   { "new_tab_page", &prefs.new_tab_page, SETTINGS_URL, 0 },
+   { "http_language", &prefs.http_language, SETTINGS_STRING, 0 },
+   { "http_max_conns", &prefs.http_max_conns, SETTINGS_INT32, 0 },
+   { "http_persistent_conns", &prefs.http_persistent_conns,
      SETTINGS_BOOL, 0 },
-   { "http_proxy", &Settings::data.http_proxy, SETTINGS_URL, 0 },
-   { "http_proxyuser", &Settings::data.http_proxyuser, SETTINGS_STRING, 0 },
-   { "http_referer", &Settings::data.http_referer, SETTINGS_STRING, 0 },
+   { "http_proxy", &prefs.http_proxy, SETTINGS_URL, 0 },
+   { "http_proxyuser", &prefs.http_proxyuser, SETTINGS_STRING, 0 },
+   { "http_referer", &prefs.http_referer, SETTINGS_STRING, 0 },
    { "http_strict_transport_security",
-     &Settings::data.http_strict_transport_security, SETTINGS_BOOL, 0 },
-   { "http_force_https", &Settings::data.http_force_https, SETTINGS_BOOL, 0 },
-   { "http_user_agent", &Settings::data.http_user_agent, SETTINGS_STRING, 0 },
-   { "https_first", &Settings::data.https_first, SETTINGS_BOOL, 0 },
-   { "limit_text_width", &Settings::data.limit_text_width, SETTINGS_BOOL, 0 },
-   { "adjust_min_width", &Settings::data.adjust_min_width, SETTINGS_BOOL, 0 },
-   { "adjust_table_min_width", &Settings::data.adjust_table_min_width,
+     &prefs.http_strict_transport_security, SETTINGS_BOOL, 0 },
+   { "http_force_https", &prefs.http_force_https, SETTINGS_BOOL, 0 },
+   { "http_user_agent", &prefs.http_user_agent, SETTINGS_STRING, 0 },
+   { "https_first", &prefs.https_first, SETTINGS_BOOL, 0 },
+   { "limit_text_width", &prefs.limit_text_width, SETTINGS_BOOL, 0 },
+   { "adjust_min_width", &prefs.adjust_min_width, SETTINGS_BOOL, 0 },
+   { "adjust_table_min_width", &prefs.adjust_table_min_width,
      SETTINGS_BOOL, 0 },
-   { "load_images", &Settings::data.load_images, SETTINGS_BOOL, 0 },
-   { "mark_unloaded_images", &Settings::data.mark_unloaded_images,
+   { "load_images", &prefs.load_images, SETTINGS_BOOL, 0 },
+   { "mark_unloaded_images", &prefs.mark_unloaded_images,
      SETTINGS_BOOL, 0 },
-   { "ignore_image_formats", &Settings::data.ignore_image_formats,
+   { "ignore_image_formats", &prefs.ignore_image_formats,
      SETTINGS_STRING, 0 },
-   { "load_background_images", &Settings::data.load_background_images,
+   { "load_background_images", &prefs.load_background_images,
      SETTINGS_BOOL, 0 },
-   { "load_stylesheets", &Settings::data.load_stylesheets, SETTINGS_BOOL, 0 },
-   { "middle_click_drags_page", &Settings::data.middle_click_drags_page,
+   { "load_stylesheets", &prefs.load_stylesheets, SETTINGS_BOOL, 0 },
+   { "middle_click_drags_page", &prefs.middle_click_drags_page,
      SETTINGS_BOOL, 0 },
    { "middle_click_opens_new_tab",
-     &Settings::data.middle_click_opens_new_tab, SETTINGS_BOOL, 0 },
-   { "right_click_closes_tab", &Settings::data.right_click_closes_tab,
+     &prefs.middle_click_opens_new_tab, SETTINGS_BOOL, 0 },
+   { "right_click_closes_tab", &prefs.right_click_closes_tab,
      SETTINGS_BOOL, 0 },
-   { "scroll_switches_tabs", &Settings::data.scroll_switches_tabs,
+   { "scroll_switches_tabs", &prefs.scroll_switches_tabs,
      SETTINGS_BOOL, 0 },
    { "scroll_switches_tabs_reverse",
-     &Settings::data.scroll_switches_tabs_reverse, SETTINGS_BOOL, 0 },
-   { "no_proxy", &Settings::data.no_proxy, SETTINGS_STRING, 0 },
-   { "panel_size", &Settings::data.panel_size, SETTINGS_PANEL_SIZE, 0 },
-   { "parse_embedded_css", &Settings::data.parse_embedded_css,
+     &prefs.scroll_switches_tabs_reverse, SETTINGS_BOOL, 0 },
+   { "no_proxy", &prefs.no_proxy, SETTINGS_STRING, 0 },
+   { "panel_size", &prefs.panel_size, SETTINGS_PANEL_SIZE, 0 },
+   { "parse_embedded_css", &prefs.parse_embedded_css,
      SETTINGS_BOOL, 0 },
-   { "save_dir", &Settings::data.save_dir, SETTINGS_STRING, 0 },
-   { "scroll_step", &Settings::data.scroll_step, SETTINGS_INT32, 0 },
-   { "scroll_page_overlap", &Settings::data.scroll_page_overlap,
+   { "save_dir", &prefs.save_dir, SETTINGS_STRING, 0 },
+   { "scroll_step", &prefs.scroll_step, SETTINGS_INT32, 0 },
+   { "scroll_page_overlap", &prefs.scroll_page_overlap,
      SETTINGS_INT32, 0 },
-   { "scrollbar_on_left", &Settings::data.scrollbar_on_left, SETTINGS_BOOL, 0 },
-   { "scrollbar_page_mode", &Settings::data.scrollbar_page_mode,
+   { "scrollbar_on_left", &prefs.scrollbar_on_left, SETTINGS_BOOL, 0 },
+   { "scrollbar_page_mode", &prefs.scrollbar_page_mode,
      SETTINGS_BOOL, 0 },
-   { "search_url", &Settings::data.search_urls, SETTINGS_STRINGS, 0 },
-   { "show_back", &Settings::data.show_back, SETTINGS_BOOL, 0 },
-   { "show_bookmarks", &Settings::data.show_bookmarks, SETTINGS_BOOL, 0 },
-   { "show_clear_url", &Settings::data.show_clear_url, SETTINGS_BOOL, 0 },
-   { "show_extra_warnings", &Settings::data.show_extra_warnings,
+   { "search_url", &prefs.search_urls, SETTINGS_STRINGS, 0 },
+   { "show_back", &prefs.show_back, SETTINGS_BOOL, 0 },
+   { "show_bookmarks", &prefs.show_bookmarks, SETTINGS_BOOL, 0 },
+   { "show_clear_url", &prefs.show_clear_url, SETTINGS_BOOL, 0 },
+   { "show_extra_warnings", &prefs.show_extra_warnings,
      SETTINGS_BOOL, 0 },
-   { "show_filemenu", &Settings::data.show_filemenu, SETTINGS_BOOL, 0 },
-   { "show_forw", &Settings::data.show_forw, SETTINGS_BOOL, 0 },
-   { "show_help", &Settings::data.show_help, SETTINGS_BOOL, 0 },
-   { "show_home", &Settings::data.show_home, SETTINGS_BOOL, 0 },
-   { "show_msg", &Settings::data.show_msg, SETTINGS_BOOL, 0 },
-   { "show_progress_box", &Settings::data.show_progress_box, SETTINGS_BOOL, 0 },
-   { "show_quit_dialog", &Settings::data.show_quit_dialog, SETTINGS_BOOL, 0 },
-   { "show_reload", &Settings::data.show_reload, SETTINGS_BOOL, 0 },
-   { "show_save", &Settings::data.show_save, SETTINGS_BOOL, 0 },
-   { "show_url", &Settings::data.show_url, SETTINGS_BOOL, 0 },
-   { "show_search", &Settings::data.show_search, SETTINGS_BOOL, 0 },
-   { "show_stop", &Settings::data.show_stop, SETTINGS_BOOL, 0 },
-   { "show_tools", &Settings::data.show_tools, SETTINGS_BOOL, 0 },
-   { "show_tooltip", &Settings::data.show_tooltip, SETTINGS_BOOL, 0 },
-   { "show_ui_tooltip", &Settings::data.show_ui_tooltip, SETTINGS_BOOL, 0 },
-   { "trace_http", &Settings::data.trace_http, SETTINGS_BOOL, 0 },
-   { "small_icons", &Settings::data.small_icons, SETTINGS_BOOL, 0 },
-   { "start_page", &Settings::data.start_page, SETTINGS_URL, 0 },
-   { "theme", &Settings::data.theme, SETTINGS_STRING, 0 },
-   { "color_scheme", &Settings::data.color_scheme, SETTINGS_STRING, 0 },
+   { "show_filemenu", &prefs.show_filemenu, SETTINGS_BOOL, 0 },
+   { "show_forw", &prefs.show_forw, SETTINGS_BOOL, 0 },
+   { "show_help", &prefs.show_help, SETTINGS_BOOL, 0 },
+   { "show_home", &prefs.show_home, SETTINGS_BOOL, 0 },
+   { "show_msg", &prefs.show_msg, SETTINGS_BOOL, 0 },
+   { "show_progress_box", &prefs.show_progress_box, SETTINGS_BOOL, 0 },
+   { "show_quit_dialog", &prefs.show_quit_dialog, SETTINGS_BOOL, 0 },
+   { "show_reload", &prefs.show_reload, SETTINGS_BOOL, 0 },
+   { "show_save", &prefs.show_save, SETTINGS_BOOL, 0 },
+   { "show_url", &prefs.show_url, SETTINGS_BOOL, 0 },
+   { "show_search", &prefs.show_search, SETTINGS_BOOL, 0 },
+   { "show_stop", &prefs.show_stop, SETTINGS_BOOL, 0 },
+   { "show_tools", &prefs.show_tools, SETTINGS_BOOL, 0 },
+   { "show_tooltip", &prefs.show_tooltip, SETTINGS_BOOL, 0 },
+   { "show_ui_tooltip", &prefs.show_ui_tooltip, SETTINGS_BOOL, 0 },
+   { "trace_http", &prefs.trace_http, SETTINGS_BOOL, 0 },
+   { "small_icons", &prefs.small_icons, SETTINGS_BOOL, 0 },
+   { "start_page", &prefs.start_page, SETTINGS_URL, 0 },
+   { "theme", &prefs.theme, SETTINGS_STRING, 0 },
+   { "color_scheme", &prefs.color_scheme, SETTINGS_STRING, 0 },
    { "ui_button_highlight_color",
-     &Settings::data.ui_button_highlight_color, SETTINGS_COLOR, 0 },
-   { "ui_fg_color", &Settings::data.ui_fg_color, SETTINGS_COLOR, 0 },
-   { "ui_main_bg_color", &Settings::data.ui_main_bg_color, SETTINGS_COLOR, 0 },
-   { "ui_selection_color", &Settings::data.ui_selection_color,
+     &prefs.ui_button_highlight_color, SETTINGS_COLOR, 0 },
+   { "ui_fg_color", &prefs.ui_fg_color, SETTINGS_COLOR, 0 },
+   { "ui_main_bg_color", &prefs.ui_main_bg_color, SETTINGS_COLOR, 0 },
+   { "ui_selection_color", &prefs.ui_selection_color,
      SETTINGS_COLOR, 0 },
-   { "ui_tab_active_bg_color", &Settings::data.ui_tab_active_bg_color,
+   { "ui_tab_active_bg_color", &prefs.ui_tab_active_bg_color,
      SETTINGS_COLOR, 0 },
-   { "ui_tab_bg_color", &Settings::data.ui_tab_bg_color, SETTINGS_COLOR, 0 },
-   { "ui_tab_active_fg_color", &Settings::data.ui_tab_active_fg_color,
+   { "ui_tab_bg_color", &prefs.ui_tab_bg_color, SETTINGS_COLOR, 0 },
+   { "ui_tab_active_fg_color", &prefs.ui_tab_active_fg_color,
      SETTINGS_COLOR, 0 },
-   { "ui_tab_fg_color", &Settings::data.ui_tab_fg_color, SETTINGS_COLOR, 0 },
-   { "ui_tab_height", &Settings::data.ui_tab_height, SETTINGS_INT32, 0 },
-   { "ui_text_bg_color", &Settings::data.ui_text_bg_color, SETTINGS_COLOR, 0 },
-   { "penalty_hyphen", &Settings::data.penalty_hyphen,
+   { "ui_tab_fg_color", &prefs.ui_tab_fg_color, SETTINGS_COLOR, 0 },
+   { "ui_tab_height", &prefs.ui_tab_height, SETTINGS_INT32, 0 },
+   { "ui_text_bg_color", &prefs.ui_text_bg_color, SETTINGS_COLOR, 0 },
+   { "penalty_hyphen", &prefs.penalty_hyphen,
      SETTINGS_FRACTION_100, 0 },
-   { "penalty_hyphen_2", &Settings::data.penalty_hyphen_2,
+   { "penalty_hyphen_2", &prefs.penalty_hyphen_2,
      SETTINGS_FRACTION_100, 0 },
-   { "penalty_em_dash_left", &Settings::data.penalty_em_dash_left,
+   { "penalty_em_dash_left", &prefs.penalty_em_dash_left,
      SETTINGS_FRACTION_100, 0 },
-   { "penalty_em_dash_right", &Settings::data.penalty_em_dash_right,
+   { "penalty_em_dash_right", &prefs.penalty_em_dash_right,
      SETTINGS_FRACTION_100, 0 },
-   { "penalty_em_dash_right_2", &Settings::data.penalty_em_dash_right_2,
+   { "penalty_em_dash_right_2", &prefs.penalty_em_dash_right_2,
      SETTINGS_FRACTION_100, 0 },
-   { "stretchability_factor", &Settings::data.stretchability_factor,
+   { "stretchability_factor", &prefs.stretchability_factor,
      SETTINGS_FRACTION_100, 0 },
-   { "link_action", &Settings::data.link_actions, SETTINGS_STRINGS, 0 },
-   { "page_action", &Settings::data.page_actions, SETTINGS_STRINGS, 0 },
-   { "zoom_factor", &Settings::data.zoom_factor, SETTINGS_DOUBLE, 0 }
+   { "link_action", &prefs.link_actions, SETTINGS_STRINGS, 0 },
+   { "page_action", &prefs.page_actions, SETTINGS_STRINGS, 0 },
+   { "zoom_factor", &prefs.zoom_factor, SETTINGS_DOUBLE, 0 }
 };
 
 static const int n_symbols = sizeof(symbols) / sizeof(symbols[0]);
@@ -208,7 +214,7 @@ static SymNode_t *findSymbol(const char *name)
 }
 
 /**
- * Apply one name/value pair to Settings::data. Never aborts on bad
+ * Apply one name/value pair to prefs. Never aborts on bad
  * input; unknown names and bad values produce a warning.
  */
 static int applyOption(const char *name, char *value)
@@ -234,7 +240,7 @@ static int applyOption(const char *name, char *value)
    case SETTINGS_STRING:
       dFree(*(char **)node->pref);
       /* expand template keywords (e.g. {version} in http_user_agent) */
-      if (node->pref == &Settings::data.http_user_agent)
+      if (node->pref == &prefs.http_user_agent)
          *(char **)node->pref = Settings::expandTemplate(value);
       else
          *(char **)node->pref = dStrdup(value);
@@ -275,16 +281,16 @@ static int applyOption(const char *name, char *value)
       break;
    }
    case SETTINGS_GEOMETRY:
-      a_Misc_parse_geometry(value, &Settings::data.xpos, &Settings::data.ypos,
-                            &Settings::data.width, &Settings::data.height);
+      a_Misc_parse_geometry(value, &prefs.xpos, &prefs.ypos,
+                            &prefs.width, &prefs.height);
       break;
    case SETTINGS_PANEL_SIZE:
       if (!dStrAsciiCasecmp(value, "tiny"))
-         Settings::data.panel_size = P_tiny;
+         prefs.panel_size = P_tiny;
       else if (!dStrAsciiCasecmp(value, "small"))
-         Settings::data.panel_size = P_small;
+         prefs.panel_size = P_small;
       else /* default to "medium" */
-         Settings::data.panel_size = P_medium;
+         prefs.panel_size = P_medium;
       break;
    default:
       _MSG_WARN("Settings: {%s} IS recognized but not handled!\n", name);
@@ -300,7 +306,7 @@ static int applyOption(const char *name, char *value)
  *---------------------------------------------------------------------------*/
 
 /**
- * Sets the default settings (mirror of a_Prefs_init, on Settings::data).
+ * Sets the default settings on the store.
  */
 void Settings::init(void)
 {
@@ -460,7 +466,7 @@ bool Settings::loadFrom(const char *path)
 
 /**
  * Parses an rc file into data and sets the values (mirror of
- * PrefsParser::parse). Closes fp.
+ * Parses an rc file into the store. Closes fp.
  */
 void Settings::parse(FILE *fp)
 {
@@ -500,7 +506,7 @@ void Settings::parse(FILE *fp)
 }
 
 /**
- * memory-deallocation (mirror of a_Prefs_freeall, on Settings::data).
+ * memory-deallocation of the store. Call at exit time.
  * Call at exit time.
  */
 void Settings::freeAll(void)
@@ -510,7 +516,7 @@ void Settings::freeAll(void)
 }
 
 /**
- * Releases the owned strings/urls/lists of *p (mirror of a_Prefs_freeall).
+ * Releases the owned strings/urls/lists of *p.
  */
 void Settings::freePrefs(DilloPrefs *p)
 {

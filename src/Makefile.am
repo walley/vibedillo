@@ -65,10 +65,7 @@ vibedillo_SOURCES = \
 	misc.h \
 	history.h \
 	history.c \
-	prefs.c \
 	prefs.h \
-	prefsparser.cc \
-	prefsparser.hh \
 	settings.cc \
 	settings.hh \
 	keys.cc \
