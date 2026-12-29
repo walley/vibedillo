@@ -31,7 +31,7 @@
 #include "nav.h"
 #include "dpiapi.h"
 #include "uicmd.hh"
-#include "domain.h"
+#include "domain.hh"
 #include "../dpip/dpip.h"
 #include "prefs.h"
 #include "proto_data.hh"

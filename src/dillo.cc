@@ -59,7 +59,7 @@
 #include "cookies.h"
 #include "actions.h"
 #include "hsts.h"
-#include "domain.h"
+#include "domain.hh"
 #include "auth.h"
 #include "styleengine.hh"
 

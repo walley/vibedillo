@@ -1,5 +1,19 @@
 /*
- * File: domain.c
+ * File: domain.cc
+ *
+ * Cross-domain request permission control (the domainrc mechanism).
+ *
+ * Parses the domainrc configuration file into a default policy
+ * (accept/deny) plus a list of origin/destination host-pattern
+ * exception rules, and answers a_Domain_permit(): whether a page at
+ * one host may request a resource (image, style sheet, redirect...)
+ * from another host. Host patterns: "*" matches any host,
+ * "example.org" matches that exact host, ".example.org" also matches
+ * all of its subdomains. Used to block cross-domain requests such as
+ * ad/tracker loads.
+ *
+ * Copyright (C) 2006-2009 Jorge Arellano Cid <jcid@dillo.org>
+ * Copyright (C) 2026-2027 Michal Grezl (michal@grezl.eu)
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -11,8 +25,7 @@
 
 #include "../dlib/dlib.h"
 #include "msg.h"
-#include "list.h"
-#include "domain.h"
+#include "domain.hh"
 
 typedef struct {
    char *origin;
@@ -24,6 +37,25 @@ static int num_exceptions = 0;
 static int num_exceptions_max = 1;
 
 static bool_t default_deny = FALSE;
+
+/**
+ * Grow the exceptions list to hold one more item.
+ *
+ * This is what a_List_add() from list.h does, but that macro assigns
+ * dMalloc()/dRealloc()'s void* result to the list pointer, which C++
+ * forbids, so the same growth is spelled out here with explicit casts.
+ */
+static void exceptions_add_slot(void)
+{
+   if (!exceptions)
+      exceptions = (Rule *)dMalloc(num_exceptions_max * sizeof(*exceptions));
+   if (num_exceptions >= num_exceptions_max) {
+      while (num_exceptions >= num_exceptions_max)
+         num_exceptions_max <<= 1;
+      exceptions = (Rule *)dRealloc(exceptions,
+                                    num_exceptions_max * sizeof(*exceptions));
+   }
+}
 
 /**
  * Parse domainrc.
@@ -64,7 +96,7 @@ void a_Domain_parse(FILE *fp)
                   MSG("Domain: Default action \"%s\" not recognised.\n", tok2);
                }
             } else {
-               a_List_add(exceptions, num_exceptions, num_exceptions_max);
+               exceptions_add_slot();
                exceptions[num_exceptions].origin = dStrdup(tok1);
                exceptions[num_exceptions].destination = dStrdup(tok2);
                num_exceptions++;

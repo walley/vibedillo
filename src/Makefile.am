@@ -100,8 +100,8 @@ vibedillo_SOURCES = \
 	dicache.h \
 	capi.c \
 	capi.h \
-	domain.c \
-	domain.h \
+	domain.cc \
+	domain.hh \
 	css.cc \
 	css.hh \
 	cssparser.cc \

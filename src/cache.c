@@ -34,7 +34,7 @@
 #include "capi.h"
 #include "decode.h"
 #include "auth.h"
-#include "domain.h"
+#include "domain.hh"
 #include "timeout.hh"
 #include "uicmd.hh"
 #include "dlib/dlib.h"
