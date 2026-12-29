@@ -15,13 +15,10 @@
 #define __PROTO_DEV_HH__
 
 #include "cache.h"
-#include "../dpip/dpip.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-void send_html_text(Dsh *sh, const char *url, int data_size);
 
 /* Generate and inject HTML for proto_dev internal URLs. */
 int proto_dev_dispatcher(CacheEntry_t *entry, DilloWeb *web);
