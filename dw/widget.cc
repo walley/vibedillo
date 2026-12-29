@@ -2374,6 +2374,9 @@ void Widget::saveNormalStyleForHover ()
 void Widget::restoreNormalStyleIfIdle ()
 {
    if (!hovered && !ancHovered && hoverNormalStyle) {
+      _MSG_VERBOSE ("hoverSwitch RESTORE %s[%s] sizeDiff=%d\n",
+            getClassName (), getDebugLabel (),
+            (int) (style ? style->sizeDiffs (hoverNormalStyle) : -1));
       setStyle (hoverNormalStyle);
       /* Drop the extra ref taken in saveNormalStyleForHover() (setStyle()
        * has its own ref on the restored style now). */
@@ -2389,6 +2392,9 @@ void Widget::setSelfHover (bool on)
 {
    if (on) {
       if (!hovered && style && style->hoverStyle) {
+         _MSG_VERBOSE ("hoverSwitch SELF-on %s[%s] sizeDiff=%d\n",
+               getClassName (), getDebugLabel (),
+               (int) style->sizeDiffs (style->hoverStyle));
          saveNormalStyleForHover ();
          hovered = true;
          setStyle (style->hoverStyle);
@@ -2396,10 +2402,14 @@ void Widget::setSelfHover (bool on)
    } else {
       if (hovered) {
          hovered = false;
-         if (ancHovered && style && style->ancestorHoverStyle)
+         if (ancHovered && style && style->ancestorHoverStyle) {
             /* An ancestor is still :hover: fall back to the
              * ancestor-hover variant instead of the normal style. */
+            _MSG_VERBOSE ("hoverSwitch SELF-off-anc %s[%s] sizeDiff=%d\n",
+                  getClassName (), getDebugLabel (),
+                  (int) style->sizeDiffs (style->ancestorHoverStyle));
             setStyle (style->ancestorHoverStyle);
+         }
          restoreNormalStyleIfIdle ();
       }
    }
@@ -2417,6 +2427,9 @@ void Widget::setAncestorHover (bool on)
          (int) hovered, (int) ancHovered);
    if (on) {
       if (!ancHovered && !hovered && style && style->ancestorHoverStyle) {
+         _MSG_VERBOSE ("hoverSwitch ANC-on %s[%s] sizeDiff=%d\n",
+               getClassName (), getDebugLabel (),
+               (int) style->sizeDiffs (style->ancestorHoverStyle));
          saveNormalStyleForHover ();
          ancHovered = true;
          setStyle (style->ancestorHoverStyle);
@@ -2424,10 +2437,14 @@ void Widget::setAncestorHover (bool on)
    } else {
       if (ancHovered) {
          ancHovered = false;
-         if (hovered && style && style->hoverStyle)
+         if (hovered && style && style->hoverStyle) {
             /* The pointer is over this widget itself: keep the
              * self-hover variant. */
+            _MSG_VERBOSE ("hoverSwitch ANC-off-self %s[%s] sizeDiff=%d\n",
+                  getClassName (), getDebugLabel (),
+                  (int) style->sizeDiffs (style->hoverStyle));
             setStyle (style->hoverStyle);
+         }
          restoreNormalStyleIfIdle ();
       }
    }

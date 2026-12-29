@@ -2648,7 +2648,6 @@ Style * StyleEngine::style0 (int i, BrowserWindow *bw) {
    assert (stack->getRef (i)->style == NULL);
 
    Style *s = computeStyle (i, bw);
-   stack->getRef (i)->style = s;
 
    {
       DoctreeNode *dn = stack->getRef (i)->doctreeNode;
@@ -2699,7 +2698,11 @@ Style * StyleEngine::style0 (int i, BrowserWindow *bw) {
             n->hovered = false;
          if (hs != s) {
             _MSG_VERBOSE ("StyleEngine::style0: hover variant differs, setting "
-                          "hoverStyle (elem=%d)\n", dn->element);
+                          "hoverStyle (elem=%d id=%s class=%s)\n", dn->element,
+                          dn->id ? dn->id : "-",
+                          dn->klass && dn->klass->size () > 0 ?
+                          (const char *) dn->klass->get (0) : "-");
+            hs->debugDiff (s);
             s->setHoverStyle (hs);
          } else {
             _MSG_VERBOSE ("StyleEngine::style0: hover variant identical "
@@ -2715,8 +2718,11 @@ Style * StyleEngine::style0 (int i, BrowserWindow *bw) {
                n->hovered = false;
             if (as != s) {
                _MSG_VERBOSE ("StyleEngine::style0: ancestor-hover variant "
-                             "differs, setting ancestorHoverStyle (elem=%d)\n",
-                             dn->element);
+                             "differs, setting ancestorHoverStyle (elem=%d id=%s class=%s)\n",
+                             dn->element, dn->id ? dn->id : "-",
+                             dn->klass && dn->klass->size () > 0 ?
+                             (const char *) dn->klass->get (0) : "-");
+               as->debugDiff (s);
                s->setAncestorHoverStyle (as);
             } else {
                as->unref ();
@@ -2726,6 +2732,20 @@ Style * StyleEngine::style0 (int i, BrowserWindow *bw) {
          cssContext->restoreMatchCache (&savedCache);
       }
    }
+
+   /* Assign the style to the stack slot only AFTER the hover variant
+    * computation: estimateAvailWidth() walks the whole stack and caps
+    * the available width at each level's absolute width. With the slot
+    * already assigned, the variant computation would cap the base at
+    * this element's own just-computed width and re-resolve calc()/
+    * percentage lengths against that circular base (e.g.
+    * calc(100%/7 - 1rem) collapsing from 155px to 6px on
+    * linuxfoundation.org), making hover variants size-affecting and
+    * causing a relayout jump on every hover style switch. With the
+    * slot still NULL the variant sees exactly the same stack state as
+    * the original computation, so lengths resolve identically and the
+    * variants differ only by genuine :hover rule effects. */
+   stack->getRef (i)->style = s;
 
    return stack->getRef (i)->style;
 }
@@ -2807,10 +2827,19 @@ Style * StyleEngine::wordStyle0 (BrowserWindow *bw) {
    if (cssContext->getHasHoverRules ()) {
       int i = stack->size () - 1;
       DoctreeNode *dn = stack->getRef (i)->doctreeNode;
+      /* Temporarily detach the element style from the stack slot so the
+       * variant computation sees the same stack state as the original
+       * style0() computation (see the comment there): otherwise
+       * estimateAvailWidth() caps the base width at this element's own
+       * absolute width and calc()/percentage lengths resolve
+       * circularly. */
+      Style *savedStyle = stack->getRef (i)->style;
+      stack->getRef (i)->style = NULL;
       dn->hovered = true;
       Style *hs = computeStyle (i, bw);
       Style *hws = computeWordStyle (hs);
       dn->hovered = false;
+      stack->getRef (i)->style = savedStyle;
       hs->unref ();
       if (hws != ws)
          ws->setHoverStyle (hws);

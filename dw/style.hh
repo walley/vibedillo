@@ -735,6 +735,7 @@ public:
    void resetValues ();
 
    bool sizeDiffs (StyleAttrs *otherStyleAttrs);
+   void debugDiff (StyleAttrs *otherStyleAttrs);
 
    inline void setBorderColor(Color *val) {
       borderColor.top = borderColor.right = borderColor.bottom

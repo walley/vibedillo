@@ -260,6 +260,90 @@ bool StyleAttrs::sizeDiffs (StyleAttrs *o)
    return false;
 }
 
+/* Debug helper: print the names (and values) of all attributes in which
+ * this style differs from o. Used to diagnose hover-variant switches. */
+void StyleAttrs::debugDiff (StyleAttrs *o)
+{
+   if (this == o)
+      return;
+   if (font != o->font)
+      _MSG_VERBOSE ("  diff: font\\n");
+   if (width != o->width)
+      _MSG_VERBOSE ("  diff: width %d vs %d\\n", width, o->width);
+   if (height != o->height)
+      _MSG_VERBOSE ("  diff: height %d vs %d\\n", height, o->height);
+   if (minWidth != o->minWidth || maxWidth != o->maxWidth ||
+       minHeight != o->minHeight || maxHeight != o->maxHeight)
+      _MSG_VERBOSE ("  diff: min/max width/height\\n");
+   if (lineHeight != o->lineHeight)
+      _MSG_VERBOSE ("  diff: lineHeight %d vs %d\\n", lineHeight, o->lineHeight);
+   if (textIndent != o->textIndent)
+      _MSG_VERBOSE ("  diff: textIndent\\n");
+   if (top != o->top || bottom != o->bottom || left != o->left || right != o->right)
+      _MSG_VERBOSE ("  diff: top/bottom/left/right %d,%d,%d,%d vs %d,%d,%d,%d\\n",
+            top, bottom, left, right, o->top, o->bottom, o->left, o->right);
+   if (margin.top != o->margin.top || margin.right != o->margin.right ||
+       margin.bottom != o->margin.bottom || margin.left != o->margin.left)
+      _MSG_VERBOSE ("  diff: margin %d,%d,%d,%d vs %d,%d,%d,%d\\n",
+            margin.top, margin.right, margin.bottom, margin.left,
+            o->margin.top, o->margin.right, o->margin.bottom, o->margin.left);
+   if (padding.top != o->padding.top || padding.right != o->padding.right ||
+       padding.bottom != o->padding.bottom || padding.left != o->padding.left)
+      _MSG_VERBOSE ("  diff: padding %d,%d,%d,%d vs %d,%d,%d,%d\\n",
+            padding.top, padding.right, padding.bottom, padding.left,
+            o->padding.top, o->padding.right, o->padding.bottom, o->padding.left);
+   if (borderWidth.top != o->borderWidth.top || borderWidth.right != o->borderWidth.right ||
+       borderWidth.bottom != o->borderWidth.bottom || borderWidth.left != o->borderWidth.left)
+      _MSG_VERBOSE ("  diff: borderWidth\\n");
+   if (borderStyle.top != o->borderStyle.top || borderStyle.right != o->borderStyle.right ||
+       borderStyle.bottom != o->borderStyle.bottom || borderStyle.left != o->borderStyle.left)
+      _MSG_VERBOSE ("  diff: borderStyle\\n");
+   if (boxSizing != o->boxSizing)
+      _MSG_VERBOSE ("  diff: boxSizing %d vs %d\\n", (int) boxSizing, (int) o->boxSizing);
+   if (display != o->display)
+      _MSG_VERBOSE ("  diff: display %d vs %d\\n", (int) display, (int) o->display);
+   if (position != o->position)
+      _MSG_VERBOSE ("  diff: position %d vs %d\\n", (int) position, (int) o->position);
+   if (vloat != o->vloat)
+      _MSG_VERBOSE ("  diff: vloat %d vs %d\\n", (int) vloat, (int) o->vloat);
+   if (clear != o->clear)
+      _MSG_VERBOSE ("  diff: clear %d vs %d\\n", (int) clear, (int) o->clear);
+   if (whiteSpace != o->whiteSpace)
+      _MSG_VERBOSE ("  diff: whiteSpace %d vs %d\\n", (int) whiteSpace, (int) o->whiteSpace);
+   if (overflow != o->overflow)
+      _MSG_VERBOSE ("  diff: overflow %d vs %d\\n", (int) overflow, (int) o->overflow);
+   if (visibility != o->visibility)
+      _MSG_VERBOSE ("  diff: visibility %d vs %d\\n", (int) visibility, (int) o->visibility);
+   if (valign != o->valign)
+      _MSG_VERBOSE ("  diff: valign\\n");
+   if (marginLeftAuto != o->marginLeftAuto || marginRightAuto != o->marginRightAuto)
+      _MSG_VERBOSE ("  diff: marginAuto\\n");
+   if (hBorderSpacing != o->hBorderSpacing || vBorderSpacing != o->vBorderSpacing)
+      _MSG_VERBOSE ("  diff: borderSpacing\\n");
+   if (wordSpacing != o->wordSpacing)
+      _MSG_VERBOSE ("  diff: wordSpacing\\n");
+   if (borderCollapse != o->borderCollapse)
+      _MSG_VERBOSE ("  diff: borderCollapse\\n");
+   if (flexDirection != o->flexDirection || flexWrap != o->flexWrap ||
+       justifyContent != o->justifyContent || alignItems != o->alignItems ||
+       alignContent != o->alignContent || alignSelf != o->alignSelf ||
+       flexGrow != o->flexGrow || flexShrink != o->flexShrink ||
+       flexBasis != o->flexBasis || flexBasisContent != o->flexBasisContent ||
+       order != o->order)
+      _MSG_VERBOSE ("  diff: flex attrs\\n");
+   if (gapRow != o->gapRow || gapColumn != o->gapColumn ||
+       gridColumnGap != o->gridColumnGap || gridRowGap != o->gridRowGap)
+      _MSG_VERBOSE ("  diff: gap attrs\\n");
+   for (int i = 0; i < 8; i++)
+      if (borderRadius[i] != o->borderRadius[i])
+         _MSG_VERBOSE ("  diff: borderRadius[%d]\\n", i);
+   if (textDecoration != o->textDecoration)
+      _MSG_VERBOSE ("  diff: textDecoration %d vs %d (NOT size-affecting)\\n",
+            (int) textDecoration, (int) o->textDecoration);
+   if (color != o->color)
+      _MSG_VERBOSE ("  diff: color (NOT size-affecting)\\n");
+}
+
 bool StyleAttrs::equals (object::Object *other) {
    StyleAttrs *otherAttrs = (StyleAttrs *) other;
 
