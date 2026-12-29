@@ -52,7 +52,7 @@
 #include "bookmark.h"
 #include "history.h"
 #include "msg.h"
-#include "prefs.h"
+#include "settings.hh"
 #include "misc.h"
 #include "dlib/dlib.h"
 

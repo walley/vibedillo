@@ -23,7 +23,7 @@
 #include "dw/table.hh"
 #include "dw/simpletablecell.hh"
 
-#include "prefs.h"
+#include "settings.hh"
 #include "msg.h"
 #include "css.hh"
 #include "dlib/dlib.h" /* dIsdigit */

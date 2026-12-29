@@ -12,7 +12,7 @@
 
 #include "../dlib/dlib.h"
 #include "msg.h"
-#include "prefs.h"
+#include "settings.hh"
 #include "misc.h"
 #include "colors.h"
 #include "html_common.hh"

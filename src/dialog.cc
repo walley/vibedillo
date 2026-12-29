@@ -36,7 +36,7 @@
 #include "msg.h"
 #include "dialog.hh"
 #include "misc.h"
-#include "prefs.h"
+#include "settings.hh"
 #include "dlib/dlib.h"
 
 /*

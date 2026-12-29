@@ -23,7 +23,7 @@
 #include "dlib/dlib.h"
 #include "misc.h"
 #include "msg.h"
-#include "prefs.h"
+#include "settings.hh"
 #include "uicmd.hh"
 #include "dialog.hh"
 

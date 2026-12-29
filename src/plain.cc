@@ -16,7 +16,7 @@
  */
 
 #include "msg.h"
-#include "prefs.h"
+#include "settings.hh"
 #include "cache.h"
 #include "bw.h"
 #include "web.hh"

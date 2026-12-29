@@ -20,7 +20,7 @@
 
 #include "msg.h"
 #include "colors.h"
-#include "prefs.h"
+#include "settings.hh"
 #include "html_common.hh"
 #include "css.hh"
 #include "cssparser.hh"

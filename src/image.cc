@@ -21,7 +21,7 @@
 #include "image.hh"
 #include "dw/core.hh"
 #include "dw/image.hh"
-#include "prefs.h"
+#include "settings.hh"
 
 using namespace dw::core;
 

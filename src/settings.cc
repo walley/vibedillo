@@ -33,7 +33,6 @@
 #include <limits.h>
 
 #include "config.h"
-#include "prefs.h"
 #include "misc.h"
 #include "msg.h"
 #include "colors.h"

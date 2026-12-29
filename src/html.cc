@@ -34,7 +34,7 @@
 #include "uicmd.hh"
 #include "history.h"
 #include "menu.hh"
-#include "prefs.h"
+#include "settings.hh"
 #include "capi.h"
 #include "proto_data.hh"
 #include "html.hh"

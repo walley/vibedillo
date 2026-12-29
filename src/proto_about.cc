@@ -13,7 +13,6 @@
 
 #include "config.h"
 #include "cache.h"
-#include "prefs.h"
 #include "settings.hh"
 #include "msg.h"
 #include "url.h"

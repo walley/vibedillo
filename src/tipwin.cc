@@ -25,7 +25,7 @@
 #include <FL/Fl_Tooltip.H>
 #include <FL/Fl_Button.H>
 
-#include "prefs.h"
+#include "settings.hh"
 #include "tipwin.hh"
 #include "dlib/dlib.h"
 

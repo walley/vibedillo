@@ -41,7 +41,6 @@
 #include "paths.hh"
 #include "uicmd.hh"
 
-#include "prefs.h"
 #include "settings.hh"
 #include "keys.hh"
 #include "bw.h"
