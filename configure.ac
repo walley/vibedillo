@@ -1,6 +1,6 @@
 dnl Process this file with aclocal, autoconf and automake.
 
-AC_INIT([vibedillo], [3.3.4])
+AC_INIT([vibedillo], [4.0.0])
 
 dnl Detect the canonical target build environment
 AC_CANONICAL_TARGET

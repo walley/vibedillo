@@ -6,6 +6,8 @@ with a focus on personal security and privacy. It is built with the
 [FLTK](https://www.fltk.org/) GUI toolkit and renders pages with its own
 layout engine — no JavaScript.
 
+Current release: **4.0.0** (see [NEWS](NEWS) for what changed).
+
 ![vibedillo rendering its own GitHub repository page](doc/screenshot-github.png)
 
 *Above: vibedillo rendering its own repository page on GitHub.*
@@ -32,10 +34,18 @@ On top of upstream Dillo, vibedillo has grown:
 - **Internal `about:` protocol** (`about:config`, `about:settings`,
   `about:cache`, `about:cookies`, ...) — no DPI plugin needed
 - **Internal `file:` protocol** handler with directory listings
+- **SVG rendering on [lunasvg](https://github.com/sammycage/lunasvg)** —
+  shapes, images, patterns, masks and text; external images loaded
+  asynchronously; `currentColor` resolution
+- **Internal `bookmarks:` protocol** with a Bookmarks menu — no DPI
+  plugin needed
 - **`<canvas>`** as a replaced element (fallback content is not rendered)
-- Hover styles on links, SVG `currentColor`, unified settings handler with
-  XDG config paths, and many rendering fixes for real-world sites
-  (GitHub, root.cz, CNET/news.com, linux.com, walley.org)
+- **`:hover` styles** including descendant propagation
+  (`.container:hover .child`), SVG `currentColor` icon re-tinting on
+  hover, unified settings handler with XDG config paths, and many
+  rendering fixes for real-world sites
+  (GitHub, root.cz, CNET/news.com, linux.com, linuxfoundation.org,
+  walley.org)
 
 See [ChangeLog](ChangeLog) for the full list of changes.
 

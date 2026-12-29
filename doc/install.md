@@ -46,8 +46,8 @@ To build and install Vibedillo follow the steps below.
 ### From a release
 
 ```sh
-$ tar jxvf vibedillo-3.3.4.tar.bz2
-$ cd vibedillo-3.3.4
+$ tar jxvf vibedillo-4.0.0.tar.bz2
+$ cd vibedillo-4.0.0
 $ mkdir build
 $ cd build
 $ ../configure --prefix=/usr/local

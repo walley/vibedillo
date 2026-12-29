@@ -6,6 +6,53 @@ Here we list changes that are relatively significant and/or visible to the
 user. For a history of changes in full detail, see our Git repository
 at https://github.com/walley/vibedillo
 
+vibedillo-4.0.0 [Dec 29, 2026]
+
++- SVG rendering rewritten on lunasvg 3.5 (vendored under lunasvg/, MIT
+  license, with its plutovg dependency), replacing nanosvg, which only
+  supported basic shapes and silently dropped <image>, <use>, <pattern>,
+  <mask>, <clipPath> and <text> elements. External <image href="http...">
+  resources inside inline SVG are loaded asynchronously through the cache
+  and substituted as data: URIs when they arrive; the SVG text is
+  preprocessed with WHATWG tag/attribute case adjustments (the HTML parser
+  lowercases names) and currentColor resolution against the embedding
+  context color. Fixes the linuxfoundation.org hero photo and GitHub
+  octicons.
+  Patches: AI (walley)
++- Bookmarks merged into the main code: the bookmark DPI plugin,
+  bookmark.c and bookmarks_store.c are replaced by proto_bookmarks.cc
+  with an internal "bookmarks:" protocol; new Bookmarks menu button
+  (Show bookmarks, Bookmark this tab). The storage file keeps its format
+  but lives in the vibedillo config directory and is created on start if
+  missing.
+  Patches: AI (walley)
++- DPI removal continues: hello and vsource example plugins removed,
+  their functionality lives in the main code; makefiles updated
+  Patches: AI (walley)
++- Settings unification finished: legacy prefs.c/prefsparser.cc removed,
+  everything lives in settings.cc (Settings class); .cc files include
+  settings.hh instead of prefs.h directly; proto_about cleaned of
+  redundant legacy-store mirrors
+  Patches: AI (walley)
++- domain.c/.h converted to C++ (domain.cc/.hh) with copyright and
+  description headers; default domainrc no longer blocks anything
+  (default accept)
+  Patches: AI (walley)
++- Stability: fix SIGSEGV (stack overflow via infinite recursion in
+  OOFFloatsMgr::ensureFloatSize) on root.cz /nazory/ discussion pages,
+  using a re-entrancy guard on float sizing
+  Patches: AI (walley)
++- Hover: fix hover-variant calc() circularity. style0() assigned the
+  stack slot before computing :hover variants, so estimateAvailWidth()
+  capped the base width at the element's own just-computed width and
+  re-resolved calc()/percentage lengths circularly (linuxfoundation.org
+  calc(100%/7 - 1rem) collapsed from 155px to 6px in every hover
+  variant), making hover switches size-affecting and jumping the whole
+  page on hover. The slot is now assigned after variant computation
+  (same guard in wordStyle0); hover only relayouts for genuine
+  size-affecting :hover rules.
+  Patches: AI (walley)
+
 vibedillo-3.3.4 [Dec 20, 2026]
 
 +- Unified Settings class (src/settings.hh, src/settings.cc) holds all

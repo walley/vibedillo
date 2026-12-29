@@ -3,7 +3,7 @@
 ## Project Overview
 Vibedillo is a fork of Dillo 3.x - a lightweight, fast web browser written in C++ using FLTK.
 
-- **Version**: 3.3.4
+- **Version**: 4.0.0
 
 ## Major Features Implemented
 

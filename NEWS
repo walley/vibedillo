@@ -4,6 +4,39 @@ NEWS
 
 Dec 2026:
 
+  **vibedillo 4.0.0** - SVG engine, bookmarks and code-modernization release:
+
+  - SVG rendering rewritten on lunasvg 3.5 (vendored, MIT, with its
+    plutovg dependency), replacing nanosvg, which only supported basic
+    shapes and silently dropped <image>, <use>, <pattern>, <mask>,
+    <clipPath> and <text>; external <image href="http..."> resources
+    inside inline SVG are loaded asynchronously through the cache and
+    substituted as data: URIs; WHATWG SVG tag/attribute case
+    adjustments and currentColor resolution included (fixes the
+    linuxfoundation.org hero photo and GitHub octicons)
+  - Bookmarks without DPI: the bookmark plugin, bookmark.c and
+    bookmarks_store.c are merged into proto_bookmarks.cc with an
+    internal "bookmarks:" protocol and a Bookmarks menu button (show
+    bookmarks, bookmark current tab); the storage file keeps its
+    format, lives in the vibedillo config directory and is created on
+    start if missing
+  - DPI removal continues: hello and vsource example plugins removed
+    (functionality lives in the main code); cookies, downloads and ftp
+    plugins plus the dpid daemon remain
+  - Settings unification finished: legacy prefs.c/prefsparser.cc
+    removed, single store in settings.cc; .cc files include
+    settings.hh; proto_about cleaned of redundant legacy-store mirrors
+  - domain.c/.h converted to C++ (domain.cc/.hh) with copyright and
+    description headers; default domainrc no longer blocks any domain
+  - Stability: fix SIGSEGV (stack overflow from infinite recursion in
+    OOFFloatsMgr::ensureFloatSize) on root.cz /nazory/ discussion
+    pages, using a re-entrancy guard on float sizing
+  - Hover: fix hover-variant calc() circularity that made elements
+    with calc()/percentage widths (linuxfoundation.org stats and hero
+    columns) jump and relayout the whole page on every hover switch;
+    hover now only repaints unless a genuine size-affecting :hover
+    rule matches
+
   **vibedillo 3.3.4** - Settings, layout and stability release:
 
   - Unified Settings class (src/settings.hh/cc) holds all settings;
