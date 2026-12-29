@@ -539,9 +539,8 @@ Dstr *About_config(void)
 
 /* --- about:settings — friendly, form-based settings UI -----------------
  * Also lives in this file (moved from cache.c); reads and writes the
- * settings through the unified Settings class. While the legacy prefs
- * store still exists, the three form fields are mirrored into it too so
- * the running app (which still reads prefs) picks up the change. */
+ * settings through the unified Settings class (settings.cc), which owns
+ * the single global prefs store. */
 
 /* Append HTML-escaped text to a Dstr */
 static void about_html_escape(Dstr *s, const char *text)
@@ -742,9 +741,8 @@ static void about_settings_update_color_scheme(void)
 }
 
 /* Apply settings submitted from the about:settings form (GET query):
- * update Settings::data, persist into the vibedillorc via
- * Settings::writeValue(), and mirror the form fields into the legacy
- * prefs store while it still exists. */
+ * update the store via Settings::setValue() and persist into the
+ * vibedillorc via Settings::writeValue(). */
 Dstr *About_settings_apply(const DilloUrl *url)
 {
    Dstr *s;
@@ -773,25 +771,11 @@ Dstr *About_settings_apply(const DilloUrl *url)
          if (dname && dvalue) {
             if (Settings::setValue(dname, dvalue) == 0) {
                Settings::writeValue(dname, dvalue);
-               /* mirror into the legacy store (coexistence phase) */
-               if (strcmp(dname, "http_proxy") == 0) {
-                  a_Url_free(prefs.http_proxy);
-                  prefs.http_proxy = dvalue[0] ? a_Url_new(dvalue, NULL) : NULL;
-               } else if (strcmp(dname, "http_proxyuser") == 0) {
-                  dFree(prefs.http_proxyuser);
-                  prefs.http_proxyuser = dStrdup(dvalue);
-               } else if (strcmp(dname, "no_proxy") == 0) {
-                  dFree(prefs.no_proxy);
-                  prefs.no_proxy = dStrdup(dvalue);
-               } else if (strcmp(dname, "color_scheme") == 0) {
-                  dFree(prefs.color_scheme);
-                  prefs.color_scheme = dStrdup(dvalue);
+               /* Settings::setValue already updated the store (the global
+                * prefs, aliased as Settings::data); only the color scheme
+                * needs its effective value recomputed for the running UI. */
+               if (strcmp(dname, "color_scheme") == 0)
                   about_settings_update_color_scheme();
-               } else if (strcmp(dname, "https_first") == 0) {
-                  /* mirror into the legacy store (already parsed
-                   * by Settings::setValue into Settings::data) */
-                  prefs.https_first = Settings::data.https_first;
-               }
                changed++;
                _MSG("About_settings_apply: %s=%s applied via Settings\n",
                     dname, dvalue);
