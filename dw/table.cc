@@ -912,7 +912,16 @@ void Table::reallocChildren (int newNumCols, int newNumRows)
    assert (newNumCols >= numCols);
    assert (newNumRows >= numRows);
 
-   children->setSize (newNumCols * newNumRows);
+   /* SimpleVector::resize() (lout/misc.hh) grows with realloc() and does
+    * not zero new slots, so capture the old size and clear the newly added
+    * range to NULL (same pattern as rowStyle below). Without this, the
+    * copy loop further down reads garbage from the new region, passes the
+    * `if (children->get(n))` check, and derefs garbage->type -> segfault
+    * (The Guardian international / BBC News grid items). */
+   int oldNumChildren = numCols * numRows, newNumChildren = newNumCols * newNumRows;
+   children->setSize (newNumChildren);
+   for (int i = oldNumChildren; i < newNumChildren; i++)
+      children->set (i, NULL);
 
    if (newNumCols > numCols) {
       // Complicated case, array got also wider.
@@ -932,15 +941,16 @@ void Table::reallocChildren (int newNumCols, int newNumRows)
                      children->get(n)->cell.colspanEff = newNumCols - col;
                   }
                   break;
-               case Child::SPAN_SPACE:
-                  if (children->get(children->get(n)->spanSpace.startRow
-                                    * numCols +
-                                    children->get(n)->spanSpace.startCol)
-                      ->cell.colspanOrig == 0) {
+               case Child::SPAN_SPACE: {
+                  Child *anchor = children->get (
+                     children->get(n)->spanSpace.startRow * numCols +
+                     children->get(n)->spanSpace.startCol);
+                  if (anchor && anchor->cell.colspanOrig == 0) {
                      colspan0Col = children->get(n)->spanSpace.startCol;
                      colspan0Row = children->get(n)->spanSpace.startRow;
                   }
                   break;
+               }
                }
             }
          }
